@@ -18,6 +18,7 @@ Component package providing domain logic and interface implementations for remot
 - [demo](./demo/README.md) — Programmatic video rendering composition and visual scenes for demo.
 - [kickstarter](./kickstarter/README.md) — Programmatic video rendering composition and visual scenes for kickstarter.
 - [scene](./scene/README.md) — Programmatic video rendering composition and visual scenes for scene.
+- [social](./social/README.md) — Social cards, carousel slides and reels rendered from a post.json.
 
 ## Invariants
 
