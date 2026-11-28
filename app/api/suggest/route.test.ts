@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
+import { resetRuntimeOAuthCache } from "@/lib/server/google-runtime-oauth";
 import { GET } from "./route";
 import type { AddressSuggestions } from "./route";
 
@@ -11,6 +12,7 @@ function makeRequest(q?: string): NextRequest {
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  resetRuntimeOAuthCache();
   vi.stubEnv("GOOGLE_MAPS_API_KEY", "test-key");
 });
 

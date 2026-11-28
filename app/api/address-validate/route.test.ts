@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { resetRuntimeOAuthCache } from "@/lib/server/google-runtime-oauth";
 import { POST } from "./route";
 import { GMP_SOLUTION_ATTRIBUTION_ID, type AddressValidationResult } from "@/lib/address-validation";
 
@@ -13,6 +14,7 @@ function makeRequest(body: unknown): NextRequest {
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  resetRuntimeOAuthCache();
   vi.stubEnv("GOOGLE_MAPS_API_KEY", "test-server-key");
 });
 
