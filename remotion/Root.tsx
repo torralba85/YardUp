@@ -1,6 +1,10 @@
 import React from "react";
-import { Composition } from "remotion";
+import { Composition, Still } from "remotion";
 import { HeroLot } from "./HeroLot";
+import { EXAMPLE_REEL, EXAMPLE_SLIDE } from "./social/examples";
+import { SOCIAL_FORMATS, SOCIAL_FORMAT_NAMES } from "./social/formats";
+import { REEL_FPS, REEL_HEIGHT, REEL_WIDTH, SocialReel, reelMetadata } from "./social/SocialReel";
+import { SocialSlideView } from "./social/SocialSlide";
 import { LotFoundryDemo } from "./demo/LotFoundryDemo";
 import {
   DEMO_DURATION_IN_FRAMES,
@@ -42,6 +46,26 @@ export const RemotionRoot: React.FC = () => {
         fps={FPS}
         width={WIDTH}
         height={HEIGHT}
+      />
+      {SOCIAL_FORMAT_NAMES.map((format) => (
+        <Still
+          key={format}
+          id={`SocialSlide-${format}`}
+          component={SocialSlideView}
+          width={SOCIAL_FORMATS[format].width}
+          height={SOCIAL_FORMATS[format].height}
+          defaultProps={{ ...EXAMPLE_SLIDE, format }}
+        />
+      ))}
+      <Composition
+        id="SocialReel"
+        component={SocialReel}
+        fps={REEL_FPS}
+        width={REEL_WIDTH}
+        height={REEL_HEIGHT}
+        durationInFrames={1}
+        defaultProps={EXAMPLE_REEL}
+        calculateMetadata={reelMetadata}
       />
     </>
   );
