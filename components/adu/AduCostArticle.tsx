@@ -375,10 +375,10 @@ export function AduCostArticle({ cost }: { cost: JurisdictionCostContent }) {
           rent figures carry their HUD vintage above. Confirm current fees with
           the City before you budget.
         </p>
-        <ul className="lf-body mt-4 list-disc space-y-2 pl-6 text-lot-stone">
+        <ul className="lf-body mt-4 list-disc space-y-1 pl-6 text-lot-stone">
           {cost.sources.map((source) => (
             <li key={source.url}>
-              <a href={source.url} rel="noopener" className={linkClass}>
+              <a href={source.url} rel="noopener" className={`inline-flex min-h-11 items-center py-2 ${linkClass}`}>
                 {source.label}
               </a>
             </li>

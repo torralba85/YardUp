@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLlmsTxt } from "./build-text";
+import { dynamic as llmsDynamic, GET as getLlmsTxt } from "./route";
 import {
   ADU_CITIES,
   ADU_COST_PAGES,
@@ -137,5 +138,15 @@ describe("buildLlmsTxt", () => {
 
     expect(text).toContain("operated by VeriShare LLC.");
     expect(text).not.toMatch(/Veri-share/i);
+    expect(text).not.toMatch(/\ba\s+fee and permit checks\b/i);
+  });
+
+  it("serves /llms.txt statically with a public cache header", async () => {
+    expect(llmsDynamic).toBe("force-static");
+    const response = getLlmsTxt();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/plain");
+    expect(response.headers.get("cache-control")).toBe("public, max-age=3600");
+    expect(await response.text()).toContain("# LotFoundry");
   });
 });

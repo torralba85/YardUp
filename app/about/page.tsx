@@ -11,12 +11,23 @@ const description =
 const aboutUrl = `${CANONICAL_ORIGIN}/about`;
 const aboutJsonLd = {
   "@context": "https://schema.org",
-  "@type": "AboutPage",
-  "@id": `${aboutUrl}#webpage`,
-  url: aboutUrl,
-  name: "About LotFoundry",
-  isPartOf: { "@id": `${CANONICAL_ORIGIN}/#website` },
-  about: { "@id": ORGANIZATION_JSON_LD["@id"] },
+  "@graph": [
+    {
+      "@type": "AboutPage",
+      "@id": `${aboutUrl}#webpage`,
+      url: aboutUrl,
+      name: "About LotFoundry",
+      isPartOf: { "@id": `${CANONICAL_ORIGIN}/#website` },
+      about: { "@id": ORGANIZATION_JSON_LD["@id"] },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: `${CANONICAL_ORIGIN}/` },
+        { "@type": "ListItem", position: 2, name: "About LotFoundry", item: aboutUrl },
+      ],
+    },
+  ],
 };
 
 export const metadata: Metadata = {
@@ -28,7 +39,7 @@ export const metadata: Metadata = {
 
 export default function AboutPage() {
   return (
-    <LegalPageShell title="About LotFoundry" kicker="ADU planning for homeowners" layout="editorial">
+    <LegalPageShell title="About LotFoundry" kicker="ADU planning for homeowners" layout="editorial" showGuideIndex={false}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(aboutJsonLd).replace(/</g, "\\u003c") }}

@@ -42,6 +42,14 @@ export const PARCEL_AFTER = {
   avifSrcSet: responsive(parcelAfterMobileAvif, parcelAfterAvif),
 };
 
+/** Compact 768×512 masthead variant for editorial shells (immutable static media). */
+export const PARCEL_AFTER_MASTHEAD = {
+  src: parcelAfterMobile.src,
+  avifSrc: parcelAfterMobileAvif.src,
+  width: 768,
+  height: 512,
+};
+
 export const PARCEL_BEFORE = {
   src: parcelBefore.src,
   srcSet: responsive(parcelBeforeMobile, parcelBefore),

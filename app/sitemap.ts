@@ -26,10 +26,10 @@ const baseUrl = CANONICAL_ORIGIN;
 const lastModified: Record<string, string> = {
   "/": SEARCH_CONSOLE_AUDIT_UPDATED,
   "/can-i-build-a-backyard-home": SEARCH_CONSOLE_AUDIT_UPDATED,
-  "/studio": "2026-11-20",
+  "/studio": "2026-11-27",
   "/about": "2026-11-26",
-  "/help": "2026-11-21",
-  "/feedback": "2026-11-16",
+  "/help": "2026-11-28",
+  "/feedback": "2026-11-28",
   // #362 added processors to both policies on 2026-11-03 without a new
   // version, /privacy was retitled on 2026-11-06, /terms added pre-approved
   // municipal plan disclaimers on 2026-11-06 and was retitled on 2026-11-16.

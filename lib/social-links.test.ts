@@ -11,7 +11,7 @@ describe("social-links", () => {
   });
 
   it("points to active LotFoundry brand handles", () => {
-    expect(SOCIAL_LINKS.facebook).toBe("https://www.facebook.com/lotfoundry");
+    expect(SOCIAL_LINKS.facebook).toBe("https://www.facebook.com/LotFoundry/");
     expect(SOCIAL_LINKS.instagram).toBe("https://www.instagram.com/lot_foundry");
     expect(SOCIAL_LINKS.youtube).toBe("https://www.youtube.com/@lotfoundry");
     expect(SOCIAL_LINKS.x).toBe("https://x.com/lot_foundry");

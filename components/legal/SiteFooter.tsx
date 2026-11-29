@@ -41,7 +41,7 @@ export function SiteFooter() {
               key={link.href}
               href={link.href}
               prefetch={"firebase" in link ? false : undefined}
-              className="inline-flex min-h-11 items-center text-xs font-medium text-lot-stone hover:text-lot-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs font-medium text-lot-stone hover:text-lot-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink"
             >
               {link.label}
             </Link>
