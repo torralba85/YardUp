@@ -49,7 +49,7 @@ type, disciplined white space, one vivid orange volume that is the thing you cou
 |---|---|
 | **Ground** | Chalk `#F5F5F0` — warm off-white, never pure white |
 | **Ink** | Carbon `#161616` |
-| **Signal** | Orange `#FF5B24` — action, and the proposed structure |
+| **Signal** | Orange `#E56330` — action, and the proposed structure |
 | **Muted** | Stone `#65655F` (on chalk) · `#B7B7AE` (on carbon) |
 | **Hairline** | Drafting line `#DADAD3` |
 | **Display** | Space Grotesk, tight negative tracking |
@@ -60,8 +60,8 @@ type, disciplined white space, one vivid orange volume that is the thing you cou
 
 **The four traps**, all verified and all easy to walk into:
 
-1. **Orange text on chalk is 2.83:1 — it fails AA.** Orange is a fill colour, not a text colour, on
-   light ground. Use `#C43708` if you need orange type on chalk.
+1. **Orange text on chalk is 3.12:1 — it fails AA.** Orange is a fill colour, not a text colour, on
+   light ground. Use `#B34316` if you need orange type on chalk.
 2. **Never set a focus ring to `currentColor`.** The ring sits 5px *outside* the control, on the parent
    ground — `currentColor` made it invisible on every light-labelled control.
 3. **Do not "snap the spacing to an 8px grid."** The odd values are optically tuned. That cleanup is a

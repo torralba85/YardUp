@@ -344,14 +344,14 @@
       "colors": {
         "#f5f5f0": 2,
         "#161616": 1,
-        "#ff5b24": 1
+        "#e56330": 1
       }
     },
     "public/icon-transparent.svg": {
       "reason": "Standalone asset/platform format cannot import app CSS; palette copies are guarded and require separate release.",
       "colors": {
         "#161616": 1,
-        "#ff5b24": 1
+        "#e56330": 1
       }
     },
     "public/landing/a-lot-more/mark.svg": {
@@ -359,7 +359,7 @@
       "colors": {
         "#f5f5f0": 1,
         "#161616": 1,
-        "#ff5b24": 1
+        "#e56330": 1
       }
     },
     "public/landing/google-play-badge.svg": {
@@ -377,28 +377,28 @@
       "reason": "Standalone asset/platform format cannot import app CSS; palette copies are guarded and require separate release.",
       "colors": {
         "#161616": 1,
-        "#ff5b24": 1
+        "#e56330": 1
       }
     },
     "public/lotfoundry-lockup-horizontal-inverse.svg": {
       "reason": "Standalone asset/platform format cannot import app CSS; palette copies are guarded and require separate release.",
       "colors": {
         "#f5f5f0": 2,
-        "#ff5b24": 2
+        "#e56330": 2
       }
     },
     "public/lotfoundry-lockup-horizontal.svg": {
       "reason": "Standalone asset/platform format cannot import app CSS; palette copies are guarded and require separate release.",
       "colors": {
         "#161616": 2,
-        "#ff5b24": 2
+        "#e56330": 2
       }
     },
     "public/lotfoundry-lockup-stacked.svg": {
       "reason": "Standalone asset/platform format cannot import app CSS; palette copies are guarded and require separate release.",
       "colors": {
         "#161616": 2,
-        "#ff5b24": 2
+        "#e56330": 2
       }
     },
     "public/lotfoundry-mark-dark.svg": {
@@ -406,7 +406,7 @@
       "colors": {
         "#161616": 1,
         "#f5f5f0": 1,
-        "#ff5b24": 1
+        "#e56330": 1
       }
     },
     "public/lotfoundry-mark-mono.svg": {
@@ -420,7 +420,7 @@
       "colors": {
         "#f5f5f0": 1,
         "#161616": 1,
-        "#ff5b24": 1
+        "#e56330": 1
       }
     },
     "public/manifest.json": {
@@ -466,8 +466,8 @@
         "#fdfdf9": 2,
         "#ebebe6": 2,
         "#dadad3": 3,
-        "#ff5b24": 3,
-        "#c43708": 5,
+        "#e56330": 3,
+        "#b34316": 5,
         "#161616": 2,
         "#65655f": 3
       }
@@ -484,7 +484,7 @@
       "colors": {
         "#f5f5f0": 2,
         "#161616": 1,
-        "#ff5b24": 1,
+        "#e56330": 1,
         "#65655f": 1
       }
     }

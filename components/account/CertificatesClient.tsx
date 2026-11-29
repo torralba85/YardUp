@@ -85,7 +85,7 @@ export function CertificatesClient() {
   if (authLoading) {
     return (
       <div className="min-h-dvh bg-lot-chalk text-lot-ink">
-        <SiteHeader signInHref="/login?next=/certificates" />
+        <SiteHeader showLotAction={false} signInHref="/login?next=/certificates" />
         <div className="mx-auto max-w-3xl px-4 py-20 text-center" aria-busy="true">
           <p className="lf-body-sm text-lot-stone">Loading your certificates…</p>
         </div>
@@ -96,7 +96,7 @@ export function CertificatesClient() {
   if (!user) {
     return (
       <div className="min-h-dvh bg-lot-chalk text-lot-ink">
-        <SiteHeader signInHref="/login?next=/certificates" />
+        <SiteHeader showLotAction={false} signInHref="/login?next=/certificates" />
 
         <div className="mx-auto max-w-md px-4 py-16 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-control border border-lot-line bg-lot-chalk">

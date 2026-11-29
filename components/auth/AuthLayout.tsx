@@ -22,7 +22,7 @@ export function AuthLayout({
 }) {
   return (
     <div className="flex min-h-[100dvh] flex-col bg-lot-chalk">
-      <SiteHeader />
+      <SiteHeader showLotAction={false} />
       <main id="main-content" tabIndex={-1} className="lf-backdrop lf-grain flex flex-1 items-center justify-center px-4 py-12">
         <div className="lf-entrance w-full max-w-md">
           {/* Card */}

@@ -24,6 +24,7 @@ export function LegalPageShell({
   title,
   kicker,
   layout = "prose",
+  showLotAction,
   lotCheck,
   lotHref = "/studio",
   facts = [["Guest address checks", 3], ["Lot preview", "3D"], ["Account required", "No"]],
@@ -33,6 +34,8 @@ export function LegalPageShell({
   title: string;
   kicker?: string;
   layout?: "prose" | "editorial";
+  /** Override whether the header renders its own "Check my lot" CTA. Defaults to true on prose pages and false on editorial pages. */
+  showLotAction?: boolean;
   lotHref?: string;
   lotCheck?: { city: string; slug: string };
   facts?: [string, string | number][];
@@ -42,9 +45,10 @@ export function LegalPageShell({
 }) {
   // A native fragment link transfers keyboard focus to the existing calculator input.
   const LotLink = lotHref.startsWith("#") ? "a" : Link;
+  const headerLotAction = showLotAction ?? layout !== "editorial";
   return (
     <div className="min-h-dvh bg-lot-chalk text-lot-ink">
-      <SiteHeader showLotAction={layout !== "editorial"} />
+      <SiteHeader showLotAction={headerLotAction} />
 
       {layout === "editorial" ? (
         <main id="main-content" className="lf-editorial">
@@ -73,7 +77,7 @@ export function LegalPageShell({
             <aside aria-label="Lot check and tools" className="lf-guide-rail sticky bottom-0 z-10 -mx-5 border-t border-lot-ink bg-lot-chalk px-5 py-2 pb-[max(.5rem,env(safe-area-inset-bottom))] sm:-mx-6 lg:top-4 lg:mx-0 lg:mt-12 lg:border-t-2 lg:p-4">
               {lotCheck ? (
                 <details className="group">
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-control bg-lot-orange px-4 font-semibold hover:bg-lot-orange-hover">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-control bg-lot-orange px-4 font-semibold text-lot-ink hover:bg-lot-orange-hover group-open:border group-open:border-lot-stone group-open:bg-lot-surface group-open:hover:bg-lot-chalk">
                     <span className="group-open:hidden">{PRIMARY_CTA_LABEL}</span><span className="hidden group-open:inline">Close lot check</span><ChevronDown size={18} aria-hidden="true" className="group-open:rotate-180" />
                   </summary>
                   <div className="max-h-[55dvh] overflow-y-auto overscroll-contain">

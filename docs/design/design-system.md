@@ -39,7 +39,7 @@ Landing-local variables reference those globals. Non-CSS renderers import `COLOR
 |---|---|---|
 | `--chalk` | `#F5F5F0` | Primary ground. Warm off-white. Never pure `#FFF`. |
 | `--ink` | `#161616` | Primary text; dark ground for inverted sections. |
-| `--orange` | `#FF5B24` | Signal. Action, and the proposed structure. |
+| `--orange` | `#E56330` | Signal. Action, and the proposed structure. |
 | `--stone` | `#65655F` | Muted/secondary text **on chalk only**. |
 | `--line` | `#DADAD3` | Drafting hairline. Decorative dividers and frames. |
 
@@ -58,21 +58,21 @@ Measured, not estimated. WCAG 2.1: normal text needs 4.5:1, large text and UI bo
 | carbon on chalk | **16.55** | AA / AAA |
 | chalk on carbon | **16.55** | AA / AAA |
 | stone on chalk | **5.36** | AA |
-| carbon on orange | **5.84** | AA |
-| orange on carbon | **5.84** | AA |
+| carbon on orange | **5.31** | AA |
+| orange on carbon | **5.31** | AA |
 | stone on carbon | **3.09** | large text only — **do not use** |
-| **orange on chalk** | **2.83** | **FAILS** — see the hard rule below |
-| chalk on orange | **2.83** | **FAILS** |
+| **orange on chalk** | **3.12** | **FAILS AA text** — see the hard rule below |
+| chalk on orange | **3.12** | **FAILS AA text** |
 | line on chalk | **1.28** | decorative only |
 
 ### 2.3 Hard color rules
 
-1. **Orange is never text on chalk.** 2.83:1 fails AA and even the 3:1 UI-boundary floor. Orange on
+1. **Orange is never text on chalk.** 3.12:1 fails AA text. Orange on
    chalk is permitted only as a **filled shape** — a button fill, a dot, a section background, the ADU
    in artwork — where the *fill* carries the meaning and the label on top is carbon. For orange-coloured
-   *text* on chalk use `--orange-ink` `#C43708` (4.93:1). **NEW**
-2. **Orange is never a lone meaning-bearing boundary on chalk.** A 1px orange border at 2.83:1 is not a
-   perceivable state change. Pair it with a fill, a label, or use `--orange-edge` `#E5410B` (3.77:1). **NEW**
+   *text* on chalk use `--orange-ink` `#B34316` (5.15:1). **NEW**
+2. **Orange is never a lone meaning-bearing boundary on chalk.** Pair it with a fill, a label, or use
+   `--orange-edge` `#CB5121` (4.05:1). **NEW**
 3. **Stone is chalk-only.** On carbon use `--stone-on-dark` `#B7B7AE` (8.96:1), which the numbers
    section already ships. **NEW**
 4. **Drafting line is decorative.** A divider may be `--line`. Any border that communicates state
@@ -91,11 +91,11 @@ Measured, not estimated. WCAG 2.1: normal text needs 4.5:1, large text and UI bo
 
 | Role | Token | On chalk | On carbon |
 |---|---|---|---|
-| Primary action / commit | `--orange` fill, carbon label | `#FF5B24` | `#FF5B24` |
-| Primary action hover | shipped | `#EE4B17` | `#EE4B17` |
+| Primary action / commit | `--orange` fill, carbon label | `#E56330` | `#E56330` |
+| Primary action hover | shipped | `#DA5A28` | `#DA5A28` |
 | Secondary action | `--ink` fill, chalk label | `#161616` | inverted to chalk fill |
 | Secondary hover | `lot-ink-hover` | `#33332F` | `#33332F` (dark rows) |
-| Proposed structure (concept) | `--orange` | `#FF5B24` | `#FF5B24` |
+| Proposed structure (concept) | `--orange` | `#E56330` | `#E56330` |
 | Existing structure (context) | `--line` / neutral fills | `#DADAD3` | `#44443F` |
 | Money / value | **carbon, type-led — see §2.6** | `#161616` | `#F5F5F0` |
 
@@ -319,7 +319,7 @@ so the state is still announced. `app/design-tokens.test.ts` rejects a bare `ani
 
 | Component | Spec |
 |---|---|
-| **Primary button** | Orange fill, carbon label, `3px`, `min-height 48px`, `padding 12px 19px`, `14px/700`, `gap 18px` between label and trailing arrow (leading icons keep `8px`). Hover `#EE4B17`. This is `ui/Button`'s default `md` size; `xs`/`sm` are compact 44px variants, never smaller. |
+| **Primary button** | Orange fill, carbon label, `3px`, `min-height 48px`, `padding 12px 19px`, `14px/700`, `gap 18px` between label and trailing arrow (leading icons keep `8px`). Hover `#DA5A28`. This is `ui/Button`'s default `md` size; `xs`/`sm` are compact 44px variants, never smaller. |
 | **Secondary button** | Carbon fill, chalk label, same metrics. Hover `#33332F`. |
 | **Product secondary button** | Shared `Button variant="secondary"`: chalk, carbon label, stone boundary; neutral surface hover. Carbon filled controls use `variant="commit"`. |
 | **Address input** | `.inputRow` wrapper owns the ring: `:focus-within` → a 2px `box-shadow` pinned to the ground per §7: orange ink on chalk, carbon on the orange closing section, chalk on the hero glass. The inner `input` sets `outline: none`. Input font `16px` at ≤480px to block iOS zoom. |
@@ -349,8 +349,8 @@ so the state is still announced. `app/design-tokens.test.ts` rejects a bare `ani
 
 Non-negotiable. These are shipped and tested; treat a regression as a bug, not a style choice.
 
-- **Focus ring:** `2px`, pinned to the *ground* — **deep orange `#C43708` on chalk** (4.93:1), carbon on
-  orange grounds such as the landing closing section (5.84:1; deep orange there is only ~1.9:1), chalk on
+- **Focus ring:** `2px`, pinned to the *ground* — **deep orange `#B34316` on chalk** (5.15:1), carbon on
+  orange grounds such as the landing closing section (5.31:1; deep orange there is ~1.6:1), chalk on
   carbon. Links and landing controls use a `2px solid` outline at `outline-offset: 5px` (the global
   `--color-lf-focus-ring`); components use `ring-2` with `ring-offset-2`, and fields use a 2px ring plus
   border. **Never `currentColor`**: the ring sits outside the control, so `currentColor` painted
@@ -496,3 +496,4 @@ The landing CSS Module retains its optical layout. See [product surfaces](./prod
 | 2026-11-25 | The cost stack's drawing becomes a real 3D model (Andrew: the graphic "looks 2d and i wanted it to be 3d and high quality"). The hand-projected isometric SVG is replaced by a lit three.js scene of the same home, layers and motion: perspective camera, soft shadows, board-and-batten battens and standing seams as geometry, rounded furniture, and the permit sheet as a painted texture. The callouts stay DOM badges on the palette, positioned over the canvas each frame. The finishes keep Andrew's 2026-11-21 real-materials decision; their literals move from `CostStack.module.css` to `cost-stack-finishes.ts`, and the colour-exception entry moves with them, shrinking from 123 to 64 colours | Depth, light and shadow are what read as 3D; an isometric SVG cannot have them. Rendering on demand, loading three.js only near the stage, compiling shaders asynchronously (no environment map: its PMREM shaders cost seconds of blocking compile on Windows), and a poster fallback keep the landing's first paint and idle cost unchanged, and the canvas removes the SVG's ~1,400 DOM nodes that PSI flagged |
 | 2026-11-26 | Frontend design restraint, CSS hygiene, copy and chrome alignment passes (Andrew: "proceed with recommendations then passes"; vault `lotfoundry-frontend-design-audit-2026-11-26`). Scroll-pinning belongs exclusively to the 3D cost stack (the model section stays unpinned); per-section below-the-fold `.reveal` slide-ups are removed; `.page` resets use `:where(...)` removing landing `!important` sprawl and dead selectors; single-word orange headline accenting and non-sequential `01/02/03` callouts are retired; editorial prose uses `text-lot-ink` instead of `text-lot-stone`; `PublicHeader` and `SiteHeader` align their breakpoint (`800px`), border and link contrast; primary address CTAs unify on `Check my lot` | Five competing landing spectacles and generic section slide-ups diluted the hero and 3D cost stack. Zero-specificity `:where(...)` resets eliminate 18 `!important` declarations in `LotMoreLanding.module.css` and 3 in `CostStack.module.css`. Promoting long-form guide text from stone (`5.36:1`) to carbon (`16.55:1`) aligns editorial readability with the rest of A LOT MORE |
 | 2026-11-27 | Phone and desktop use Your lot → Rules & fit → Design → Certificate → Builders. Rent appears with fit. Visiting an unpaid Certificate or unsent builder inquiry earns a visited dot. A check requires completion. The docked Certificate action, terms and sample share a carbon top rule. Unmatched lots have a dashed outline and a sample-shape label. Phone demo chips are removed. | Guides share an illustrated hero, section index on long articles and a single lot-check rail that docks at the bottom on phones. The public header uses the same links and keeps the landing address handoff. |
+| 2026-11-28 | Orange ramp calibrated in OKLCH (`H ≈ 40°`) to remove neon glare (`#FF5B24` → `#E56330`, hover `#EE4B17` → `#DA5A28`, edge `#E5410B` → `#CB5121`, ink `#C43708` → `#B34316`), and `SiteHeader` / `LegalPageShell` regressions from PR #473 fixed (Andrew: "1 and 2" on orange brightness/drift assessment). Landing header `Check my lot` returns to chalk `#F5F5F0` fill with carbon ink (hidden `<800px` where the hero CTA sits above the fold); auth, signed-out account, feedback, and delete-account pages suppress the duplicate header CTA; open editorial `<summary>` steps down to neutral surface; landing header focus rings pin to chalk | Live audit caught PR #473 painting chalk-on-orange (`2.83:1` AA fail) on the landing header button (unlayered `:where(.page) a { color: inherit; }` beat Tailwind `text-lot-ink`) and duplicating `#FF5B24` CTAs across `/`, `/login`, `/signup`, `/certificates`, and `/feedback`. Lowering OKLCH chroma (`0.209 → 0.174`) and lightness (`0.684 → 0.655`) harmonizes signal orange with the architectural hero stucco and maquette while keeping every AA contrast pair (`5.31:1` carbon on orange, `4.72:1` hover, `4.05:1` edge on chalk, `5.15:1` ink on chalk, `4.71:1` ink on surface) |

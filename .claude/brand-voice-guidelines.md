@@ -260,7 +260,7 @@ These strings were observed in local code (`components/studio/CertificatePanel.t
 
 ## Visual Alignment — Confidence: High for documented rules
 
-Retain **A LOT MORE**: chalk `#F5F5F0`, ink/carbon `#161616`, signal orange `#FF5B24`, orange-ink `#C43708`, stone `#65655F` (chalk only), and stone-on-dark `#B7B7AE`; **Space Grotesk** for display and **Manrope** for body/controls. Orange-filled actions use carbon labels. Never use signal-orange text on chalk. Keep financial figures typographic and neutrally colored (carbon on chalk, chalk on carbon); green is strictly for verified/eligible status. [S1 §§2–3]
+Retain **A LOT MORE**: chalk `#F5F5F0`, ink/carbon `#161616`, signal orange `#E56330`, orange-ink `#B34316`, stone `#65655F` (chalk only), and stone-on-dark `#B7B7AE`; **Space Grotesk** for display and **Manrope** for body/controls. Orange-filled actions use carbon labels. Never use signal-orange text on chalk. Keep financial figures typographic and neutrally colored (carbon on chalk, chalk on carbon); green is strictly for verified/eligible status. [S1 §§2–3]
 
 `docs/design/design-system.md` (2026-11-01/02) permits the landing hero's `backyard-life.webp` photograph, carbon scrims, and hero glass surfaces (with secondary text at chalk 86%+). This is a scoped exception, not a general gradient or glass rule. Retired Blue Hour / Golden Hour, serif/mono, and money-green directions must not replace the current authority. Uninspected historical folder images (dated Aug 8 in Drive metadata) must be visually verified before any reuse. [S1 §§1, 8, 11, log; S4]
 
