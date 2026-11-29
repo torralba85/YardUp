@@ -37,6 +37,7 @@ import {
 } from "firebase/auth";
 import { doc, setDoc, getDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "./firebase";
+import { trackSignupSucceeded, type AuthSurface } from "./analytics/events";
 import { detectPurchaseChannel } from "./commerce/purchase-channel";
 import {
   CURRENT_LEGAL_CONSENT,
@@ -135,6 +136,7 @@ interface PendingSocialRedirect {
   role: UserRole;
   consented: boolean;
   mode: "sign-in" | "link";
+  providerId?: string;
 }
 
 /**
@@ -152,11 +154,12 @@ function prefersRedirectSignIn(): boolean {
 
 function stashSocialRedirect(
   role: UserRole,
+  providerId: string,
   legalConsent?: LegalConsent,
   mode: "sign-in" | "link" = "sign-in",
 ) {
   const consented = isValidCurrentLegalConsent(legalConsent);
-  const pending: PendingSocialRedirect = { role, consented, mode };
+  const pending: PendingSocialRedirect = { role, consented, mode, providerId };
   window.sessionStorage.setItem(SOCIAL_REDIRECT_KEY, JSON.stringify(pending));
   // The redirect may return to the Firebase-free landing, which only mounts an
   // auth island for a member hint. Without one, nothing would finish sign-in.
@@ -173,6 +176,9 @@ function takeSocialRedirect(): PendingSocialRedirect | null {
       role: parsed.role === "builder" ? "builder" : "user",
       consented: parsed.consented === true,
       mode: parsed.mode === "link" ? "link" : "sign-in",
+      providerId: parsed.providerId === "google.com" || parsed.providerId === "apple.com"
+        ? parsed.providerId
+        : undefined,
     };
   } catch {
     return null;
@@ -181,6 +187,29 @@ function takeSocialRedirect(): PendingSocialRedirect | null {
 
 /** The in-flight redirect completion, shared until it settles. */
 let socialRedirectCompletion: Promise<string | null> | null = null;
+
+const redirectAuthSurfaces: Partial<Record<string, AuthSurface>> = {
+  "/": "landing",
+  "/studio": "studio",
+  "/signup": "signup_page",
+  "/login": "login_page",
+  "/builder": "builder",
+};
+
+function trackRedirectSignup(credential: UserCredential, pending: PendingSocialRedirect): void {
+  const providerId = credential.providerId ?? pending.providerId;
+  if (providerId !== "google.com" && providerId !== "apple.com") return;
+
+  const path = window.location.pathname.replace(/\/$/, "") || "/";
+  trackSignupSucceeded({
+    method: providerId === "google.com" ? "google" : "apple",
+    role: pending.role,
+    surface: redirectAuthSurfaces[path] ?? "unknown",
+    source: pending.mode === "link" ? "certificate_purchase"
+      : path === "/signup" ? "direct_signup"
+      : "unknown",
+  });
+}
 
 /**
  * Finish a redirect sign-in: write its consent-bearing profile, or sign out.
@@ -197,8 +226,9 @@ async function completeSocialRedirect(
   try {
     const cred = await getRedirectResult(auth);
     if (!cred) return null;
+    let profileCreated: boolean;
     try {
-      await ensureProfile(cred.user, {
+      profileCreated = await ensureProfile(cred.user, {
         role: pending.role,
         legalConsent: pending.consented ? CURRENT_LEGAL_CONSENT : undefined,
       });
@@ -210,6 +240,14 @@ async function completeSocialRedirect(
         await signOut(auth).catch(() => undefined);
       }
       throw error;
+    }
+    if (profileCreated) {
+      try {
+        // The initiating page never resumes after the redirect.
+        trackRedirectSignup(cred, pending);
+      } catch {
+        // Analytics must not turn a completed registration into an auth error.
+      }
     }
     return null;
   } catch (error) {
@@ -559,7 +597,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
     if (prefersRedirectSignIn()) {
-      stashSocialRedirect("user", legalConsent, "link");
+      stashSocialRedirect("user", provider.providerId, legalConsent, "link");
       try {
         await linkWithRedirect(current, provider);
       } catch (error) {
@@ -625,7 +663,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     role: UserRole,
     legalConsent?: LegalConsent,
   ): Promise<SocialSignInResult> => {
-    stashSocialRedirect(role, legalConsent);
+    stashSocialRedirect(role, provider.providerId, legalConsent);
     try {
       await signInWithRedirect(auth, provider);
     } catch (error) {

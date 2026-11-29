@@ -1,13 +1,14 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect, useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AuthProvider,
   CURRENT_LEGAL_CONSENT,
   useAuth,
 } from "./auth-context";
 import { hasMemberSessionHint } from "./member-session-hint";
+import { writeConsent } from "./analytics/consent";
 
 const authMocks = vi.hoisted(() => ({
   createUserWithEmailAndPassword: vi.fn(),
@@ -72,6 +73,7 @@ vi.mock("firebase/auth", () => ({
   createUserWithEmailAndPassword: authMocks.createUserWithEmailAndPassword,
   deleteUser: authMocks.deleteUser,
   GoogleAuthProvider: class {
+    providerId = "google.com";
     setCustomParameters = vi.fn();
   },
   OAuthProvider: oauthProvider.OAuthProvider,
@@ -963,6 +965,68 @@ describe("AuthProvider social sign-in inside the Android app", () => {
     firestoreMocks.serverTimestamp.mockReturnValue("server-time");
   });
 
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    delete window.gtag;
+    window.history.replaceState(null, "", "/");
+  });
+
+  it.each([
+    { mode: "sign-in", providerId: "google.com", method: "google", consent: "granted", existing: false, emits: true },
+    { mode: "sign-in", providerId: "apple.com", method: "apple", consent: "granted", existing: false, emits: true },
+    { mode: "link", providerId: "google.com", method: "google", consent: "granted", existing: false, emits: true },
+    { mode: "sign-in", providerId: "google.com", method: "google", consent: "granted", existing: true, emits: false },
+    { mode: "sign-in", providerId: "google.com", method: "google", consent: "denied", existing: false, emits: false },
+  ] as const)("measures redirect registration once when eligible ($mode, $method, $consent, existing=$existing)", async ({
+    mode, providerId, method, consent, existing, emits,
+  }) => {
+    vi.stubEnv("NEXT_PUBLIC_GA_MEASUREMENT_ID", "G-TEST123");
+    writeConsent(consent);
+    const gtag = vi.fn();
+    window.gtag = gtag;
+    window.history.replaceState(null, "", mode === "link" ? "/studio" : "/signup");
+
+    const user = { uid: "user-1", email: "person@example.com", displayName: "Person" };
+    firebaseMocks.auth.currentUser = user;
+    authMocks.getRedirectResult.mockResolvedValue({ user, providerId: mode === "link" ? null : providerId });
+    firestoreMocks.getDoc.mockResolvedValue({
+      exists: () => existing,
+      data: () => ({ role: "user" }),
+    });
+    firestoreMocks.setDoc.mockResolvedValue(undefined);
+    const auth = await import("./auth-context");
+    window.sessionStorage.setItem(
+      auth.SOCIAL_REDIRECT_KEY,
+      JSON.stringify({ role: "user", consented: true, mode, providerId }),
+    );
+    function Probe() {
+      const { user: current, loading } = auth.useAuth();
+      return <span>{loading ? "loading" : current?.uid ?? "signed-out"}</span>;
+    }
+
+    render(
+      <>
+        <auth.AuthProvider><Probe /></auth.AuthProvider>
+        <auth.AuthProvider>{null}</auth.AuthProvider>
+      </>,
+    );
+    await waitFor(() => expect(screen.getByText("user-1")).toBeInTheDocument());
+    expect(firestoreMocks.setDoc).toHaveBeenCalled();
+    expect(authMocks.getRedirectResult).toHaveBeenCalledOnce();
+    if (emits) {
+      expect(gtag).toHaveBeenCalledExactlyOnceWith("event", "sign_up", expect.objectContaining({
+        method,
+        app_surface: mode === "link" ? "studio" : "signup_page",
+        auth_source: mode === "link" ? "certificate_purchase" : "direct_signup",
+        role: "user",
+        send_to: "G-TEST123",
+      }));
+      expect(firestoreMocks.setDoc.mock.invocationCallOrder[0]).toBeLessThan(gtag.mock.invocationCallOrder[0]);
+    } else {
+      expect(gtag).not.toHaveBeenCalled();
+    }
+  });
+
   it("redirects in place instead of opening a popup the TWA would split off", async () => {
     // The Play app session marker purchase-channel detection reads.
     window.sessionStorage.setItem("lotfoundry:android-app", "1");
@@ -989,6 +1053,7 @@ describe("AuthProvider social sign-in inside the Android app", () => {
       role: "builder",
       consented: true,
       mode: "sign-in",
+      providerId: "google.com",
     });
     // The redirect can return to the Firebase-free landing, which only mounts an
     // auth island (and so finishes sign-in) for a browser carrying this hint.
@@ -1023,6 +1088,7 @@ describe("AuthProvider social sign-in inside the Android app", () => {
           role: "builder",
           consented: true,
           mode: "sign-in",
+          providerId: `${provider}.com`,
         });
       } finally {
         userAgent.mockRestore();

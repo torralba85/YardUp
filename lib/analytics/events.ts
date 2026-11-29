@@ -75,7 +75,14 @@ export type MatchReasonCountBucket = "none" | "one" | "two_three" | "four_plus";
 export type UnlockMode = "paid" | "credit" | "demo" | "unknown";
 export type AuthMethod = "password" | "google" | "apple";
 export type AuthMode = "sign_in" | "sign_up";
-export type AuthSurface = "landing" | "studio" | "signup_page" | "builder" | "native";
+export type AuthSurface =
+  | "landing"
+  | "studio"
+  | "signup_page"
+  | "login_page"
+  | "builder"
+  | "native"
+  | "unknown";
 export type AuthPromptSource =
   | "account_control"
   | "certificate_purchase"
