@@ -122,7 +122,7 @@ licensed builder.
   addresses need no account; a free account looks up more.
 - Certificate of Feasibility: ${price} one-time on the web, for one property.
   Build cost range, annual net income and simple payback, itemized hard and
-  soft cost allowances, debt-service financing scenarios, a
+  soft cost allowances, debt-service financing scenarios,
   fee and permit checks to confirm locally, an AI Project Brief, and a bid-leveling
   checklist for three builders. In the Android app it is bought through Google
   Play.

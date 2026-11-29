@@ -1,11 +1,35 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPageShell, LegalSection } from "@/components/legal/LegalPageShell";
+import { CANONICAL_ORIGIN } from "@/lib/canonical-origin";
 import { pageOpenGraph } from "@/lib/og-images";
+import { ORGANIZATION_JSON_LD } from "@/lib/site-identity";
 
 const title = "Terms & Conditions: Studio, Payments & AI | LotFoundry";
 const description =
   "Read the LotFoundry Terms & Conditions covering the feasibility studio, AI features, marketplace, payments, estimates, and acceptable use.";
+const termsUrl = `${CANONICAL_ORIGIN}/terms`;
+const termsJsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": `${termsUrl}#webpage`,
+      url: termsUrl,
+      name: "Terms & Conditions",
+      description,
+      isPartOf: { "@id": `${CANONICAL_ORIGIN}/#website` },
+      about: { "@id": ORGANIZATION_JSON_LD["@id"] },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: `${CANONICAL_ORIGIN}/` },
+        { "@type": "ListItem", position: 2, name: "Terms & Conditions", item: termsUrl },
+      ],
+    },
+  ],
+};
 
 export const metadata: Metadata = {
   title,
@@ -36,6 +60,10 @@ export default function TermsPage() {
       title="Terms & Conditions"
       kicker="Effective November 25, 2026 · Version 2026-11-25"
     >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(termsJsonLd).replace(/</g, "\\u003c") }}
+      />
       <LegalSection title="1. Who We Are &amp; Acceptance">
         <p>
           These Terms &amp; Conditions (“Terms”) are a legally binding agreement between you (“you”

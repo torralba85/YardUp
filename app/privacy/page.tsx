@@ -2,11 +2,35 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CookiePreferences } from "@/components/analytics/CookiePreferences";
 import { LegalPageShell, LegalSection } from "@/components/legal/LegalPageShell";
+import { CANONICAL_ORIGIN } from "@/lib/canonical-origin";
 import { pageOpenGraph } from "@/lib/og-images";
+import { ORGANIZATION_JSON_LD } from "@/lib/site-identity";
 
 const title = "Privacy Policy: Your Data & Your Rights | LotFoundry";
 const description =
   "Learn what LotFoundry collects, how property, account, payment, analytics, and AI data are used, and how to exercise your privacy rights.";
+const privacyUrl = `${CANONICAL_ORIGIN}/privacy`;
+const privacyJsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": `${privacyUrl}#webpage`,
+      url: privacyUrl,
+      name: "Privacy Policy",
+      description,
+      isPartOf: { "@id": `${CANONICAL_ORIGIN}/#website` },
+      about: { "@id": ORGANIZATION_JSON_LD["@id"] },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: `${CANONICAL_ORIGIN}/` },
+        { "@type": "ListItem", position: 2, name: "Privacy Policy", item: privacyUrl },
+      ],
+    },
+  ],
+};
 
 export const metadata: Metadata = {
   title,
@@ -36,6 +60,10 @@ export default function PrivacyPage() {
       title="Privacy Policy"
       kicker="Effective November 25, 2026 · Version 2026-11-25"
     >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(privacyJsonLd).replace(/</g, "\\u003c") }}
+      />
       <LegalSection title="Who We Are &amp; Scope">
         <p>
           This Privacy Policy explains how VeriShare LLC, a California limited liability company

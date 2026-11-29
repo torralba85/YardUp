@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { SiteHeader } from "./SiteHeader";
 import { AduStudioCta } from "@/components/adu/AduStudioCta";
 import { GuideIndex } from "./GuideIndex";
 import { SiteFooter } from "./SiteFooter";
+import { PARCEL_AFTER_MASTHEAD } from "@/components/landing/lot-more/landing-images";
 import { PRIMARY_CTA_LABEL } from "@/lib/site-nav";
 
 /** The aside's tool links; the page's own entry is left out (see `currentPath`). */
@@ -29,6 +29,7 @@ export function LegalPageShell({
   lotHref = "/studio",
   facts = [["Guest address checks", 3], ["Lot preview", "3D"], ["Account required", "No"]],
   currentPath,
+  showGuideIndex = true,
   children,
 }: {
   title: string;
@@ -41,6 +42,8 @@ export function LegalPageShell({
   facts?: [string, string | number][];
   /** This page's path, so the default aside never links to the page itself. */
   currentPath?: string;
+  /** Whether the editorial article renders the collapsible "On this page" index. Set false on short editorial pages without anchored h2 sections. */
+  showGuideIndex?: boolean;
   children: ReactNode;
 }) {
   // A native fragment link transfers keyboard focus to the existing calculator input.
@@ -58,7 +61,20 @@ export function LegalPageShell({
                 {kicker && <p className="lf-kicker mb-3 text-lot-stone">{kicker}</p>}
                 <h1 className="lf-section-heading text-balance break-words">{title}</h1>
               </div>
-              <Image unoptimized src="/landing/a-lot-more/parcel-after-mobile.webp" width={768} height={512} alt="" className="h-32 w-full object-cover object-center sm:h-48 lg:h-auto" />
+              <picture>
+                <source type="image/avif" srcSet={PARCEL_AFTER_MASTHEAD.avifSrc} />
+                {/* Static-imported above-the-fold masthead LCP asset served with immutable caching. */}
+                <img
+                  src={PARCEL_AFTER_MASTHEAD.src}
+                  width={PARCEL_AFTER_MASTHEAD.width}
+                  height={PARCEL_AFTER_MASTHEAD.height}
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
+                  alt=""
+                  className="h-32 w-full object-cover object-center sm:h-48 lg:h-auto"
+                />
+              </picture>
               <dl className="grid grid-cols-3 divide-x divide-lot-line border-y border-lot-line lg:col-span-2">
                 {facts.map(([label, value]) => (
                   <div key={label} className="flex min-w-0 flex-col-reverse justify-end px-2 py-3 first:pl-0 sm:px-5">
@@ -71,7 +87,7 @@ export function LegalPageShell({
           </div>
           <div className="mx-auto max-w-6xl px-5 sm:px-6 lg:grid lg:grid-cols-[minmax(0,65ch)_minmax(16rem,1fr)] lg:items-start lg:gap-12">
             <article id="guide-content" className="min-w-0 space-y-8 py-8 lg:py-12">
-              <GuideIndex key={title} />
+              {showGuideIndex && <GuideIndex key={title} />}
               {children}
             </article>
             <aside aria-label="Lot check and tools" className="lf-guide-rail sticky bottom-0 z-10 -mx-5 border-t border-lot-ink bg-lot-chalk px-5 py-2 pb-[max(.5rem,env(safe-area-inset-bottom))] sm:-mx-6 lg:top-4 lg:mx-0 lg:mt-12 lg:border-t-2 lg:p-4">

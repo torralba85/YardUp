@@ -444,13 +444,13 @@ export function AduArticle({ content }: { content: JurisdictionContent }) {
           </Link>
           .
         </p>
-        <ul className="lf-body mt-4 list-disc space-y-2 pl-6 text-lot-ink">
+        <ul className="lf-body mt-4 list-disc space-y-1 pl-6 text-lot-ink">
           {content.sources.map((source) => (
             <li key={source.url}>
               <a
                 href={source.url}
                 rel="noopener"
-                className="underline underline-offset-2 hover:text-lot-orange-ink"
+                className="inline-flex min-h-11 items-center py-2 underline underline-offset-2 hover:text-lot-orange-ink"
               >
                 {source.label}
               </a>

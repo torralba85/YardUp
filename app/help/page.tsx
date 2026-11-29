@@ -2,11 +2,35 @@ import type { Metadata } from "next";
 import { WebBuilderOnly } from "@/components/builder/WebBuilderOnly";
 import Link from "next/link";
 import { LegalPageShell, LegalSection } from "@/components/legal/LegalPageShell";
+import { CANONICAL_ORIGIN } from "@/lib/canonical-origin";
 import { pageOpenGraph } from "@/lib/og-images";
+import { ORGANIZATION_JSON_LD } from "@/lib/site-identity";
 
 const title = "Help Center: Studio, Account & Payments | LotFoundry";
 const description =
   "How to use the LotFoundry studio: explore demo lots, save concepts, buy a Certificate of Feasibility, manage your account, and delete your data.";
+const helpUrl = `${CANONICAL_ORIGIN}/help`;
+const helpJsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": `${helpUrl}#webpage`,
+      url: helpUrl,
+      name: "Help center",
+      description,
+      isPartOf: { "@id": `${CANONICAL_ORIGIN}/#website` },
+      about: { "@id": ORGANIZATION_JSON_LD["@id"] },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: `${CANONICAL_ORIGIN}/` },
+        { "@type": "ListItem", position: 2, name: "Help center", item: helpUrl },
+      ],
+    },
+  ],
+};
 
 export const metadata: Metadata = {
   title,
@@ -17,7 +41,11 @@ export const metadata: Metadata = {
 
 export default function HelpPage() {
   return (
-    <LegalPageShell title="Help center" kicker="Support for owners and builders" layout="editorial">
+    <LegalPageShell title="Help center" kicker="Support for owners and builders" layout="editorial" showGuideIndex={false}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(helpJsonLd).replace(/</g, "\\u003c") }}
+      />
       <LegalSection title="Getting started">
         <p>
           From the{" "}

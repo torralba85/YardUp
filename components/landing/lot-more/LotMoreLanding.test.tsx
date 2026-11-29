@@ -423,7 +423,7 @@ describe("landing address handoff", () => {
     );
     expect(screen.getByRole("link", { name: "Facebook" })).toHaveAttribute(
       "href",
-      "https://www.facebook.com/lotfoundry",
+      "https://www.facebook.com/LotFoundry/",
     );
     expect(screen.getByRole("link", { name: "X" })).toHaveAttribute(
       "href",
