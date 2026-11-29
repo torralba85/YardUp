@@ -17,6 +17,7 @@ export default function DeleteAccountPage() {
     <LegalPageShell
       title="Delete your account"
       kicker="Google Play &amp; App Store data-deletion resource"
+      showLotAction={false}
     >
       <DeleteAccountPageClient />
     </LegalPageShell>

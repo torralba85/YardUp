@@ -126,7 +126,7 @@ test("landing radios expose one tab stop, move focus, and update the associated 
   ).toBeVisible();
   await expect(
     page.getByRole("radio", { name: "Next steps", exact: true }),
-  ).toHaveCSS("outline-color", "rgb(196, 55, 8)");
+  ).toHaveCSS("outline-color", "rgb(179, 67, 22)");
 });
 
 test("maquette inspection pins are one radio group that moves with the arrow keys", async ({

@@ -2,10 +2,10 @@
 @theme static {
   --color-lot-chalk: #F5F5F0;
   --color-lot-ink: #161616;
-  --color-lot-orange: #FF5B24;
-  --color-lot-orange-hover: #EE4B17;
-  --color-lot-orange-ink: #C43708;
-  --color-lot-orange-edge: #E5410B;
+  --color-lot-orange: #E56330;
+  --color-lot-orange-hover: #DA5A28;
+  --color-lot-orange-ink: #B34316;
+  --color-lot-orange-edge: #CB5121;
   --color-lot-stone: #65655F;
   --color-lot-stone-on-dark: #B7B7AE;
   --color-lot-line: #DADAD3;
@@ -20,7 +20,7 @@
   --color-status-blocked-on-dark: #F0705A;
   --color-lot-surface: #EBEBE6;
   --color-lot-stone-soft: rgb(101 101 95 / 12%);
-  --color-lot-orange-soft: rgb(255 91 36 / 12%);
+  --color-lot-orange-soft: rgb(229 99 48 / 12%);
   --color-lot-ink-hover: #33332F;
   --color-status-eligible-hover: #12543B;
   --color-status-eligible-soft: rgb(23 107 76 / 12%);

@@ -10,7 +10,7 @@ const PUBLIC_DIR = path.join(PROJECT, "public");
 
 const CHALK = "#F5F5F0";
 const CARBON = "#161616";
-const ORANGE = "#FF5B24";
+const ORANGE = "#E56330";
 const STONE = "#65655F";
 const LINE = "#DADAD3";
 const LINE_DARK = "#44443F";

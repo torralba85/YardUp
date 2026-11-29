@@ -6,7 +6,7 @@ import { haptic } from "@/lib/haptics";
 
 /**
  * Visual intent in A LOT MORE:
- * - `primary` — Signal Orange (#FF5B24) fill with carbon label (#161616); hover #EE4B17.
+ * - `primary` — Signal Orange (#E56330) fill with carbon label (#161616); hover #DA5A28.
  * - `commit` — Carbon (#161616) fill with chalk label (#F5F5F0); hover #33332F.
  * - `selected` — Carbon fill with chalk label in toggle sets.
  * - `secondary` — Stone control boundary on chalk ground (#F5F5F0).

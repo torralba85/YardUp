@@ -24,7 +24,7 @@ const productSources = () => ["app", "components", "lib"].flatMap((dir) => sourc
 
 describe("A LOT MORE shared design contract", () => {
   it("keeps the approved palette global and font aliases acyclic", () => {
-    for (const value of ["#F5F5F0", "#161616", "#FF5B24", "#C43708", "#B7B7AE"]) expect(css).toContain(value);
+    for (const value of ["#F5F5F0", "#161616", "#E56330", "#B34316", "#B7B7AE"]) expect(css).toContain(value);
     expect(css).not.toContain(".lf-studio-theme");
     expect(css.match(/--font-sans:([^;]+);/)?.[1]).not.toContain("var(--font-sans)");
     expect(css).not.toContain("radial-gradient");

@@ -21,6 +21,7 @@ export default function FeedbackPage() {
     <LegalPageShell
       title="Send Feedback"
       kicker="Bugs, ideas, data issues, billing"
+      showLotAction={false}
     >
       <div className="lf-body space-y-4 text-lot-stone">
         <p>

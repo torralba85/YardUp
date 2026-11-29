@@ -45,4 +45,19 @@ describe("SiteHeader", () => {
     expect(screen.getByRole("button", { name: "Open menu" })).toHaveFocus();
     expect(screen.getByRole("link", { name: "Open studio" })).toBeInTheDocument();
   });
+
+  it("uses a chalk CTA with carbon ink and chalk focus rings on the landing hero", () => {
+    render(<SiteHeader landing />);
+
+    const cta = screen.getByRole("link", { name: "Check my lot" });
+    expect(cta).toHaveClass("bg-lot-chalk", "text-lot-ink", "focus-visible:outline-lot-chalk");
+    expect(cta).not.toHaveClass("bg-lot-orange");
+    expect(screen.getByRole("link", { name: "LotFoundry home" })).toHaveClass("focus-visible:ring-lot-chalk");
+  });
+
+  it("suppresses the header lot CTA when showLotAction is false", () => {
+    render(<SiteHeader showLotAction={false} />);
+
+    expect(screen.queryByRole("link", { name: "Check my lot" })).toBeNull();
+  });
 });

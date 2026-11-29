@@ -54,24 +54,35 @@ export function SiteHeader({
   const menuId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
 
-  const linkClass = (current: boolean) =>
+  const linkClass = (current: boolean, onDark = false) =>
     cn(
-      "inline-flex min-h-11 items-center rounded-control px-2 text-sm motion-safe:transition-colors hover:text-lot-orange-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink",
-      current ? "font-semibold text-lot-ink underline decoration-lot-orange-ink underline-offset-4" : "font-medium text-lot-ink",
+      "inline-flex min-h-11 items-center rounded-control px-2 text-sm motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2",
+      onDark
+        ? "text-lot-chalk hover:underline hover:underline-offset-4 focus-visible:ring-lot-chalk"
+        : "text-lot-ink hover:text-lot-orange-ink focus-visible:ring-lot-orange-ink",
+      current
+        ? onDark
+          ? "font-semibold underline decoration-lot-chalk underline-offset-4"
+          : "font-semibold underline decoration-lot-orange-ink underline-offset-4"
+        : "font-medium",
     );
 
-  const builderLink = (
+  const builderLink = (onDark = false) => (
     <WebBuilderOnly>
-      <li><Link href="/signup?role=builder" prefetch={false} className={linkClass(false)} onClick={() => setOpen(false)}>Register as a builder</Link></li>
+      <li><Link href="/signup?role=builder" prefetch={false} className={linkClass(false, onDark)} onClick={() => setOpen(false)}>Register as a builder</Link></li>
     </WebBuilderOnly>
   );
-  const signIn = !actions && !member && pathname !== "/login" && (
-    <Link href={signInHref} prefetch={false} className={linkClass(false)} onClick={() => setOpen(false)}>Sign in</Link>
-  );
+  const signIn = (onDark = false) =>
+    !actions && !member && pathname !== "/login" && (
+      <Link href={signInHref} prefetch={false} className={linkClass(false, onDark)} onClick={() => setOpen(false)}>Sign in</Link>
+    );
 
   return (
     <header
-      className={cn("relative border-b border-lot-line bg-lot-chalk", landing && "absolute inset-x-0 top-0 z-20 border-lot-chalk/30 bg-transparent [&>div]:text-lot-chalk [&>div>nav_a]:text-inherit [&>div>div>span>a]:text-inherit [&>div>div>button]:text-inherit")}
+      className={cn(
+        "relative border-b border-lot-line bg-lot-chalk",
+        landing && "absolute inset-x-0 top-0 z-20 border-lot-chalk/30 bg-transparent text-lot-chalk",
+      )}
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
           setOpen(false);
@@ -83,7 +94,10 @@ export function SiteHeader({
         <Link
           href="/"
           aria-label="LotFoundry home"
-          className="flex min-h-11 shrink-0 items-center rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink"
+          className={cn(
+            "flex min-h-11 shrink-0 items-center rounded-control focus-visible:outline-none focus-visible:ring-2",
+            landing ? "focus-visible:ring-lot-chalk" : "focus-visible:ring-lot-orange-ink",
+          )}
         >
           <BrandLockup inverse={landing} className="h-5 w-auto min-[360px]:h-6 sm:h-7" />
         </Link>
@@ -97,22 +111,32 @@ export function SiteHeader({
                   <Link
                     href={link.href}
                     aria-current={current ? "page" : undefined}
-                    className={linkClass(current)}
+                    className={linkClass(current, landing)}
                   >
                     {link.label}
                   </Link>
                 </li>
               );
             })}
-            {builderLink}
+            {builderLink(landing)}
           </ul>
         </nav>
 
         <div className="flex min-w-0 items-center gap-2">
-          {member || actions || <span className="hidden min-[1100px]:inline-flex">{signIn}</span>}
+          {member || actions || <span className="hidden min-[1100px]:inline-flex">{signIn(landing)}</span>}
           {showLotAction && (!actions || member) && (
-            <Link href={landing ? "#start" : "/studio"} prefetch={false} onClick={onStart}
-              className={cn("inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-control bg-lot-orange px-3 text-sm font-semibold text-lot-ink hover:bg-lot-orange-hover focus-visible:outline-2 focus-visible:outline-offset-2", member && "max-[439px]:hidden")}>
+            <Link
+              href={landing ? "#start" : "/studio"}
+              prefetch={false}
+              onClick={onStart}
+              className={cn(
+                "min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-control px-3 text-sm font-semibold motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+                landing
+                  ? "hidden min-[800px]:inline-flex bg-lot-chalk text-lot-ink hover:bg-lot-surface focus-visible:outline-lot-chalk"
+                  : "inline-flex bg-lot-orange text-lot-ink hover:bg-lot-orange-hover focus-visible:outline-lot-orange-ink",
+                member && !landing && "max-[439px]:hidden",
+              )}
+            >
               {PRIMARY_CTA_LABEL}
             </Link>
           )}
@@ -121,7 +145,10 @@ export function SiteHeader({
             type="button"
             variant="ghost"
             size="sm"
-            className="min-w-11 px-2 min-[1100px]:hidden"
+            className={cn(
+              "min-w-11 px-2 min-[1100px]:hidden",
+              landing && "text-lot-chalk hover:bg-lot-ink/40 focus-visible:ring-lot-chalk",
+            )}
             aria-label={open ? "Close menu" : "Open menu"}
             aria-expanded={open}
             aria-controls={menuId}
@@ -136,7 +163,7 @@ export function SiteHeader({
         <nav
           id={menuId}
           aria-label="Mobile navigation"
-          className="border-t border-lot-line bg-lot-chalk min-[1100px]:hidden"
+          className="border-t border-lot-line bg-lot-chalk text-lot-ink min-[1100px]:hidden"
         >
           <ul className={cn("mx-auto flex flex-col divide-y divide-lot-line px-4 py-2 sm:px-6", width)}>
             {SITE_NAV_LINKS.map((link) => {
@@ -154,10 +181,10 @@ export function SiteHeader({
                 </li>
               );
             })}
-            {builderLink}
-            {signIn && <li>{signIn}</li>}
-            {member && showLotAction && (
-              <li className="min-[440px]:hidden">
+            {builderLink(false)}
+            {signIn(false) && <li>{signIn(false)}</li>}
+            {showLotAction && (landing || member) && (
+              <li className={landing ? "min-[800px]:hidden" : "min-[440px]:hidden"}>
                 <Link href={landing ? "#start" : "/studio"} prefetch={false} className={linkClass(false)}
                   onClick={event => { setOpen(false); onStart?.(event); }}>{PRIMARY_CTA_LABEL}</Link>
               </li>

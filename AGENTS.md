@@ -57,7 +57,7 @@ anything from the archive to new work**, and do not repeat those rules from memo
 specs under `docs/superpowers/specs/`, which still reference them as history.
 
 Project-specific design rules:
-- New UI uses A LOT MORE: chalk `#F5F5F0` ground, carbon `#161616` ink, signal orange `#FF5B24` action,
+- New UI uses A LOT MORE: chalk `#F5F5F0` ground, carbon `#161616` ink, signal orange `#E56330` action,
   stone `#65655F` muted text on chalk (`#B7B7AE` on carbon), drafting line `#DADAD3` hairlines.
 - Space Grotesk for display, Manrope for body. Two families only - no serif, no mono layer.
 - Radius: `rounded-none` for surfaces and cards, `rounded-control` (3px) for controls. Elevation is a hard
@@ -75,10 +75,10 @@ Project-specific design rules:
   status colour and **never** money.
 - Status colours (label + icon always, never colour alone): eligible `#176B4C` on chalk / `#5FBF93` on
   carbon; review-needed `#8A5300` / `#E0A33C`; blocked `#A82D16` / `#F0705A`.
-- **Orange is never text on chalk** - it is 2.83:1 and fails AA. Orange is a fill colour. Use `#C43708`
+- **Orange is never text on chalk** - it is 3.12:1 and fails AA. Orange is a fill colour. Use `#B34316`
   when you need orange type on chalk.
 - **Never set a focus ring to `currentColor`** - the ring is drawn outside the control, on the parent
-  ground, so `currentColor` goes invisible on light-labelled controls. Pin it: deep orange `#C43708` on
+  ground, so `currentColor` goes invisible on light-labelled controls. Pin it: deep orange `#B34316` on
   chalk, carbon on orange grounds, chalk on carbon.
 - Touch targets are `min-height: 44px`. All motion sits inside `prefers-reduced-motion: no-preference`.
 - Do not "snap" the landing's spacing to a 4/8px grid - the odd values are optically tuned, and that
