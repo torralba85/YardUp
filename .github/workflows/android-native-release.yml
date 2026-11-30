@@ -5,7 +5,9 @@ on:
     paths:
       - 'mobile/**'
       - 'design/tokens.json'
-      - 'lib/design-tokens.ts'
+      - 'lib/**'
+      - 'content/adu/state-baseline.ts'
+      - 'public/.well-known/assetlinks.json'
       - '.github/workflows/android-native-release.yml'
   workflow_dispatch:
 
@@ -36,6 +38,8 @@ jobs:
       - run: npm run doctor
       - run: npx expo install --check
       - run: npm run prebuild:android
+      - name: Check prebuilt signing guard and manifest intent filters
+        run: node scripts/verify-prebuild.mjs
       - run: npx expo export --platform android --output-dir "$RUNNER_TEMP/native-android-export"
 
   release:
@@ -86,7 +90,7 @@ jobs:
             -keypass:env ORG_GRADLE_PROJECT_LOTFOUNDRY_KEY_PASSWORD \
             | awk -F': ' '/SHA256:/{print $2; exit}')"
           test -n "$signer"
-          LOTFOUNDRY_UPLOAD_KEY_SHA256="$signer" node native/android/scripts/validate-config.mjs
+          LOTFOUNDRY_UPLOAD_KEY_SHA256="$signer" node mobile/scripts/verify-upload-key.mjs
           echo "LOTFOUNDRY_UPLOAD_KEY_SHA256=$signer" >> "$GITHUB_ENV"
 
       - name: Build the signed bundle

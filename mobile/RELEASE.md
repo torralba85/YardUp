@@ -16,7 +16,7 @@ npx expo install --check
 npm run prebuild:android
 ```
 
-Expo generates `mobile/android/` from the checked-in configuration. The root web project uses its own package and CI. The mobile project imports the shared design tokens through Metro.
+Expo generates `mobile/android/` from the checked-in configuration. The root web project uses its own package and CI. The mobile project imports the shared pure `lib/` domain modules and design tokens through Metro (`mobile/lib/shared-core.ts`), and verifies the Play upload certificate against `public/.well-known/assetlinks.json` via `mobile/scripts/verify-upload-key.mjs`.
 
 ## Generate a signed bundle
 
