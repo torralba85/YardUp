@@ -31,17 +31,73 @@ const GUEST_LOOKUP_KEY = "lf:guest-lookups";
  */
 export const GUEST_LOOKUP_LIMIT = 3;
 
-function readCount(): number {
-  if (typeof window === "undefined") return 0;
+/** Minimal key-value storage contract shared by web localStorage and native adapters. */
+export interface GuestLookupStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+export interface GuestLookupStore {
+  remaining(): number;
+  canLookup(): boolean;
+  consume(): void;
+  reset(): void;
+}
+
+function parseLookupCount(raw: string | null): number {
+  const parsed = Number.parseInt(raw ?? "", 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+/**
+ * Create a storage-agnostic guest-lookup allowance store.
+ *
+ * Web uses the default `window.localStorage` wrapper below; native Android
+ * passes an in-memory or persisted adapter backed by the same limit and key.
+ */
+export function createGuestLookupStore(
+  storage: GuestLookupStorage,
+  limit = GUEST_LOOKUP_LIMIT,
+): GuestLookupStore {
+  const readStoredCount = (): number => {
+    try {
+      return parseLookupCount(storage.getItem(GUEST_LOOKUP_KEY));
+    } catch {
+      return 0;
+    }
+  };
+
+  return {
+    remaining() {
+      return Math.max(0, limit - readStoredCount());
+    },
+    canLookup() {
+      return this.remaining() > 0;
+    },
+    consume() {
+      try {
+        storage.setItem(GUEST_LOOKUP_KEY, String(readStoredCount() + 1));
+      } catch {
+        // Storage unavailable — the server-side guest rate limits still hold.
+      }
+    },
+    reset() {
+      try {
+        storage.removeItem(GUEST_LOOKUP_KEY);
+      } catch {
+        // Nothing to clear if storage is unavailable.
+      }
+    },
+  };
+}
+
+function browserStorage(): GuestLookupStorage | null {
+  if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(GUEST_LOOKUP_KEY);
-    const parsed = Number.parseInt(raw ?? "", 10);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    return window.localStorage;
   } catch {
-    // Storage disabled (private mode, blocked cookies) — treat as unused. The
-    // server-side guest limits still hold, so a visitor who cannot persist the
-    // count gets lookups rather than a wall.
-    return 0;
+    return null;
   }
 }
 
@@ -51,7 +107,8 @@ function readCount(): number {
  * @returns A count between 0 and {@link GUEST_LOOKUP_LIMIT}.
  */
 export function guestLookupsRemaining(): number {
-  return Math.max(0, GUEST_LOOKUP_LIMIT - readCount());
+  const storage = browserStorage();
+  return storage ? createGuestLookupStore(storage).remaining() : GUEST_LOOKUP_LIMIT;
 }
 
 /** Whether an anonymous visitor may run another real-address lookup. */
@@ -66,12 +123,9 @@ export function canGuestLookup(): boolean {
  * unreachable parcel service must not burn one of the visitor's free tries.
  */
 export function consumeGuestLookup(): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(GUEST_LOOKUP_KEY, String(readCount() + 1));
-  } catch {
-    // Storage disabled — the allowance simply does not persist.
-  }
+  const storage = browserStorage();
+  if (!storage) return;
+  createGuestLookupStore(storage).consume();
 }
 
 /**
@@ -79,10 +133,7 @@ export function consumeGuestLookup(): void {
  * and later signs out is not left permanently spent, and by tests.
  */
 export function resetGuestLookups(): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.removeItem(GUEST_LOOKUP_KEY);
-  } catch {
-    // Nothing to clear if storage is unavailable.
-  }
+  const storage = browserStorage();
+  if (!storage) return;
+  createGuestLookupStore(storage).reset();
 }

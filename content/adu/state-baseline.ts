@@ -10,7 +10,7 @@
  *
  * @module adu/state-baseline
  */
-import type { AduSource } from "@/lib/adu/types";
+import type { AduSource } from "../../lib/adu/types";
 
 /** ISO date this baseline was last checked. */
 export const STATE_BASELINE_AS_OF = "2026-11-13";

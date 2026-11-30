@@ -2,7 +2,7 @@ import { CANONICAL_ORIGIN } from "./canonical-origin";
 import type { Parcel } from "./feasibility";
 import { fireZoneLabel, isHighFireZone, parcelFireHazard } from "./fire-hazard";
 import { isSanDiegoName, parcelPermitAuthority } from "./permit-authority";
-import { STATE_BASELINE_SOURCES } from "@/content/adu/state-baseline";
+import { STATE_BASELINE_SOURCES } from "../content/adu/state-baseline";
 
 /**
  * The Permit & Fee Trap Audit recorded in the paid Certificate of Feasibility:

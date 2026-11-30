@@ -1,4 +1,4 @@
-import type { DataEvidence } from "@/lib/data-evidence";
+import type { DataEvidence } from "./data-evidence";
 
 export interface GeocodeMatch {
   provider: "google" | "nominatim" | "census" | "attom";

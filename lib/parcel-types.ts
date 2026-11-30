@@ -7,8 +7,8 @@
  * either without branching.
  */
 
-import type { MarketData } from "@/lib/market/market-types";
-import type { DataEvidence, ProviderAttempt } from "@/lib/data-evidence";
+import type { MarketData } from "./market/market-types";
+import type { DataEvidence, ProviderAttempt } from "./data-evidence";
 import type { GeocodeMatch } from "./geocode-api";
 
 export type ParcelEvidenceField =
