@@ -73,9 +73,10 @@ export interface RedeemCertificatePassResponse {
   alreadyGranted: boolean;
 }
 
+/** Mirrors `claimCertificatesByVerifiedEmail` in `lib/server/certificate-purchases.ts`. */
 export interface ClaimCertificatesResponse {
-  claimed: number;
-  certKeys?: string[];
+  claimedCertKeys: string[];
+  alreadyOwnedCertKeys: string[];
 }
 
 export interface AccountDeleteResponse {
@@ -131,6 +132,12 @@ function validateBaseUrl(raw: string): string {
     throw new Error("LotFoundry API baseUrl must use HTTPS.");
   }
   return trimmed;
+}
+
+function stringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
 }
 
 function defaultSleep(ms: number): Promise<void> {
@@ -410,7 +417,8 @@ export class LotFoundryApiClient {
       provider: response.headers.get("X-Aerial-Provider"),
       zoom: Number.isFinite(parsedZoom) ? parsedZoom : null,
       attribution: response.headers.get("X-Aerial-Attribution"),
-      fallback: response.headers.get("X-Aerial-Fallback") === "1",
+      // app/api/aerial/route.ts sends `X-Aerial-Fallback: true` with its SVG placeholder.
+      fallback: response.headers.get("X-Aerial-Fallback")?.trim().toLowerCase() === "true",
       fallbackReason: response.headers.get("X-Aerial-Fallback-Reason"),
     };
   }
@@ -448,11 +456,11 @@ export class LotFoundryApiClient {
     });
   }
 
-  claimCertificates(
+  async claimCertificates(
     certKey?: string,
     signal?: AbortSignal,
   ): Promise<ClaimCertificatesResponse> {
-    return this.requestJson<ClaimCertificatesResponse>({
+    const data = await this.requestJson<Partial<ClaimCertificatesResponse> | null>({
       method: "POST",
       path: "/api/certificates/claim",
       body: certKey ? { certKey } : {},
@@ -460,6 +468,10 @@ export class LotFoundryApiClient {
       idempotent: true,
       signal,
     });
+    return {
+      claimedCertKeys: stringArray(data?.claimedCertKeys),
+      alreadyOwnedCertKeys: stringArray(data?.alreadyOwnedCertKeys),
+    };
   }
 
   exportAccount(signal?: AbortSignal): Promise<AccountExportResponse> {

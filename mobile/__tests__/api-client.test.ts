@@ -181,4 +181,59 @@ describe("LotFoundryApiClient", () => {
       fallbackReason: null,
     });
   });
+  test("reports the aerial SVG placeholder the server sends when imagery fails", async () => {
+    const fetchMock = jest.fn<FetchLike>().mockResolvedValue(
+      mockResponse(undefined, {
+        status: 200,
+        headers: {
+          "X-Aerial-Fallback": "true",
+          "X-Aerial-Fallback-Reason": "upstream",
+        },
+      }),
+    );
+    const client = createLotFoundryApiClient({ fetchImpl: fetchMock });
+
+    const meta = await client.inspectAerial({ lat: 32.7157, lng: -117.1611 });
+    expect(meta).toEqual({
+      url: "https://lotfoundry.net/api/aerial?lat=32.7157&lng=-117.1611",
+      provider: null,
+      zoom: null,
+      attribution: null,
+      fallback: true,
+      fallbackReason: "upstream",
+    });
+  });
+
+  test("returns the certificate-claim keys in the server's response shape", async () => {
+    const fetchMock = jest.fn<FetchLike>().mockResolvedValue(
+      mockResponse({ claimedCertKeys: ["lot-1"], alreadyOwnedCertKeys: ["lot-2"] }),
+    );
+    const client = createLotFoundryApiClient({
+      fetchImpl: fetchMock,
+      getIdToken: async () => "token-1",
+      sleep: async () => {},
+    });
+
+    await expect(client.claimCertificates("lot-1")).resolves.toEqual({
+      claimedCertKeys: ["lot-1"],
+      alreadyOwnedCertKeys: ["lot-2"],
+    });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe("https://lotfoundry.net/api/certificates/claim");
+    expect(init?.body).toBe(JSON.stringify({ certKey: "lot-1" }));
+  });
+
+  test("normalizes a certificate-claim response with missing key lists", async () => {
+    const fetchMock = jest.fn<FetchLike>().mockResolvedValue(mockResponse({}));
+    const client = createLotFoundryApiClient({
+      fetchImpl: fetchMock,
+      getIdToken: async () => "token-1",
+      sleep: async () => {},
+    });
+
+    await expect(client.claimCertificates()).resolves.toEqual({
+      claimedCertKeys: [],
+      alreadyOwnedCertKeys: [],
+    });
+  });
 });
