@@ -1,0 +1,37 @@
+def uploadProperties = [
+    "LOTFOUNDRY_STORE_FILE",
+    "LOTFOUNDRY_STORE_PASSWORD",
+    "LOTFOUNDRY_KEY_ALIAS",
+    "LOTFOUNDRY_KEY_PASSWORD",
+].collectEntries { name ->
+    [(name): project.findProperty(name)?.toString()]
+}
+
+def missingUploadProperties = uploadProperties.findAll { !it.value?.trim() }.keySet()
+
+android.signingConfigs.create("release") {
+    if (missingUploadProperties.isEmpty()) {
+        storeFile = file(uploadProperties.LOTFOUNDRY_STORE_FILE)
+        storePassword = uploadProperties.LOTFOUNDRY_STORE_PASSWORD
+        keyAlias = uploadProperties.LOTFOUNDRY_KEY_ALIAS
+        keyPassword = uploadProperties.LOTFOUNDRY_KEY_PASSWORD
+    }
+}
+android.buildTypes.release.signingConfig = android.signingConfigs.release
+
+def verifyUploadSigning = tasks.register("verifyReleaseSigning") {
+    doLast {
+        if (!missingUploadProperties.isEmpty()) {
+            throw new GradleException("Missing Android release signing properties: " + missingUploadProperties.join(", "))
+        }
+        if (!file(uploadProperties.LOTFOUNDRY_STORE_FILE).isFile()) {
+            throw new GradleException("The Android release upload keystore file is unavailable.")
+        }
+    }
+}
+
+tasks.configureEach { task ->
+    if (task.name in ["preReleaseBuild", "validateSigningRelease"]) {
+        task.dependsOn(verifyUploadSigning)
+    }
+}

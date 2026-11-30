@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
   // No `X-Powered-By: Next.js` on responses; it tells a scanner the stack for free.
   poweredByHeader: false,
   output: "standalone",
+  outputFileTracingExcludes: { "/*": ["./mobile/**/*"] },
   allowedDevOrigins: ["127.0.0.1"],
   transpilePackages: ["motion"],
   // Firebase Hosting serves static assets; API routes go to Cloud Functions
