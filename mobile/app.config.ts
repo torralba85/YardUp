@@ -1,5 +1,31 @@
 import type { ExpoConfig } from "expo/config";
 
+const SPACE_GROTESK = "./node_modules/@expo-google-fonts/space-grotesk";
+const MANROPE = "./node_modules/@expo-google-fonts/manrope";
+
+/**
+ * A LOT MORE type: Space Grotesk for display, Manrope for body (AGENTS.md).
+ * Embedded at build time as Android XML font families, so `fontFamily` plus
+ * `fontWeight` in `lib/theme.ts` pick the right file with no runtime loading.
+ * Only the weights `TYPOGRAPHY` uses are bundled.
+ */
+export const BRAND_FONT_FAMILIES = [
+  {
+    fontFamily: "SpaceGrotesk",
+    fontDefinitions: [
+      { path: `${SPACE_GROTESK}/500Medium/SpaceGrotesk_500Medium.ttf`, weight: 500 },
+      { path: `${SPACE_GROTESK}/600SemiBold/SpaceGrotesk_600SemiBold.ttf`, weight: 600 },
+    ],
+  },
+  {
+    fontFamily: "Manrope",
+    fontDefinitions: [
+      { path: `${MANROPE}/400Regular/Manrope_400Regular.ttf`, weight: 400 },
+      { path: `${MANROPE}/600SemiBold/Manrope_600SemiBold.ttf`, weight: 600 },
+    ],
+  },
+];
+
 const config: ExpoConfig = {
   name: "LotFoundry",
   slug: "lotfoundry",
@@ -41,6 +67,7 @@ const config: ExpoConfig = {
         enableShrinkResourcesInReleaseBuilds: true,
       },
     }],
+    ["expo-font", { android: { fonts: BRAND_FONT_FAMILIES } }],
     "./plugins/with-release-signing.cjs",
   ],
 };

@@ -87,11 +87,23 @@ export const SPACING = {
 /** Minimum Android/TalkBack touch target in density-independent pixels. */
 export const MIN_TOUCH_TARGET_DP = 48;
 
+/**
+ * Family names registered by the `expo-font` plugin in `app.config.ts`
+ * (`BRAND_FONT_FAMILIES`). Space Grotesk carries display roles at 500/600;
+ * Manrope carries body roles at 400/600. Keep each role's `fontWeight` to a
+ * weight its family bundles.
+ */
+export const FONT_FAMILY = {
+  display: "SpaceGrotesk",
+  body: "Manrope",
+} as const;
+
 export const TYPOGRAPHY: Record<
   "display" | "heading" | "title" | "body" | "label" | "metric" | "micro",
   TextStyle
 > = {
   display: {
+    fontFamily: FONT_FAMILY.display,
     fontSize: 34,
     lineHeight: 38,
     fontWeight: "600",
@@ -99,6 +111,7 @@ export const TYPOGRAPHY: Record<
     fontVariant: ["tabular-nums"],
   },
   heading: {
+    fontFamily: FONT_FAMILY.display,
     fontSize: 26,
     lineHeight: 30,
     fontWeight: "500",
@@ -106,23 +119,27 @@ export const TYPOGRAPHY: Record<
     fontVariant: ["tabular-nums"],
   },
   title: {
+    fontFamily: FONT_FAMILY.display,
     fontSize: 20,
     lineHeight: 24,
     fontWeight: "500",
     letterSpacing: -0.5,
   },
   body: {
+    fontFamily: FONT_FAMILY.body,
     fontSize: 16,
     lineHeight: 24,
     fontWeight: "400",
   },
   label: {
+    fontFamily: FONT_FAMILY.body,
     fontSize: 13,
     lineHeight: 18,
     fontWeight: "600",
     letterSpacing: 0.4,
   },
   metric: {
+    fontFamily: FONT_FAMILY.display,
     fontSize: 30,
     lineHeight: 34,
     fontWeight: "600",
@@ -130,6 +147,7 @@ export const TYPOGRAPHY: Record<
     fontVariant: ["tabular-nums"],
   },
   micro: {
+    fontFamily: FONT_FAMILY.body,
     fontSize: 12,
     lineHeight: 16,
     fontWeight: "400",

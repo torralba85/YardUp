@@ -1,4 +1,5 @@
 import { describe, expect, test } from "@jest/globals";
+import { BRAND_FONT_FAMILIES } from "../app.config";
 import { COLOR } from "../../lib/design-tokens";
 import { THEME } from "../lib/theme";
 
@@ -33,5 +34,27 @@ describe("A LOT MORE native theme invariants", () => {
       indicator: 9999,
     });
     expect(THEME.minTouchTargetDp).toBeGreaterThanOrEqual(48);
+  });
+
+  test("sets Space Grotesk on display roles and Manrope on body roles, at bundled weights", () => {
+    const bundled = new Map(
+      BRAND_FONT_FAMILIES.map((family) => [
+        family.fontFamily,
+        family.fontDefinitions.map((definition) => String(definition.weight)),
+      ]),
+    );
+    const displayRoles = ["display", "heading", "title", "metric"] as const;
+    const bodyRoles = ["body", "label", "micro"] as const;
+    for (const role of displayRoles) {
+      expect(THEME.typography[role].fontFamily).toBe("SpaceGrotesk");
+    }
+    for (const role of bodyRoles) {
+      expect(THEME.typography[role].fontFamily).toBe("Manrope");
+    }
+    for (const style of Object.values(THEME.typography)) {
+      const weights = bundled.get(String(style.fontFamily));
+      expect(weights).toBeDefined();
+      expect(weights).toContain(String(style.fontWeight ?? "400"));
+    }
   });
 });
