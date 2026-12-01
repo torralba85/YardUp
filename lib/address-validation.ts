@@ -1,4 +1,4 @@
-import { parseStreetAddressWithConfidence } from "@/lib/server/address-match";
+import { parseStreetAddressWithConfidence } from "./server/address-match";
 
 /**
  * Mandatory Google Maps Platform usage attribution ID for AI Studio.

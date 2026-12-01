@@ -609,7 +609,13 @@ export function migrateSavedScenario(value: unknown): SavedScenario | null {
   return isValidSavedScenario(migrated) ? migrated : null;
 }
 
-function readAll(storage: Storage): SavedScenario[] {
+/** Minimal synchronous key-value storage contract (Web `Storage` is assignable). */
+export interface SavedScenarioStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+function readAll(storage: SavedScenarioStorage): SavedScenario[] {
   try {
     const raw = storage.getItem(STORAGE_KEY);
     if (!raw) return [];
@@ -621,23 +627,23 @@ function readAll(storage: Storage): SavedScenario[] {
   }
 }
 
-function writeAll(storage: Storage, entries: SavedScenario[]) {
+function writeAll(storage: SavedScenarioStorage, entries: SavedScenario[]) {
   storage.setItem(STORAGE_KEY, JSON.stringify(entries));
 }
 
 /**
- * Create a {@link SavedScenarioStore} backed by a `Storage` instance
- * (e.g. `window.localStorage`).
+ * Create a {@link SavedScenarioStore} backed by a {@link SavedScenarioStorage}
+ * instance (such as `window.localStorage` on web or an in-memory/native adapter).
  *
  * Reads are defensive: malformed or invalid entries are silently filtered out,
  * so the store never throws on corrupted data. `save` generates the id and
  * timestamp and throws only if the resulting record fails validation.
  *
- * @param storage - The Web Storage instance to read from and write to.
+ * @param storage - The key-value storage instance to read from and write to.
  * @returns A store exposing `list`, `save`, `remove`, and `load`.
  * @throws {Error} From `save` if the constructed scenario is missing required fields.
  */
-export function createSavedScenarioStore(storage: Storage): SavedScenarioStore {
+export function createSavedScenarioStore(storage: SavedScenarioStorage): SavedScenarioStore {
   return {
     list() {
       const entries = readAll(storage);
