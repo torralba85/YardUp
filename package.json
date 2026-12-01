@@ -48,20 +48,20 @@
     "@googlemaps/js-api-loader": "^2.0.2",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.8.2",
-    "@remotion/google-fonts": "^4.0.546",
-    "@remotion/player": "^4.0.546",
+    "@remotion/google-fonts": "^4.0.547",
+    "@remotion/player": "^4.0.547",
     "@sparkjsdev/spark": "2.4.0",
     "clsx": "^2.1.1",
     "egm96-universal": "^1.1.1",
     "firebase": "^12.14.0",
     "firebase-admin": "^13.10.0",
     "heic2any": "^0.0.4",
-    "lucide-react": "^1.72.0",
-    "motion": "^14.13.0",
+    "lucide-react": "^1.79.0",
+    "motion": "^14.14.0",
     "next": "^16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "remotion": "^4.0.546",
+    "remotion": "^4.0.547",
     "resend": "^6.39.0",
     "stripe": "22.5.0",
     "tailwind-merge": "^3.7.1",
@@ -93,7 +93,7 @@
     "vitest": "^5.1.1"
   },
   "optionalDependencies": {
-    "@rolldown/binding-linux-x64-gnu": "1.3.3"
+    "@rolldown/binding-linux-x64-gnu": "1.3.4"
   },
   "overrides": {
     "@grpc/grpc-js": "^1.14.5",
