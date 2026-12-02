@@ -20,6 +20,7 @@ const CAMPAIGNS = [
   "studio_demo_20261020", "studio_update_20261030",
   "adu_size_comparison_20261111", "adu_financing_20261111",
   "rent_resource_20261111", "permit_resource_20261111",
+  "sd_permits_20261205", "sample_certificate_20261210",
 ];
 const CONTENT = ["link_in_bio", "size_demo", "financing_demo", "resource_reference"];
 /**
