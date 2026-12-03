@@ -193,21 +193,12 @@ export async function createPartnerReferral(
     .doc(partnerReferralDocId(uid, partner.id, request.handoff.property.address));
 
   const existing = await ref.get();
-  if (existing.exists) {
-    const data = existing.data() ?? {};
-    // A resubmit is never a retry: a send that timed out may still have reached
-    // the partner, so ops resends queued rows by hand after checking Resend.
-    return {
-      referralId: String(data.referralId ?? ""),
-      status: (data.status as PartnerReferralStatus) ?? "queued",
-      duplicate: true,
-    };
-  }
+  if (existing.exists) return duplicateOf(existing.data());
 
   const referralId = generateReferralId();
   const retainUntil = new Date();
   retainUntil.setUTCFullYear(retainUntil.getUTCFullYear() + PARTNER_CONSENT_RETENTION_YEARS);
-  await ref.create({
+  const record = {
     referralId,
     partnerId: partner.id,
     ownerUid: uid,
@@ -234,10 +225,37 @@ export async function createPartnerReferral(
     history: [{ status: "queued", at: new Date().toISOString() }],
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
-  });
+  };
+  try {
+    await ref.create(record);
+  } catch (err) {
+    // A double submit can pass the read above in both requests; the second
+    // create then fails, and that request reports the first one's referral.
+    if (!isAlreadyExists(err)) throw err;
+    return duplicateOf((await ref.get()).data());
+  }
 
   const status = await deliverReferral(ref, partner, referralId, request.handoff);
   return { referralId, status, duplicate: false };
+}
+
+/**
+ * The existing referral for a resubmit. A resubmit is never a retry: a send
+ * that timed out may still have reached the partner, so ops resends queued
+ * rows by hand after checking Resend.
+ */
+function duplicateOf(data: Record<string, unknown> | undefined): CreatePartnerReferralResult {
+  return {
+    referralId: String(data?.referralId ?? ""),
+    status: (data?.status as PartnerReferralStatus) ?? "queued",
+    duplicate: true,
+  };
+}
+
+/** Firestore's ALREADY_EXISTS (gRPC code 6) from `create()`. */
+function isAlreadyExists(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  return code === 6 || code === "already-exists" || code === "ALREADY_EXISTS";
 }
 
 /** Email a new ledger row's introduction and record the outcome. */
@@ -257,6 +275,25 @@ async function deliverReferral(
       delivery.error ?? "no email sent; check RESEND_API_KEY and GREATBUILDZ_REFERRAL_EMAIL",
     );
   }
+  try {
+    await recordDelivery(ref, status, delivery);
+  } catch (err) {
+    // The email has already gone (or been queued). Report what happened to the
+    // homeowner rather than an error that invites a manual resend, and leave
+    // ops a line to fix the row from.
+    console.error(
+      `[partner-referral] ${referralId} ledger update failed after delivery (${delivery.delivery}${delivery.resendId ? `, Resend ${delivery.resendId}` : ""}); set status by hand:`,
+      err,
+    );
+  }
+  return status;
+}
+
+async function recordDelivery(
+  ref: DocumentReference,
+  status: PartnerReferralStatus,
+  delivery: PartnerHandoffResult,
+): Promise<void> {
   await ref.update({
     status,
     delivery: {
@@ -271,5 +308,4 @@ async function deliverReferral(
       : {}),
     updatedAt: FieldValue.serverTimestamp(),
   });
-  return status;
 }

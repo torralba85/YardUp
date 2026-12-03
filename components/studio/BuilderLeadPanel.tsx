@@ -122,6 +122,7 @@ export default function BuilderLeadPanel({
   onClose,
   onSubmit,
   onRequestSignIn,
+  accountEmail = null,
 }: {
   open: boolean;
   draft: BuilderLeadDraft;
@@ -138,6 +139,11 @@ export default function BuilderLeadPanel({
   onClose: () => void;
   onSubmit: (input: BuilderLeadSubmitInput) => Promise<BuilderLeadSubmitResult>;
   onRequestSignIn: () => void;
+  /**
+   * The signed-in account's verified email, or null. A partner introduction
+   * always copies this address (the server enforces it), so the form shows it.
+   */
+  accountEmail?: string | null;
 }) {
   // The network the box was ticked for. Consent counts only while that network
   // is still the one selected, so it never follows the details to someone else.
@@ -185,6 +191,8 @@ export default function BuilderLeadPanel({
   // Offered only for a partner send with a number to text.
   const smsOffered = toPartner && draft.phone.trim() !== "";
   const smsConsent = smsOffered && smsConsentFor === activeNetwork;
+  // A partner introduction goes to the verified account email, not a typed one.
+  const partnerEmail = toPartner && signedIn ? accountEmail : null;
   const matchNote =
     matches.status === "guest"
       ? "Sign in or create a free account to send it."
@@ -226,13 +234,20 @@ export default function BuilderLeadPanel({
     setError(null);
     setSuccess(null);
 
-    const validation = validateOwnerContact({ ...draft, consent });
+    const validation = validateOwnerContact({ ...draft, email: partnerEmail ?? draft.email, consent });
     if (!validation.ok) {
       setError({ field: validation.field, message: validation.error });
       return;
     }
     if (!signedIn) {
       onRequestSignIn();
+      return;
+    }
+    if (toPartner && partner && !accountEmail) {
+      setError({
+        field: null,
+        message: `Verify your account email first. The introduction copies you at that address, so ${partner.name} can reach you.`,
+      });
       return;
     }
     startTransition(async () => {
@@ -380,10 +395,19 @@ export default function BuilderLeadPanel({
                 autoComplete="email"
                 spellCheck={false}
                 className="mt-1"
-                value={draft.email}
+                value={partnerEmail ?? draft.email}
+                readOnly={partnerEmail !== null}
                 onChange={(event) => onDraftChange({ ...draft, email: event.target.value })}
                 {...fieldProps("email")}
+                aria-describedby={
+                  partnerEmail !== null && error?.field !== "email" ? "builder-lead-email-note" : fieldProps("email")["aria-describedby"]
+                }
               />
+              {partnerEmail !== null && (
+                <p id="builder-lead-email-note" className="mt-1 text-sm text-lot-stone">
+                  Your account email. The introduction copies you here.
+                </p>
+              )}
               {fieldError("email")}
             </div>
             <div>

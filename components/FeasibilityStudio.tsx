@@ -1518,6 +1518,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
           onClose={closeBuilderLead}
           onSubmit={handleBuilderLeadSubmit}
           onRequestSignIn={() => openSignup("builder_connect")}
+          accountEmail={user?.emailVerified ? user.email : null}
         />
       ) : (
         <BuildersPanel
@@ -1871,6 +1872,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
               onClose={closeBuilderLead}
               onSubmit={handleBuilderLeadSubmit}
               onRequestSignIn={() => openSignup("builder_connect")}
+              accountEmail={user?.emailVerified ? user.email : null}
             />
           </div>
         ) : (

@@ -5,6 +5,8 @@ import { resetRateLimitBuckets } from "@/lib/server/rate-limit";
 
 const createPartnerReferral = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server/partner-referrals", () => ({ createPartnerReferral }));
+const requireApiAuth = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/server/api-auth", () => ({ requireApiAuth }));
 
 import { POST } from "./route";
 
@@ -37,6 +39,8 @@ beforeEach(() => {
   resetRateLimitBuckets();
   createPartnerReferral.mockReset();
   createPartnerReferral.mockResolvedValue({ referralId: "LFR-ABCDEF12", status: "sent", duplicate: false });
+  requireApiAuth.mockReset();
+  requireApiAuth.mockResolvedValue({ uid: "owner-1", email: "jane@example.com", emailVerified: true });
   vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -53,7 +57,23 @@ describe("POST /api/partners/referral", () => {
     const res = await POST(post(body));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ referralId: "LFR-ABCDEF12", status: "sent", duplicate: false });
-    expect(createPartnerReferral).toHaveBeenCalledWith("local-dev", expect.objectContaining({ partnerId: "greatbuildz" }));
+    expect(createPartnerReferral).toHaveBeenCalledWith("owner-1", expect.objectContaining({ partnerId: "greatbuildz" }));
+  });
+
+  it("introduces the account's verified email, not the one in the request", async () => {
+    const edited = structuredClone(body);
+    edited.handoff.homeowner.email = "someone-else@example.com";
+    expect((await POST(post(edited))).status).toBe(200);
+    const [, sent] = createPartnerReferral.mock.calls[0];
+    expect(sent.handoff.homeowner.email).toBe("jane@example.com");
+  });
+
+  it("refuses an account without a verified email", async () => {
+    requireApiAuth.mockResolvedValue({ uid: "owner-1", email: "jane@example.com", emailVerified: false });
+    expect((await POST(post(body))).status).toBe(403);
+    requireApiAuth.mockResolvedValue({ uid: "owner-1" });
+    expect((await POST(post(body))).status).toBe(403);
+    expect(createPartnerReferral).not.toHaveBeenCalled();
   });
 
   it("rejects an out-of-area or stale-consent request without recording it", async () => {

@@ -261,7 +261,7 @@ describe("BuilderLeadPanel", () => {
     };
 
     function renderLa(props: Partial<PanelProps> & { initialDraft?: BuilderLeadDraft } = {}) {
-      return renderPanel({ parcelKey: "elm-street", parcel: laParcel, ...props });
+      return renderPanel({ parcelKey: "elm-street", parcel: laParcel, accountEmail: "jane@example.com", ...props });
     }
 
     it("is hidden while the launch flag is off", () => {
@@ -323,6 +323,39 @@ describe("BuilderLeadPanel", () => {
       expect(status).toHaveTextContent("Sent to GreatBuildz. Your referral number is LFR-ABCDEF12.");
       expect(status).toHaveTextContent(/copied on the introduction email/);
       expect(submit).toHaveBeenCalledWith(expect.objectContaining({ network: "greatbuildz" }));
+    });
+
+    it("sends GreatBuildz the verified account email, shown read-only", async () => {
+      vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
+      const submit = vi.fn().mockResolvedValue(sent);
+      renderLa({ onSubmit: submit, accountEmail: "owner@example.com" });
+
+      expect(screen.getByLabelText("Email")).toHaveValue("jane@example.com");
+      await userEvent.click(screen.getByRole("radio", { name: "GreatBuildz" }));
+      const email = screen.getByLabelText("Email");
+      expect(email).toHaveValue("owner@example.com");
+      expect(email).toHaveAttribute("readonly");
+      expect(email).toHaveAccessibleDescription("Your account email. The introduction copies you here.");
+
+      await userEvent.click(screen.getByRole("checkbox", { name: /to GreatBuildz Inc\./i }));
+      await userEvent.click(screen.getByRole("button", { name: /Submit snapshot/i }));
+      expect(submit).toHaveBeenCalledWith(
+        expect.objectContaining({ network: "greatbuildz", contact: expect.objectContaining({ email: "owner@example.com" }) }),
+      );
+    });
+
+    it("asks an account without a verified email to verify before a GreatBuildz send", async () => {
+      vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
+      const submit = vi.fn();
+      renderLa({ onSubmit: submit, accountEmail: null });
+
+      await userEvent.click(screen.getByRole("radio", { name: "GreatBuildz" }));
+      expect(screen.getByLabelText("Email")).not.toHaveAttribute("readonly");
+      await userEvent.click(screen.getByRole("checkbox", { name: /to GreatBuildz Inc\./i }));
+      await userEvent.click(screen.getByRole("button", { name: /Submit snapshot/i }));
+
+      expect(await screen.findByText(/Verify your account email first/)).toBeInTheDocument();
+      expect(submit).not.toHaveBeenCalled();
     });
 
     it("offers the optional text box only for GreatBuildz, once a phone number is given", async () => {
@@ -398,7 +431,7 @@ describe("BuilderLeadPanel", () => {
     it("asks for consent again when sign-in shows no LotFoundry builder serves the lot", async () => {
       vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
       const submit = vi.fn().mockResolvedValue(sent);
-      const props = { parcelKey: "elm-street", parcel: laParcel, onSubmit: submit };
+      const props = { parcelKey: "elm-street", parcel: laParcel, accountEmail: "jane@example.com", onSubmit: submit };
       const { rerender } = renderPanel({ ...props, signedIn: false, matches: { status: "guest" } });
 
       await userEvent.click(screen.getByRole("checkbox", { name: /with matched builders/i }));

@@ -3,9 +3,9 @@ import {
   isGreatBuildzReferralEnabled,
   validatePartnerReferralRequest,
 } from "@/lib/partner-referrals";
+import { checkAIRateLimit } from "@/lib/server/ai-rate-limit";
 import { requireApiAuth } from "@/lib/server/api-auth";
 import { createPartnerReferral } from "@/lib/server/partner-referrals";
-import { checkRateLimit } from "@/lib/server/rate-limit";
 
 /** Run on the Node.js runtime: the Admin SDK is not Edge-compatible. */
 export const runtime = "nodejs";
@@ -19,6 +19,10 @@ const headers = { "Cache-Control": "private, no-store" };
  * only, off unless `NEXT_PUBLIC_GREATBUILDZ_REFERRAL=true`, limited per
  * account. The body is rebuilt from known fields before it is stored in the
  * server-only `partnerReferrals` ledger and emailed to the partner.
+ *
+ * The homeowner email is the account's verified email, never the one in the
+ * body: the introduction copies it, and the consent record kept against it
+ * sits outside the pilot agreement's liability cap (§ 13.3).
  */
 export async function POST(request: NextRequest) {
   if (!isGreatBuildzReferralEnabled()) {
@@ -27,8 +31,15 @@ export async function POST(request: NextRequest) {
 
   const auth = await requireApiAuth(request);
   if (auth instanceof NextResponse) return auth;
+  if (!auth.email || !auth.emailVerified) {
+    return NextResponse.json(
+      { error: "Verify your account email before sending an introduction." },
+      { status: 403, headers },
+    );
+  }
 
-  const limited = checkRateLimit(request, {
+  // Firestore-backed, so the cap holds across function instances.
+  const limited = await checkAIRateLimit(request, {
     namespace: "partner-referral",
     clientKey: auth.uid,
     limit: 5,
@@ -43,7 +54,11 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const referral = await createPartnerReferral(auth.uid, validation.value);
+    const { handoff } = validation.value;
+    const referral = await createPartnerReferral(auth.uid, {
+      ...validation.value,
+      handoff: { ...handoff, homeowner: { ...handoff.homeowner, email: auth.email } },
+    });
     return NextResponse.json(referral, { headers });
   } catch (err) {
     console.error("[partners/referral] failed for uid", auth.uid, err);

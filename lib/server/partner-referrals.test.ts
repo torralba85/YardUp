@@ -11,6 +11,9 @@ vi.mock("resend", () => ({
 const store = vi.hoisted(() => ({
   docs: new Map<string, Record<string, unknown>>(),
   updates: [] as Record<string, unknown>[],
+  /** Make the next `get()` miss a doc that exists, as a concurrent request would. */
+  staleReads: 0,
+  failUpdate: false,
 }));
 vi.mock("@/lib/server/firebase-admin", () => ({
   getAdminDb: () => ({
@@ -18,12 +21,17 @@ vi.mock("@/lib/server/firebase-admin", () => ({
       doc: (id: string) => {
         const key = `${name}/${id}`;
         return {
-          get: async () => ({ exists: store.docs.has(key), data: () => store.docs.get(key) }),
+          get: async () => {
+            const stale = store.staleReads > 0;
+            if (stale) store.staleReads -= 1;
+            return { exists: !stale && store.docs.has(key), data: () => store.docs.get(key) };
+          },
           create: async (data: Record<string, unknown>) => {
-            if (store.docs.has(key)) throw new Error("already exists");
+            if (store.docs.has(key)) throw Object.assign(new Error("6 ALREADY_EXISTS"), { code: 6 });
             store.docs.set(key, data);
           },
           update: async (data: Record<string, unknown>) => {
+            if (store.failUpdate) throw new Error("firestore unavailable");
             store.updates.push(data);
             store.docs.set(key, { ...store.docs.get(key), ...data });
           },
@@ -63,6 +71,8 @@ let consoleError: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   store.docs.clear();
   store.updates = [];
+  store.staleReads = 0;
+  store.failUpdate = false;
   resendMocks.send.mockReset();
   consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -218,6 +228,28 @@ describe("createPartnerReferral", () => {
 
     expect(second).toEqual({ referralId: first.referralId, status: "queued", duplicate: true });
     expect(resendMocks.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a concurrent double submit as a duplicate instead of failing", async () => {
+    const first = await createPartnerReferral("owner-1", request);
+    // The second request read before the first one's row existed.
+    store.staleReads = 1;
+    const second = await createPartnerReferral("owner-1", request);
+    expect(second).toEqual({ referralId: first.referralId, status: "queued", duplicate: true });
+  });
+
+  it("still reports a sent introduction when the ledger update after it fails", async () => {
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("GREATBUILDZ_REFERRAL_EMAIL", "intake@partner.example");
+    resendMocks.send.mockResolvedValue({ data: { id: "email-1" }, error: null });
+    store.failUpdate = true;
+
+    const result = await createPartnerReferral("owner-1", request);
+    expect(result).toMatchObject({ status: "sent", duplicate: false });
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining(`${result.referralId} ledger update failed after delivery (sent, Resend email-1)`),
+      expect.any(Error),
+    );
   });
 
   it("never resends a referral the partner already has", async () => {
