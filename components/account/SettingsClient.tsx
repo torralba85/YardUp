@@ -1,6 +1,5 @@
 "use client";
 
-import { BrandLockup } from "@/components/ui/BrandLockup";
 import { useWebBuilderAccess } from "@/lib/commerce/use-web-builder-access";
 import Link from "next/link";
 import { useMemo } from "react";
@@ -13,6 +12,7 @@ import { SecurityPanel } from "./SecurityPanel";
 import { DataExportButton } from "./DataExportButton";
 import { DeleteAccountButton } from "@/components/studio/DeleteAccountButton";
 import { SiteFooter } from "@/components/legal/SiteFooter";
+import { SiteHeader } from "@/components/legal/SiteHeader";
 
 /**
  * Authenticated settings destination: profile, security, data export, help,
@@ -41,30 +41,36 @@ export function SettingsClient() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-16" aria-busy="true">
-        <p className="lf-body-sm text-lot-stone">Loading account…</p>
+      <div className="min-h-dvh">
+        <SiteHeader showLotAction={false} />
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-2xl px-4 py-16" aria-busy="true">
+          <p className="lf-body-sm text-lot-stone">Loading account…</p>
+        </main>
       </div>
     );
   }
 
   if (!user || !profile) {
     return (
-      <div className="mx-auto max-w-md px-4 py-16 text-center">
-        <h1 className="lf-section-heading">Account settings</h1>
-        <p className="lf-body-sm mt-3 text-lot-stone">
-          Sign in to manage your profile, security, and data.
-        </p>
-        <Link
-          href="/login?next=/settings"
-          className="mt-6 inline-flex h-11 items-center justify-center rounded-control bg-lot-orange px-5 text-sm font-semibold text-lot-ink"
-        >
-          Sign in
-        </Link>
-        <div className="mt-4">
-          <Link href="/signup?next=/settings" className="text-sm font-medium text-lot-orange-ink">
-            Create account
+      <div className="min-h-dvh">
+        <SiteHeader showLotAction={false} />
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-md px-4 py-16 text-center">
+          <h1 className="lf-section-heading">Account settings</h1>
+          <p className="lf-body-sm mt-3 text-lot-stone">
+            Sign in to manage your profile, security, and data.
+          </p>
+          <Link
+            href="/login?next=/settings"
+            className="mt-6 inline-flex h-11 items-center justify-center rounded-control bg-lot-orange px-5 text-sm font-semibold text-lot-ink motion-safe:transition-colors hover:bg-lot-orange-hover"
+          >
+            Sign in
           </Link>
-        </div>
+          <div className="mt-4">
+            <Link href="/signup?next=/settings" className="inline-flex min-h-11 items-center text-sm font-medium text-lot-orange-ink underline underline-offset-4 motion-safe:transition-colors hover:text-lot-ink">
+              Create account
+            </Link>
+          </div>
+        </main>
       </div>
     );
   }
@@ -73,21 +79,18 @@ export function SettingsClient() {
 
   return (
     <div className="min-h-dvh">
-      <header className="border-b border-lot-line bg-lot-chalk">
-        <div className="mx-auto flex h-14 max-w-2xl items-center justify-between gap-4 px-4">
-          <Link href="/" className="shrink-0">
-            <BrandLockup className="h-7 w-auto" />
-          </Link>
+      <SiteHeader
+        actions={
           <Link
             href={buildersAllowed && profile.role === "builder" ? "/builder" : "/studio"}
-            className="inline-flex min-h-11 items-center text-sm font-semibold text-lot-orange-ink"
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-lot-orange-ink motion-safe:transition-colors hover:text-lot-ink hover:underline"
           >
             Back to {buildersAllowed && profile.role === "builder" ? "dashboard" : "studio"}
           </Link>
-        </div>
-      </header>
+        }
+      />
 
-      <div className="mx-auto max-w-2xl space-y-8 px-4 py-10">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-2xl space-y-8 px-4 py-10">
         <div>
           <h1 className="lf-section-heading">Settings</h1>
           <p className="lf-body-sm mt-2 text-lot-stone">
@@ -129,7 +132,7 @@ export function SettingsClient() {
               </p>
               <Link
                 href="/builder"
-                className="inline-flex min-h-11 items-center text-sm font-semibold text-lot-orange-ink"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-lot-orange-ink underline underline-offset-4 motion-safe:transition-colors hover:text-lot-ink"
               >
                 Open builder dashboard
               </Link>
@@ -146,7 +149,7 @@ export function SettingsClient() {
             <div>
               <Link
                 href="/certificates"
-                className="inline-flex min-h-11 items-center justify-center rounded-control bg-lot-orange px-5 text-sm font-semibold text-lot-ink"
+                className="inline-flex min-h-11 items-center justify-center rounded-control bg-lot-orange px-5 text-sm font-semibold text-lot-ink motion-safe:transition-colors hover:bg-lot-orange-hover"
               >
                 View your certificates
               </Link>
@@ -171,13 +174,13 @@ export function SettingsClient() {
             <div className="flex flex-wrap gap-3">
               <Link
                 href="/help"
-                className="inline-flex min-h-11 items-center rounded-control border border-lot-line bg-lot-chalk px-4 text-sm font-semibold text-lot-ink"
+                className="inline-flex min-h-11 items-center rounded-control border border-lot-line bg-lot-chalk px-4 text-sm font-semibold text-lot-ink motion-safe:transition-colors hover:border-lot-ink hover:bg-lot-surface"
               >
                 Get help
               </Link>
               <Link
                 href="/feedback"
-                className="inline-flex min-h-11 items-center rounded-control border border-lot-line bg-lot-chalk px-4 text-sm font-semibold text-lot-ink"
+                className="inline-flex min-h-11 items-center rounded-control border border-lot-line bg-lot-chalk px-4 text-sm font-semibold text-lot-ink motion-safe:transition-colors hover:border-lot-ink hover:bg-lot-surface"
               >
                 Send feedback
               </Link>
@@ -191,13 +194,13 @@ export function SettingsClient() {
             <div className="flex flex-wrap gap-3">
               <Link
                 href="/terms"
-                className="inline-flex min-h-11 items-center text-sm font-semibold text-lot-orange-ink"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-lot-orange-ink underline underline-offset-4 motion-safe:transition-colors hover:text-lot-ink"
               >
                 Terms &amp; Conditions
               </Link>
               <Link
                 href="/privacy"
-                className="inline-flex min-h-11 items-center text-sm font-semibold text-lot-orange-ink"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-lot-orange-ink underline underline-offset-4 motion-safe:transition-colors hover:text-lot-ink"
               >
                 Privacy Policy
               </Link>
@@ -218,7 +221,7 @@ export function SettingsClient() {
             </Button>
           </section>
         </Bezel>
-      </div>
+      </main>
 
       <SiteFooter />
     </div>

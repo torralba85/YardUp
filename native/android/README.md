@@ -51,7 +51,8 @@ must be raised whenever a new bundle is accepted.
 | 1.0.13 | 14 | live production at 100%, verified 2026-10-08 | Built from master ab78270 with the then-current Play upload key. |
 | 1.0.14 | 15 | available on Google Play, verified 2026-10-21 | Published Oct 16. Signed bundle from Actions run `38858599134` with the reset upload key; carries #274's manifest without HTTP(S) intent filters. |
 | 1.0.15 | 16 | live production at 100%, verified 2026-10-22 | Published Oct 21. Play Console confirms code 16 is the active latest production release with no unpublished changes. Signed bundle from Actions run `39686620787`, source `0b98549`. Native behavior and billing dependencies are unchanged from code 15; code 16 device sign-in and certificate entitlement remain unverified. |
-| 1.0.16 | 17 | next build | Reserved after Play accepted code 16. |
+| 1.0.16 | 17 | available to internal testers 2026-11-29 | Updates Android Browser Helper to 2.7.4. Signed bundle from Actions run `46310008586`, source `d8860e0e`. |
+| 1.0.17 | 18 | next build | Reserved after Play accepted code 17. |
 
 Version 1.0.5/vc6 predates the domain switch. Android does not follow a
 cross-origin redirect when verifying Digital Asset Links, so a bundle built
@@ -202,17 +203,20 @@ These are not Play App Signing key credentials. Google retains the App Signing
 private key; the workflow needs only the upload key that Play Console accepts.
 
 ## Interface
-- None
 
-### Subdirectories
-- [app](./app/README.md) - Native mobile application wrapper, build configuration, and bridge for android/app.
-- [scripts](./scripts/README.md) - Native mobile application wrapper, build configuration, and bridge for android/scripts.
+### Subdirectories & Boundaries
+
+- [app](./app/README.md) — Native mobile application wrapper, build configuration, and bridge for android/app.
+- [scripts](./scripts/README.md) — Native mobile application wrapper, build configuration, and bridge for android/scripts.
 
 ## Invariants
-- None
+
+See the linked child contracts.
 
 ## Side Effects
-- None
+
+See the linked child contracts.
 
 ## Verification
-- Run: `npm test`
+
+Run `npm test` from the YardUp repository root.

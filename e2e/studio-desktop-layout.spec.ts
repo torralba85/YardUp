@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { EMAIL_SCENARIO } from "../test/fixtures/email-scenario";
-import { buildScenarioShareUrl } from "../lib/scenario-share-url";
+import { buildScenarioShareUrl } from "../lib/scenario-url";
 import { mockTestOwnerAuth } from "./fixtures/studio-auth";
 
 // A common laptop viewport. At this height the 2026-10-18 shell clipped every
@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem(
       "lf-analytics-consent",
-      JSON.stringify({ decision: "denied", version: 2, decidedAt: new Date().toISOString() }),
+      JSON.stringify({ decision: "denied", version: 3, decidedAt: new Date().toISOString() }),
     );
   });
 });
@@ -44,7 +44,7 @@ test("desktop Studio fits one viewport and every pane reaches its last control",
   const overview = page.getByTestId("studio-overview");
   await expect(overview).toBeVisible();
 
-  for (const step of [/Your Lot/, /Rules & Fit/, /Design/, /Certificate/, /Builders/]) {
+  for (const step of [/Your lot/, /Rules & fit/, /Design/, /Certificate/, /Builders/]) {
     await openStep(page, step);
     const geometry = await stepGeometry(page);
     expect(geometry.documentHeight, `${step} page scroll`).toBeLessThanOrEqual(geometry.viewportHeight);
@@ -58,7 +58,7 @@ test("desktop Studio fits one viewport and every pane reaches its last control",
 
 test("Rules & Fit stage fills its column and the certificate CTA stays in view", async ({ page }) => {
   await page.goto("/studio?parcel=coyote-brush");
-  await openStep(page, /Rules & Fit/);
+  await openStep(page, /Rules & fit/);
 
   const scene = page.getByRole("region", { name: "Parcel massing scene" });
   await expect(scene).toBeVisible();
@@ -82,6 +82,57 @@ test("Rules & Fit stage fills its column and the certificate CTA stays in view",
   expect(geometry.documentHeight).toBeLessThanOrEqual(geometry.viewportHeight);
 });
 
+test("utility planning keeps the 3D model visible and clickable on desktop", async ({ page }) => {
+  await page.goto("/studio?parcel=coyote-brush");
+  await openStep(page, /Design/);
+  await page.getByText("Tools", { exact: true }).click();
+  await page.getByRole("button", { name: "Plan utilities" }).click();
+
+  const model = page.getByRole("group", { name: "Interactive ADU placement model" });
+  const bar = page.getByTestId("utility-mode-bar");
+  await expect(bar).toBeVisible();
+
+  // Wait for smooth scroll back to top of the center column, then verify the
+  // 3D canvas has usable height and its top/bottom HUD toolbars never collide.
+  await expect.poll(async () => (await model.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
+  const modelBox = (await model.boundingBox())!;
+  const canvasBox = (await model.locator("canvas").boundingBox())!;
+  const topHudBox = (await page.getByRole("button", { name: "Distances" }).boundingBox())!;
+  const bottomHudBox = (await page.getByRole("radio", { name: "View lot" }).boundingBox())!;
+  expect(modelBox.height).toBeGreaterThanOrEqual(320);
+  expect(canvasBox.height).toBeGreaterThanOrEqual(320);
+  expect(topHudBox.y + topHudBox.height).toBeLessThan(bottomHudBox.y);
+
+  const geometry = await stepGeometry(page);
+  expect(geometry.documentHeight).toBeLessThanOrEqual(geometry.viewportHeight);
+
+  await bar.getByRole("button", { name: "Done" }).click();
+  await expect(bar).toHaveCount(0);
+});
+
+for (const viewport of [{ width: 1366, height: 768 }, { width: 1496, height: 874 }]) {
+  test(`sample certificate receives clicks at the bottom of the ${viewport.width}px rail`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/studio?parcel=coyote-brush", { waitUntil: "domcontentloaded" });
+    await openStep(page, /Rules & fit/);
+    const sample = page.getByTestId("certificate-decision").getByRole("link", { name: /See a sample certificate/ });
+    const scrolled = await sample.evaluate(link => {
+      for (let pane = link.parentElement; pane; pane = pane.parentElement) {
+        if (/(auto|scroll)/.test(getComputedStyle(pane).overflowY) && pane.scrollHeight > pane.clientHeight) {
+          pane.scrollTop = pane.scrollHeight;
+          return pane.scrollTop > 0;
+        }
+      }
+      return false;
+    });
+    expect(scrolled).toBe(true);
+    await expect.poll(() => sample.evaluate(link => {
+      const { left, top, width, height } = link.getBoundingClientRect();
+      return link.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+    })).toBe(true);
+  });
+}
+
 test("a signed-in real lot leaves no blank page below the Studio", async ({ page }) => {
   // The email card's sr-only label had no positioned ancestor, escaped the
   // clipped `main`, and stretched the page by hundreds of pixels of chalk.
@@ -97,13 +148,13 @@ test("a signed-in real lot leaves no blank page below the Studio", async ({ page
   const card = page.getByRole("region", { name: "Save your layout link" }).filter({ visible: true }).first();
   await expect(card).toBeVisible({ timeout: 15_000 });
 
-  for (const step of [/Certificate/, /Rules & Fit/]) {
+  for (const step of [/Certificate/, /Rules & fit/]) {
     await openStep(page, step);
     if (String(step).includes("Certificate")) {
       await expect(page.locator("summary").filter({ hasText: "Email this layout for later" })).toBeVisible();
     } else {
       await expect(page.locator("summary").filter({ hasText: "Email this layout for later" })).toHaveCount(0);
-      await expect(page.getByRole("textbox", { name: "Email address for your 3D lot link" })).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "Save your layout link" })).toBeVisible();
     }
     const geometry = await stepGeometry(page);
     expect(geometry.documentHeight, `${step} page scroll`).toBeLessThanOrEqual(geometry.viewportHeight);

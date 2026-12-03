@@ -69,6 +69,7 @@ with `npm run deploy:rules` when that is the explicitly intended scope.
 ```text
 /api/ai/**      -> apiAi
 /api/stripe/**  -> apiStripe
+/api/certificates/claim -> apiStripe
 /api/store/**   -> apiStore
 /api/**         -> api
 **              -> app
@@ -76,6 +77,40 @@ with `npm run deploy:rules` when that is the explicitly intended scope.
 
 Keep `firebase.json`, `functions/index.js`, and `scripts/prepare-firebase.js`
 aligned whenever a function boundary changes.
+
+### Stripe refunds and disputes
+
+The Stripe runtime also creates Checkout Sessions, so its key needs Checkout Sessions Write (which includes Read). Verify Payment Intents Read for checkout recovery and Charges Read for reconciliation. Automated blocked-lead refunds require Refunds Write (which includes Read). If Stripe exposes a combined Charges and Refunds grant, its Write permission can also authorize direct charge writes. Confirm the exact permissions in a sandbox before switching the runtime key. Treat a combined grant as an explicit scope decision.
+
+Use a separate sandbox API key and the signing secret from the sandbox destination. The webhook rejects signed events whose `livemode` does not match the configured account key. Verify signed delivery, app reconciliation, and a failed delivery followed by a successful retry in an isolated Stripe sandbox before enabling production. Once the handler is serving, edit the existing production destination and add `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created`, and `charge.dispute.closed`. Keep the three existing Checkout subscriptions enabled. To roll back the subscriptions, remove the five additions and keep the destination enabled. Rotate API keys separately from destination signing secrets.
+
+A paid lead that can no longer be granted is refunded to its original payment method. LotFoundry uses a stable Stripe idempotency key and records one refund outcome per blocked Checkout Session. The builder ledger reports that outcome when the profile still exists. A successful full refund or full lost dispute removes the corresponding live certificate or lead grant and takes back available pack credits up to the original purchase. Credit balances never go below zero. Partial reversals, spent-credit shortfalls, failed refunds, and open disputes are recorded for support review in the server-only `stripeCheckoutReconciliation` collection. The `events` subcollection records incoming event IDs and observed provider statuses for each Checkout Session.
+
+Review `requiresReview == true` in Firestore alongside Stripe Workbench. Compare the latest Stripe state, original payment, and any credit shortfall before making a manual adjustment. A dispute won before any full reversal leaves access intact. A provider outcome that reverses a previously applied clawback requires manual review. Stripe delivers events prospectively when the subscription is enabled. Review older reversals separately if they need reconciliation.
+
+### Guest web certificate checkout
+
+Guest purchases use a Firebase anonymous UID until the buyer links a Google or
+email account. The Anonymous sign-in provider must be enabled in the intended
+Firebase project before release; this code change does not enable it. Google
+Play purchases continue to require a registered account.
+
+Deploy the updated Firestore rules together with the application. Anonymous
+users may read their own certificate grants but cannot create member profiles,
+saved scenarios, builder records or purchase grants. `certificateTransfers` is
+an Admin-only recovery ledger: retain it to prevent old Stripe webhooks or
+checkout reconciliation from recreating a transferred entitlement.
+
+The `/api/certificates/claim` Hosting rewrite must precede `/api/**` and target
+`apiStripe`; recovery verifies payment and buyer email directly with Stripe.
+Only an authenticated account with a verified matching email may recover a
+purchase, and a different currently linked owner blocks recovery.
+
+Before release, run the real Stripe test-mode journey in an isolated test
+environment: guest checkout, webhook grant, certificate return, Google/email
+linking, sign out/in, and cleared-storage recovery. Verify that replaying the
+webhook cannot restore the old UID's access. Browser fixtures and unit tests
+cover these boundaries separately but do not establish that full integration.
 
 ## Environment and secrets
 
@@ -327,3 +362,16 @@ dependency to `^0.7.5`, resolving the advisories previously tracked in this
 guide. Continue running `npm audit --audit-level=moderate` against both dependency
 trees after updates, reconcile the result with [SECURITY.md](../SECURITY.md), and
 do not use `npm audit fix --force`.
+
+### Paid certificate property records
+
+Bind the existing Secret Manager secret `REALIE_API_KEY` to the general
+`api` function. Local development uses the same name in `.env.local`.
+The GitHub Actions build does not need the value. Redeploy the general API
+function after rotating its Realie or Regrid secret so the new revision uses
+the latest enabled version. Regrid uses the secret ID `REGRID_API_KEY_SECRET`.
+
+The certificate panel fetches Realie history for the purchased property.
+Comparable sales use Realie's premium endpoint on demand. Both operations
+check the current server-side grant before contacting Realie and exclude demo
+and complimentary pass grants. Provider outages do not block the certificate.

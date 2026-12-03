@@ -72,6 +72,26 @@ describe("projectBriefDef", () => {
     },
   );
 
+  it("rejects oversized parcel strings and validates LLM output shape", () => {
+    const input = validInput();
+    expect(
+      projectBriefDef.validateInput({
+        ...input,
+        parcel: { ...input.parcel, city: "c".repeat(121) },
+      }).ok,
+    ).toBe(false);
+    expect(
+      projectBriefDef.validateInput({
+        ...input,
+        parcel: { ...input.parcel, address: "a".repeat(241) },
+      }).ok,
+    ).toBe(false);
+    expect(projectBriefDef.validateOutput!(fullBrief)).toEqual(fullBrief);
+    expect(() =>
+      projectBriefDef.validateOutput!({ ...fullBrief, risks: [] }),
+    ).toThrow(/invalid project brief/i);
+  });
+
   it("requires the permit tools in a deterministic order", () => {
     expect(projectBriefDef.requiredToolSequence).toEqual([
       "lookup_permit_tracks",
@@ -234,5 +254,41 @@ describe("projectBriefDef.finalize", () => {
     expect(response.tier).toBe("preview");
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
+  });
+});
+
+describe("projectBriefDef.authorize", () => {
+  beforeEach(() => {
+    purchases.hasCertificate.mockReset();
+  });
+
+  it("allows anonymous checkout sessions only when they hold a certificate for the parcel", async () => {
+    const input = validInput();
+    purchases.hasCertificate.mockResolvedValueOnce(true);
+    await expect(
+      projectBriefDef.authorize!(input, { uid: "anon-1", isAnonymous: true }),
+    ).resolves.toBeNull();
+
+    purchases.hasCertificate.mockResolvedValueOnce(false);
+    const denied = await projectBriefDef.authorize!(input, {
+      uid: "anon-2",
+      isAnonymous: true,
+    });
+    expect(denied?.status).toBe(403);
+
+    purchases.hasCertificate.mockRejectedValueOnce(new Error("firestore down"));
+    const failedClosed = await projectBriefDef.authorize!(input, {
+      uid: "anon-3",
+      isAnonymous: true,
+    });
+    expect(failedClosed?.status).toBe(403);
+  });
+
+  it("allows registered non-anonymous members without requiring a prior purchase", async () => {
+    const input = validInput();
+    await expect(
+      projectBriefDef.authorize!(input, { uid: "member-1", isAnonymous: false }),
+    ).resolves.toBeNull();
+    expect(purchases.hasCertificate).not.toHaveBeenCalled();
   });
 });

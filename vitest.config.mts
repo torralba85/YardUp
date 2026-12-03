@@ -26,6 +26,11 @@ function nextStaticImages(): Plugin {
 
 export default defineConfig({
   plugins: [nextStaticImages(), react()],
+  // Transform every file with the root tsconfig. Without this, Vite picks the
+  // nearest tsconfig per file, so `firestore.rules.test.ts` importing
+  // `mobile/lib/auth/*` would load `mobile/tsconfig.json`, whose `expo/tsconfig.base`
+  // exists only where the mobile package is installed (not in web CI).
+  tsconfig: "./tsconfig.json",
   test: {
     environment: "jsdom",
     setupFiles: ["test/setup.ts"],
@@ -34,7 +39,7 @@ export default defineConfig({
     // Recursive globs so nested package node_modules (e.g. functions/node_modules)
     // and the separate Firebase Functions package are never crawled by the web
     // app's unit suite. `functions/` is a distinct package with its own tooling.
-    exclude: ["**/node_modules/**", "**/.next/**", "**/dist/**", "e2e/**", "functions/**", "**/.claude/**", "**/.worktrees/**"],
+    exclude: ["**/node_modules/**", "**/.next/**", "**/dist/**", "e2e/**", "functions/**", "mobile/**", "**/.claude/**", "**/.worktrees/**"],
     // Vitest defaults to `cores - 1` forks. On a workstation already running
     // other tooling that saturates the pool, and jsdom worker startup begins to
     // time out. A file whose worker never starts is dropped from both the

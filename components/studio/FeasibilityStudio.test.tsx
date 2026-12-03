@@ -12,7 +12,7 @@ import {
 } from "@/lib/certificate-purchase-intent";
 import { JOURNEY_STEP_STATE_KEY } from "@/lib/use-journey-history";
 import type { ReactNode } from "react";
-import { defaultAduConfig, defaultFinancialAssumptions } from "@/lib/feasibility";
+import { defaultAduConfig, defaultFinancialAssumptions, getParcelById } from "@/lib/feasibility";
 import { getDoc } from "firebase/firestore";
 import type { AIProjectBrief } from "@/lib/ai-types";
 import { buildStudioUrlForCertificate } from "@/lib/purchased-certificates";
@@ -21,7 +21,10 @@ import { SAMPLE_LIVE_PARCEL } from "@/test/fixtures/live-parcel";
 import * as adsConversion from "@/lib/analytics/adsConversion";
 import * as gtag from "@/lib/analytics/gtag";
 import { EMAIL_SCENARIO } from "@/test/fixtures/email-scenario";
-import { defaultPose } from "@/lib/scenario-design";
+import { defaultPose } from "@/lib/scenario";
+import { serializeScenarioParams } from "@/lib/scenario-url";
+import { planScopeForLot } from "@/lib/preapproved-plans";
+import { poseScopeForLot } from "@/lib/pose-scope";
 
 const briefFixture: AIProjectBrief = {
   headline: "Recorded garden studio study", summary: "Saved planning snapshot", bestFit: "Detached ADU",
@@ -233,7 +236,7 @@ describe("FeasibilityStudio (guided spine)", () => {
     expect(new URLSearchParams(window.location.search).get("layout")).toHaveLength(48);
     fireEvent.change(screen.getByRole("textbox", { name: "Email address for your 3D lot link" }), { target: { value: "owner@example.com" } });
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ ok: false, error: "Test only" }), { status: 503 }));
-    fireEvent.click(screen.getByRole("button", { name: "Email My 3D Link" }));
+    fireEvent.click(screen.getByRole("button", { name: "Email my 3D link" }));
     // These suites render the whole Studio, which is slow under parallel CI load.
     await waitFor(() => expect(fetch).toHaveBeenCalled(), { timeout: 5000 });
     const body = JSON.parse(String(fetch.mock.calls.find(([url]) => String(url).includes("email-scenario-link"))![1]!.body));
@@ -254,7 +257,7 @@ describe("FeasibilityStudio (guided spine)", () => {
     fireEvent.click(await screen.findByText("Email this layout for later"));
     fireEvent.change(screen.getByRole("textbox", { name: "Email address for your 3D lot link" }), { target: { value: "owner@example.com" } });
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ ok: false, error: "Test only" }), { status: 503 }));
-    fireEvent.click(screen.getByRole("button", { name: "Email My 3D Link" }));
+    fireEvent.click(screen.getByRole("button", { name: "Email my 3D link" }));
     // These suites render the whole Studio, which is slow under parallel CI load.
     await waitFor(() => expect(fetch).toHaveBeenCalled(), { timeout: 5000 });
     const body = JSON.parse(String(fetch.mock.calls.find(([url]) => String(url).includes("email-scenario-link"))![1]!.body));
@@ -273,13 +276,84 @@ describe("FeasibilityStudio (guided spine)", () => {
     expect(pose).toEqual(defaultPose(EMAIL_SCENARIO.liveParcel!, defaultAduConfig));
   });
 
+  describe("URL placement belongs to the lot that wrote it", () => {
+    const urlPose = { x: 2, z: -26, rotationDeg: 15 };
+    const liveScope = () => poseScopeForLot(EMAIL_SCENARIO.liveParcel!, "live");
+    const studioUrl = (poseScope?: string) => `/studio?${serializeScenarioParams({
+      parcelId: "coyote-brush", config: defaultAduConfig, assumptions: defaultFinancialAssumptions, pose: urlPose,
+      ...(poseScope ? { poseScope } : {}),
+    })}`;
+    const renderedPose = async () => JSON.parse((await screen.findByTestId("parcel-scene")).getAttribute("data-pose")!);
+
+    it("drops a demo lot's unscoped pose when a live parcel handoff opens Studio", async () => {
+      stashInitialParcel(EMAIL_SCENARIO.liveParcel!);
+      window.history.replaceState(null, "", studioUrl());
+      render(<AuthProvider><FeasibilityStudio /></AuthProvider>);
+      expect(await renderedPose()).toEqual(defaultPose(EMAIL_SCENARIO.liveParcel!, defaultAduConfig));
+    });
+
+    it("drops a live lot's pose when a reload without the handoff opens the demo lot", async () => {
+      window.history.replaceState(null, "", studioUrl(liveScope()));
+      render(<AuthProvider><FeasibilityStudio /></AuthProvider>);
+      expect(await renderedPose()).toEqual(defaultPose(getParcelById("coyote-brush"), defaultAduConfig));
+    });
+
+    it("drops a live pose labelled in another tab or device", async () => {
+      stashInitialParcel(EMAIL_SCENARIO.liveParcel!);
+      window.history.replaceState(null, "", studioUrl("0123456789abcdef"));
+      render(<AuthProvider><FeasibilityStudio /></AuthProvider>);
+      expect(await renderedPose()).toEqual(defaultPose(EMAIL_SCENARIO.liveParcel!, defaultAduConfig));
+    });
+
+    it("keeps a pose this tab labelled for the lot that opens, and never puts an address-derived label in the URL", async () => {
+      const scope = liveScope();
+      stashInitialParcel(EMAIL_SCENARIO.liveParcel!);
+      window.history.replaceState(null, "", studioUrl(scope));
+      render(<AuthProvider><FeasibilityStudio /></AuthProvider>);
+      expect(await renderedPose()).toEqual(urlPose);
+      await waitFor(() => expect(new URLSearchParams(window.location.search).get("poseScope")).toBe(scope));
+      expect(scope).not.toBe(planScopeForLot(EMAIL_SCENARIO.liveParcel!, "live"));
+    });
+
+    it("writes no lot label for a demo lot", async () => {
+      window.history.replaceState(null, "", studioUrl());
+      render(<AuthProvider><FeasibilityStudio /></AuthProvider>);
+      expect(await renderedPose()).toEqual(urlPose);
+      await waitFor(() => expect(new URLSearchParams(window.location.search).get("x")).toBe("2"));
+      expect(new URLSearchParams(window.location.search).has("poseScope")).toBe(false);
+    });
+  });
+
+  it("offers free capture on desktop Rules & Fit and mobile Check while withholding it on Design and demo parcels", async () => {
+    stashInitialParcel(EMAIL_SCENARIO.liveParcel!);
+    window.history.replaceState(null, "", "/studio");
+    render(<AuthProvider><FeasibilityStudio /></AuthProvider>);
+    await screen.findByTestId("parcel-scene");
+    expect(await screen.findByRole("region", { name: "Save your layout link" })).toBeInTheDocument();
+    expect(screen.queryByText("Email this layout for later")).toBeNull();
+
+    fireEvent.click(stepButton(/Design/));
+    expect(screen.queryByRole("region", { name: "Save your layout link" })).toBeNull();
+  });
+
+  it("offers free capture on mobile CheckStep for live parcels", async () => {
+    stubMobileMatchMedia();
+    stashInitialParcel(EMAIL_SCENARIO.liveParcel!);
+    window.history.replaceState(null, "", "/studio");
+    render(<AuthProvider><FeasibilityStudio /></AuthProvider>);
+    // A resolved lot opens on Rules & fit (step 2), where the save card lives.
+    expect(await screen.findByRole("region", { name: "Rent and fit" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Save your layout link" })).toBeInTheDocument();
+  });
+
   it("does not offer email capture for a demo parcel", async () => {
     render(<AuthProvider><FeasibilityStudio /></AuthProvider>);
     await screen.findByTestId("parcel-scene");
+    expect(screen.queryByRole("region", { name: "Save your layout link" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Certificate.*upcoming/i }));
     await screen.findByRole("heading", { name: "Your Certificate of Feasibility." });
     expect(screen.queryByText("Email this layout for later")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Email My 3D Link" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Email my 3D link" })).toBeNull();
   });
 
   it("uses a plan's real footprint, keeps placement and style, shares, saves and clears it on lot change", async () => {
@@ -311,11 +385,46 @@ describe("FeasibilityStudio (guided spine)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save this design" }));
     await waitFor(() => expect(savedMocks.save).toHaveBeenCalled());
     expect(savedMocks.save.mock.calls[0][1].preapprovedPlan).toEqual({ planId: "san-diego-city-plan-f", jurisdictionId: "ca-san-diego" });
-    fireEvent.click(stepButton(/Your Lot/));
+    fireEvent.click(stepButton(/Your lot/));
     fireEvent.change(screen.getByLabelText("Sample Property"), { target: { value: "corner-lot" } });
     fireEvent.click(stepButton(/Design/));
     expect(screen.queryByRole("region", { name: "Selected plan reference" })).not.toBeInTheDocument();
     expect(new URLSearchParams(window.location.search).has("plan")).toBe(false);
+  });
+
+  it.each(["same", "different"])("restores a checkout return to the %s lot with the correct pose and plan scope", async (destination) => {
+    authMocks.user = { uid: "owner-1", email: "owner@example.test", displayName: "Owner", getIdToken: async () => "test-token" };
+    savedMocks.save.mockImplementation(async (_uid, entry) => ({ ...entry, id: "new", createdAt: "2026-11-06T00:00:00Z" }));
+    const originalLot = getParcelById("coyote-brush");
+    const targetLot = destination === "same" ? originalLot : getParcelById("oak-street");
+    const originalPose = { x: 2, z: -26, rotationDeg: 15 };
+    const expectedPose = destination === "same" ? originalPose : defaultPose(targetLot, defaultAduConfig);
+    const plan = { planId: "san-diego-city-plan-f", jurisdictionId: "ca-san-diego" };
+    const query = new URLSearchParams(serializeScenarioParams({
+      parcelId: originalLot.id, config: defaultAduConfig, assumptions: defaultFinancialAssumptions,
+      pose: originalPose,
+      preapprovedPlan: plan, preapprovedPlanScope: planScopeForLot(originalLot, "preset"),
+    }));
+    query.set("cert", certificateKey(targetLot));
+    window.history.replaceState(null, "", `/studio?${query}`);
+    render(<FeasibilityStudio />, { wrapper: TestWrapper });
+    await screen.findByRole("heading", { name: "Your Certificate of Feasibility." });
+    fireEvent.click(stepButton(/Design/));
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get("parcel")).toBe(targetLot.id);
+    expect(screen.getByTestId("parcel-scene")).toHaveAttribute("data-pose", JSON.stringify(expectedPose));
+    if (destination === "same") {
+      expect(screen.getByRole("region", { name: "Selected plan reference" })).toHaveTextContent("County Standard Plan F");
+      expect(params.get("plan")).toBe(plan.planId);
+      expect(params.get("planScope")).toBe(planScopeForLot(targetLot, "preset"));
+    } else {
+      expect(screen.queryByRole("region", { name: "Selected plan reference" })).not.toBeInTheDocument();
+      expect(params.has("plan")).toBe(false);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Save this design" }));
+    await waitFor(() => expect(savedMocks.save).toHaveBeenCalled());
+    expect(savedMocks.save.mock.calls[0][1].pose).toEqual(expectedPose);
+    expect(savedMocks.save.mock.calls[0][1].preapprovedPlan).toEqual(destination === "same" ? plan : undefined);
   });
 
   it("gives the model a rectangular plan's footprint, reports the fit and undoes only the size", async () => {
@@ -382,8 +491,8 @@ describe("FeasibilityStudio (guided spine)", () => {
       { ...base, id: "legacy", name: "Legacy study" },
     ]);
     render(<FeasibilityStudio />, { wrapper: TestWrapper });
-    await screen.findByText("Saved Concepts", {}, { timeout: 10000 });
-    fireEvent.click(screen.getByRole("button", { name: /Saved Concepts/ }));
+    await screen.findByText("Saved concepts", {}, { timeout: 10000 });
+    fireEvent.click(screen.getByRole("button", { name: /Saved concepts/ }));
     fireEvent.click(screen.getByRole("button", { name: "Plan study" }));
     fireEvent.click(stepButton(/Design/));
     expect(screen.getByRole("region", { name: "Selected plan reference" })).toHaveTextContent("County Standard Plan F");
@@ -428,7 +537,7 @@ describe("FeasibilityStudio (guided spine)", () => {
     window.history.replaceState(null, "", "/studio?parcel=coyote-brush");
     const initial = { id: "shared", name: "Shared study", createdAt: "2026-11-06T00:00:00Z", parcelId: "coyote-brush", config: defaultAduConfig, assumptions: defaultFinancialAssumptions, preapprovedPlan: { planId: "san-diego-city-plan-f", jurisdictionId: "ca-san-diego" } };
     render(<FeasibilityStudio demoChosen initialScenario={initial} />, { wrapper: TestWrapper });
-    fireEvent.click(await screen.findByRole("button", { name: "Shape your ADU" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Design your backyard home" }));
     expect(screen.getByRole("region", { name: "Selected plan reference" })).toHaveTextContent("County Standard Plan F");
   });
 
@@ -442,8 +551,8 @@ describe("FeasibilityStudio (guided spine)", () => {
     render(<FeasibilityStudio />, { wrapper: TestWrapper });
     // Wait for the async auth/scenario state before scanning the large Studio DOM by role.
     await waitFor(() => expect(savedMocks.fetch).toHaveBeenCalledWith("owner-1"), { timeout: 10000 });
-    await screen.findByText("Saved Concepts", {}, { timeout: 10000 });
-    fireEvent.click(screen.getByRole("button", { name: /Saved Concepts/ }));
+    await screen.findByText("Saved concepts", {}, { timeout: 10000 });
+    fireEvent.click(screen.getByRole("button", { name: /Saved concepts/ }));
     const remove = screen.getByRole("button", { name: "Delete saved concept Garden home" });
     fireEvent.click(remove);
     expect(savedMocks.remove).not.toHaveBeenCalled();
@@ -467,8 +576,8 @@ describe("FeasibilityStudio (guided spine)", () => {
     }]);
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     render(<FeasibilityStudio />, { wrapper: TestWrapper });
-    await screen.findByText("Saved Concepts", {}, { timeout: 10000 });
-    fireEvent.click(screen.getByRole("button", { name: /Saved Concepts/ }));
+    await screen.findByText("Saved concepts", {}, { timeout: 10000 });
+    fireEvent.click(screen.getByRole("button", { name: /Saved concepts/ }));
     fireEvent.click(screen.getByRole("button", { name: "Saved study" }));
     fireEvent.click(stepButton(/Certificate/));
 
@@ -486,8 +595,8 @@ describe("FeasibilityStudio (guided spine)", () => {
     ]);
     savedMocks.save.mockImplementation(async (_uid, entry) => ({ ...entry, id: "new", createdAt: base.createdAt }));
     render(<FeasibilityStudio />, { wrapper: TestWrapper });
-    await screen.findByText("Saved Concepts", {}, { timeout: 10000 });
-    fireEvent.click(screen.getByRole("button", { name: /Saved Concepts/ }));
+    await screen.findByText("Saved concepts", {}, { timeout: 10000 });
+    fireEvent.click(screen.getByRole("button", { name: /Saved concepts/ }));
     fireEvent.click(screen.getByRole("button", { name: "Matched study" }));
     fireEvent.click(screen.getByRole("button", { name: "Plain study" }));
     fireEvent.click(stepButton(/Design/));
@@ -533,7 +642,7 @@ describe("FeasibilityStudio (guided spine)", () => {
     fireEvent.click(stepButton(/Certificate/));
     fireEvent.click(await screen.findByRole("button", { name: "View complete certificate" }, { timeout: 10000 }));
     await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole("button", { name: /Saved Concepts/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Saved concepts/ }));
     fireEvent.click(screen.getByRole("button", { name: "Saved study" }));
     await act(async () => {
       finish(new Response(JSON.stringify({ tier: "full", brief: { ...briefFixture, headline: "Late outdated generation" } }), { status: 200 }));
@@ -549,7 +658,7 @@ describe("FeasibilityStudio (guided spine)", () => {
     expect(stepRail()).toBeInTheDocument();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
 
-    expect(stepButton(/Rules & Fit/)).toHaveAttribute("aria-current", "step");
+    expect(stepButton(/Rules & fit/)).toHaveAttribute("aria-current", "step");
     expect(screen.getByLabelText("Search property address")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Free property preview" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Numbers & readiness" })).not.toBeInTheDocument();
@@ -607,10 +716,10 @@ describe("FeasibilityStudio (guided spine)", () => {
     const user = userEvent.setup();
     render(<FeasibilityStudio />, { wrapper: TestWrapper });
 
-    // The demo preset renders first (oak-street, 40 ft wide).
-    expect(screen.getByTestId("parcel-scene")).toHaveAttribute("data-lot-width", "40");
+    // The default San Diego demo renders first (coyote-brush, 50 ft wide).
+    expect(screen.getByTestId("parcel-scene")).toHaveAttribute("data-lot-width", "50");
 
-    await user.click(stepButton(/Your Lot/));
+    await user.click(stepButton(/Your lot/));
     const search = screen.getByRole("search");
     await user.type(
       within(search).getByLabelText("Search property address"),
@@ -628,6 +737,10 @@ describe("FeasibilityStudio (guided spine)", () => {
   it("keeps the parcel view switch inside the scene and changes views explicitly", async () => {
     const user = userEvent.setup();
     render(<FeasibilityStudio />, { wrapper: TestWrapper });
+    // The registered photoreal scan belongs to the Seattle sample, not the San Diego default.
+    await user.click(stepButton(/Your lot/));
+    await user.click(screen.getByText(/Try a sample property/i));
+    await user.selectOptions(screen.getByLabelText("Sample Property"), "oak-street");
 
     const viewport = screen.getByTestId("scene-viewport");
     const viewControl = within(viewport).getByRole("radiogroup", { name: "Parcel view" });
@@ -677,7 +790,7 @@ describe("FeasibilityStudio (guided spine)", () => {
     const user = userEvent.setup();
     render(<FeasibilityStudio />, { wrapper: TestWrapper });
 
-    await user.click(stepButton(/Your Lot/));
+    await user.click(stepButton(/Your lot/));
     await user.click(screen.getByText(/Try a sample property/i));
     const sampleSelect = screen.getByLabelText("Sample Property");
     await user.selectOptions(sampleSelect, "corner-lot");
@@ -690,9 +803,12 @@ describe("FeasibilityStudio (guided spine)", () => {
   describe("with internal scan calibration enabled", () => {
     beforeEach(() => {
       vi.stubEnv("NEXT_PUBLIC_SCAN_CALIBRATION", "true");
+      // The registered photoreal scan belongs to the Seattle sample, not the San Diego default.
+      window.history.replaceState(null, "", "/studio?parcel=oak-street");
     });
     afterEach(() => {
       vi.unstubAllEnvs();
+      window.history.replaceState(null, "", "/");
     });
 
     it("recovers from a scan failure without losing the ADU pose or hiding the model", async () => {
@@ -735,8 +851,8 @@ describe("FeasibilityStudio (guided spine)", () => {
 
       await screen.findByText(/We couldn't find that address/);
       await user.click(screen.getByRole("button", { name: "See the Seattle example" }));
-      expect(screen.getByTestId("demo-mode-banner")).toHaveTextContent("Demo Mode: Seattle");
-      expect(screen.getByRole("region", { name: "What your backyard could earn" })).toBeInTheDocument();
+      expect(screen.getByTestId("demo-mode-banner")).toHaveTextContent("Demo lot: Seattle");
+      expect(screen.getByRole("region", { name: "Rent and fit" })).toBeInTheDocument();
     });
 
     it("withholds a previous live result when a different address fails", async () => {
@@ -754,6 +870,47 @@ describe("FeasibilityStudio (guided spine)", () => {
       expect(screen.getByText("250 Hamilton Avenue")).toBeInTheDocument();
       expect(screen.queryByText(SAMPLE_LIVE_PARCEL.address)).not.toBeInTheDocument();
       expect(screen.queryByRole("region", { name: "Free property preview" })).not.toBeInTheDocument();
+    });
+
+    it("advances a second mobile lookup after Back to the new lot's Earn reveal", async () => {
+      // Regression: the journey only advanced Find -> Earn when parcelMode
+      // changed, so a second live lookup (live -> live) left the guest on Find
+      // with the new lot loaded, and "Check my address" spent another free lookup.
+      stubMobileMatchMedia();
+      const user = userEvent.setup();
+      const lots = { "101 First St": "First St", "202 Second St": "Second St" } as const;
+      vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+        const url = new URL(String(input), "http://localhost");
+        const query = url.searchParams.get("q") ?? url.searchParams.get("address") ?? "";
+        const address = Object.keys(lots).find((candidate) => query.includes(candidate)) ?? "101 First St";
+        if (url.pathname.includes("/api/geocode")) {
+          return new Response(JSON.stringify({
+            lat: SAMPLE_LIVE_PARCEL.lat,
+            lng: SAMPLE_LIVE_PARCEL.lng,
+            formattedAddress: `${address}, ${SAMPLE_LIVE_PARCEL.city}`,
+          }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ ...SAMPLE_LIVE_PARCEL, address }), { status: 200 });
+      });
+      render(<FeasibilityStudio />, { wrapper: TestWrapper });
+
+      const search = async (address: string) => {
+        const input = screen.getByLabelText("Search property address");
+        await user.clear(input);
+        await user.type(input, `${address}, ${SAMPLE_LIVE_PARCEL.city}`);
+        await user.click(within(screen.getByRole("search")).getByRole("button", { name: /^Search$/ }));
+      };
+
+      await search("101 First St");
+      expect(await screen.findByRole("heading", { name: /What it could rent for/i })).toBeInTheDocument();
+      expect(screen.getAllByText(/101 First St/).length).toBeGreaterThan(0);
+
+      act(() => popToJourneyStep("find"));
+      expect(await screen.findByRole("heading", { name: "Start with your address." })).toBeInTheDocument();
+
+      await search("202 Second St");
+      expect(await screen.findByRole("heading", { name: /What it could rent for/i })).toBeInTheDocument();
+      expect(screen.getAllByText(/202 Second St/).length).toBeGreaterThan(0);
     });
 
     it.each(["desktop", "mobile"])("hides demo results after a parcel failure and restores live results on retry (%s)", async (layout) => {
@@ -778,15 +935,15 @@ describe("FeasibilityStudio (guided spine)", () => {
       await waitFor(() => expect(screen.getAllByText(/Parcel data is unavailable/).length).toBeGreaterThan(0));
       expect(screen.queryByTestId("demo-mode-banner")).not.toBeInTheDocument();
       expect(screen.queryByRole("region", { name: "Free property preview" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("region", { name: "What your backyard could earn" })).not.toBeInTheDocument();
-      expect(screen.queryByText("1234 Oak Street")).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Rent and fit" })).not.toBeInTheDocument();
+      expect(screen.queryByText("1234 Coyote Brush Court")).not.toBeInTheDocument();
       expect(screen.queryByText(/Demo mode will be used/)).not.toBeInTheDocument();
 
       failParcel = false;
       await user.click(screen.getByRole("button", { name: "Retry lookup" }));
       await waitFor(() => expect(screen.queryByTestId("property-lookup-error")).not.toBeInTheDocument());
       expect(screen.queryByTestId("demo-mode-banner")).not.toBeInTheDocument();
-      expect(screen.getByRole("region", { name: layout === "mobile" ? "What your backyard could earn" : "Free property preview" })).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: layout === "mobile" ? "Rent and fit" : "Free property preview" })).toBeInTheDocument();
       expect(screen.getAllByText(new RegExp(SAMPLE_LIVE_PARCEL.address)).length).toBeGreaterThan(0);
     });
 
@@ -800,7 +957,7 @@ describe("FeasibilityStudio (guided spine)", () => {
       // Shell / address header should show target address and loading status, not 1234 Oak Street
       expect(screen.getByText("250 Hamilton Avenue")).toBeInTheDocument();
       expect(screen.getByText(/Palo Alto, CA 94301 · Looking up…/)).toBeInTheDocument();
-      expect(screen.queryByText("1234 Oak Street")).not.toBeInTheDocument();
+      expect(screen.queryByText("1234 Coyote Brush Court")).not.toBeInTheDocument();
 
       // In 3D model view, property loading is rendered instead of parcel scene with demo
       expect(screen.getByTestId("property-loading")).toBeInTheDocument();
@@ -838,7 +995,7 @@ describe("FeasibilityStudio (guided spine)", () => {
       // Wait for error state to appear
       await screen.findByTestId("property-lookup-error");
       expect(screen.getByText("Could not load property data")).toBeInTheDocument();
-      expect(screen.queryByText("1234 Oak Street")).not.toBeInTheDocument();
+      expect(screen.queryByText("1234 Coyote Brush Court")).not.toBeInTheDocument();
 
       // Switch to Neighborhood view
       const viewport = screen.getByTestId("scene-viewport");
@@ -857,14 +1014,14 @@ describe("FeasibilityStudio (guided spine)", () => {
       // User can choose to explore demo lot instead
       await user.click(screen.getByRole("button", { name: "Explore demo lot" }));
       expect(screen.getByTestId("parcel-scene")).toBeInTheDocument();
-      expect(screen.getByText("1234 Oak Street")).toBeInTheDocument();
-      expect(screen.getByTestId("demo-mode-banner")).toHaveTextContent("Demo Mode: Seattle");
+      expect(screen.getByText("1234 Coyote Brush Court")).toBeInTheDocument();
+      expect(screen.getByTestId("demo-mode-banner")).toHaveTextContent("Demo lot: San Diego");
       expect(screen.getByRole("region", { name: "Free property preview" })).toBeInTheDocument();
 
       // Now Neighborhood view works for the demo lot
       await user.click(within(screen.getByTestId("scene-viewport")).getByRole("radio", { name: "Neighborhood" }));
       expect(screen.getByTestId("cesium-neighborhood-view")).toBeInTheDocument();
-      expect(screen.getByTestId("cesium-neighborhood-view")).toHaveAttribute("data-address", "1234 Oak Street");
+      expect(screen.getByTestId("cesium-neighborhood-view")).toHaveAttribute("data-address", "1234 Coyote Brush Court");
 
       fetchSpy.mockRestore();
     });
@@ -876,7 +1033,7 @@ describe("FeasibilityStudio (guided spine)", () => {
 
       // Header shows live address
       expect(screen.getByText(SAMPLE_LIVE_PARCEL.address)).toBeInTheDocument();
-      expect(screen.queryByText("1234 Oak Street")).not.toBeInTheDocument();
+      expect(screen.queryByText("1234 Coyote Brush Court")).not.toBeInTheDocument();
 
       // 3D scene renders with live parcel dims
       const scene = screen.getByTestId("parcel-scene");
@@ -901,7 +1058,7 @@ describe("FeasibilityStudio (guided spine)", () => {
       // Switch back to Neighborhood
       await user.click(within(screen.getByTestId("scene-viewport")).getByRole("radio", { name: "Neighborhood" }));
       expect(screen.getByTestId("cesium-neighborhood-view")).toHaveAttribute("data-address", SAMPLE_LIVE_PARCEL.address);
-      expect(screen.queryByText("1234 Oak Street")).not.toBeInTheDocument();
+      expect(screen.queryByText("1234 Coyote Brush Court")).not.toBeInTheDocument();
     });
   });
 
@@ -916,7 +1073,7 @@ describe("FeasibilityStudio (guided spine)", () => {
     entitlement.purchased = true; // The complete workspace requires a property grant.
     render(<FeasibilityStudio />, { wrapper: TestWrapper });
     expect(
-      screen.getByRole("heading", { name: /Seattle ADU Starter Guide/i }),
+      screen.getByRole("heading", { name: /San Diego ADU Starter Guide/i }),
     ).toBeInTheDocument();
   });
 
@@ -952,31 +1109,39 @@ describe("FeasibilityStudio (guided spine)", () => {
     expect(screen.getByRole("heading", { name: "Start with your address." })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /See a San Diego example/i }));
 
-    // Reveal 2 · Earn — the money payoff with a confidence teaser.
+    // The phone runs the desktop order: Your lot → Rules & fit → Design →
+    // Certificate → Builders (2026-11-27).
+    const rail = screen.getByRole("navigation", { name: "Journey progress" });
+    expect(within(rail).getAllByRole("button").slice(1).map((b) => b.textContent)).toEqual(
+      ["Your lot", expect.stringContaining("Rules & fit"), "Design", expect.stringContaining("Cert"), "Builders"],
+    );
+
+    // Reveal 2 · Rules & fit — the rent payoff with a confidence teaser, no paywall.
     expect(
-      await screen.findByRole("heading", { name: /Your backyard could earn/i }),
+      await screen.findByRole("heading", { name: /What it could rent for/i }),
     ).toBeInTheDocument();
     expect(screen.getByTestId("earn-confidence")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Shape your ADU/i }));
+    expect(screen.queryByRole("button", { name: /See what’s behind the numbers/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Design your backyard home/i }));
 
-    // Reveal 3 · Shape — broad size/style choices only, one primary CTA.
+    // Reveal 3 · Design — broad size/style choices only, one primary CTA.
     const sizeGroup = await screen.findByRole("radiogroup", { name: "ADU size" });
     fireEvent.click(within(sizeGroup).getByRole("radio", { name: /2 Bedroom/i }));
-    fireEvent.click(screen.getByRole("button", { name: /Check feasibility/i }));
+    fireEvent.click(screen.getByRole("button", { name: /See your Certificate/i }));
 
-    // Reveal 4 · Check — plain-language verdict before any permit detail.
-    expect(await screen.findByText(/What’s behind your rental potential/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /See what’s behind the numbers/i }));
-
-    // Reveal 5 · Act — the completion artifact plus the two next actions.
+    // Reveal 4 · Certificate — the paywall, with save/share kept secondary.
     expect(
-      await screen.findByRole("heading", { name: /Your feasibility study is ready/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /Connect with matched builders/i }),
+      await screen.findByRole("heading", { name: "Your Certificate of Feasibility." }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Save scenario/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Share link/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Next: connect with builders/i }));
+
+    // Reveal 5 · Builders. Looking at the Certificate is not buying it, so the
+    // rail shows it as visited, not completed.
+    expect(await screen.findByRole("heading", { name: "Connect with local builders." })).toBeInTheDocument();
+    expect(within(rail).getByRole("button", { name: "Certificate (visited)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Connect with builders" })).toBeInTheDocument();
   });
 
   it("opens the fine-tune drawer from the Shape reveal", async () => {
@@ -993,7 +1158,7 @@ describe("FeasibilityStudio (guided spine)", () => {
     render(<FeasibilityStudio />, { wrapper: TestWrapper });
 
     fireEvent.click(screen.getByRole("button", { name: /See a San Diego example/i }));
-    fireEvent.click(await screen.findByRole("button", { name: /Shape your ADU/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /Design your backyard home/i }));
     fireEvent.click(
       await screen.findByRole("button", { name: /Fine-tune dimensions & assumptions/i }),
     );
@@ -1022,7 +1187,7 @@ describe("FeasibilityStudio (guided spine)", () => {
     const user = userEvent.setup();
     render(<FeasibilityStudio />, { wrapper: TestWrapper });
 
-    await user.click(stepButton(/Your Lot/));
+    await user.click(stepButton(/Your lot/));
     await user.click(screen.getByText("Try a sample property"));
     await user.selectOptions(screen.getByLabelText("Sample Property"), "compact-lot");
     await user.click(stepButton(/Design/));
@@ -1043,10 +1208,10 @@ describe("FeasibilityStudio (guided spine)", () => {
     await user.click(within(rentGroup).getByRole("radio", { name: "Market" }));
 
     const monthlyRentSection = screen.getByText("Monthly Rent").parentElement;
-    expect(monthlyRentSection).toHaveTextContent("$2,350");
+    expect(monthlyRentSection).toHaveTextContent("$2,615");
   });
 
-  it("paywalls the complete certificate behind a purchase (guest sees the checkout CTA)", async () => {
+  it("never sells the demo lot: its Certificate action opens the address search", async () => {
     const user = userEvent.setup();
     render(<FeasibilityStudio />, { wrapper: TestWrapper });
 
@@ -1054,12 +1219,10 @@ describe("FeasibilityStudio (guided spine)", () => {
 
     expect(screen.getByRole("region", { name: "Free property preview" })).toBeInTheDocument();
     expect(screen.getByText("Financed cash flow locked in the certificate")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Continue to secure checkout/i })).not.toBeInTheDocument();
 
-    // A guest sees the price on the purchase CTA (the account step comes
-    // after), and the paid report does not open.
-    await user.click(
-      screen.getByRole("button", { name: /Continue to secure checkout — \$29/i }),
-    );
+    await user.click(screen.getByRole("button", { name: "Search your address" }));
+    expect(stepButton(/Your lot/)).toHaveAttribute("aria-current", "step");
     expect(screen.queryByText(/recorded concept for this lot/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Print \/ Save/i })).not.toBeInTheDocument();
   });
@@ -1089,6 +1252,73 @@ describe("FeasibilityStudio (guided spine)", () => {
     expect((await screen.findAllByRole("heading", { name: "Certificate of Feasibility" }, { timeout: 5000 })).length).toBeGreaterThan(0);
     expect(fetchSpy.mock.calls.filter(([input]) => String(input).includes("/api/ai/project-brief"))).toHaveLength(1);
     expect(purchase).not.toHaveBeenCalled();
+  });
+
+  it("restores a grant without parcelData using parcelName or deduplicated address/city/state/zip", async () => {
+    authMocks.user = { uid: "owner-1", email: "owner@example.test", displayName: "Owner", getIdToken: async () => "test-token" };
+    const fullLot = { ...SAMPLE_LIVE_PARCEL, city: "San Jose, CA 95110" };
+    const key = certificateKey(fullLot);
+    window.history.replaceState(null, "", `/studio?cert=${key}&checkout=returned`);
+    vi.mocked(getDoc).mockResolvedValue({
+      exists: () => true,
+      data: () => ({
+        uid: "owner-1",
+        role: "homeowner",
+        parcelName: "500 Cedar Ave, San Jose, CA 95110",
+        address: fullLot.address,
+        city: fullLot.city,
+        state: fullLot.state,
+        zip: fullLot.zip,
+        analyticsOrderId: "old-order",
+      }),
+    } as never);
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const request = String(input);
+      const body = request.includes("/api/geocode")
+        ? { lat: fullLot.lat, lng: fullLot.lng, formattedAddress: "500 Cedar Ave, San Jose, CA 95110" }
+        : request.includes("/api/parcel") ? fullLot : { tier: "full", brief: briefFixture };
+      return new Response(JSON.stringify(body), { status: 200 });
+    });
+
+    render(<FeasibilityStudio />, { wrapper: TestWrapper });
+
+    await waitFor(() => expect(fetchSpy.mock.calls.some(([input]) => String(input).includes("/api/geocode"))).toBe(true));
+    const geocodeCall = fetchSpy.mock.calls.find(([input]) => String(input).includes("/api/geocode"));
+    const geocodeUrl = new URL(String(geocodeCall![0]), "http://localhost");
+    expect(geocodeUrl.searchParams.get("q")).toBe("500 Cedar Ave, San Jose, CA 95110");
+  });
+
+  it("restores a grant without parcelData or parcelName by composing city/state/zip without duplicating state or ZIP", async () => {
+    authMocks.user = { uid: "owner-1", email: "owner@example.test", displayName: "Owner", getIdToken: async () => "test-token" };
+    const fullLot = { ...SAMPLE_LIVE_PARCEL, city: "San Jose, CA 95110" };
+    const key = certificateKey(fullLot);
+    window.history.replaceState(null, "", `/studio?cert=${key}&checkout=returned`);
+    vi.mocked(getDoc).mockResolvedValue({
+      exists: () => true,
+      data: () => ({
+        uid: "owner-1",
+        role: "homeowner",
+        address: fullLot.address,
+        city: fullLot.city,
+        state: fullLot.state,
+        zip: fullLot.zip,
+        analyticsOrderId: "old-order",
+      }),
+    } as never);
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const request = String(input);
+      const body = request.includes("/api/geocode")
+        ? { lat: fullLot.lat, lng: fullLot.lng, formattedAddress: "500 Cedar Ave, San Jose, CA 95110" }
+        : request.includes("/api/parcel") ? fullLot : { tier: "full", brief: briefFixture };
+      return new Response(JSON.stringify(body), { status: 200 });
+    });
+
+    render(<FeasibilityStudio />, { wrapper: TestWrapper });
+
+    await waitFor(() => expect(fetchSpy.mock.calls.some(([input]) => String(input).includes("/api/geocode"))).toBe(true));
+    const geocodeCall = fetchSpy.mock.calls.find(([input]) => String(input).includes("/api/geocode"));
+    const geocodeUrl = new URL(String(geocodeCall![0]), "http://localhost");
+    expect(geocodeUrl.searchParams.get("q")).toBe("500 Cedar Ave, San Jose, CA 95110");
   });
 
   it("returns a cancelled Stripe checkout to the certificate step without a payment error", async () => {
@@ -1159,7 +1389,7 @@ describe("FeasibilityStudio (guided spine)", () => {
       screen.getByRole("region", { name: "Free property preview" }),
     ).toBeInTheDocument();
 
-    await user.click(stepButton(/Rules & Fit/));
+    await user.click(stepButton(/Rules & fit/));
     expect(screen.getByRole("region", { name: "Free property preview" })).toBeInTheDocument();
   });
 
@@ -1250,7 +1480,7 @@ describe("FeasibilityStudio (guided spine)", () => {
     expect(document.getElementById("builder-lead-email")).toHaveValue("jane@example.com");
   });
 
-  it("opens the builder connect form as a focused Act destination on mobile", async () => {
+  it("opens the builder connect form as a focused Builders destination on mobile", async () => {
     vi.stubGlobal("matchMedia", vi.fn().mockImplementation((query: string) => ({
       matches: query.includes("prefers-reduced-motion"),
       media: query,
@@ -1264,20 +1494,16 @@ describe("FeasibilityStudio (guided spine)", () => {
     render(<FeasibilityStudio />, { wrapper: TestWrapper });
 
     fireEvent.click(screen.getByRole("button", { name: /See a San Diego example/i }));
-    fireEvent.click(await screen.findByRole("button", { name: /Shape your ADU/i }));
-    fireEvent.click(await screen.findByRole("button", { name: /Check feasibility/i }));
-    fireEvent.click(await screen.findByRole("button", { name: /See what’s behind the numbers/i }));
-    fireEvent.click(
-      await screen.findByRole("button", { name: /Connect with matched builders/i }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: /Design your backyard home/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /See your Certificate/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /Next: connect with builders/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Connect with builders" }));
 
     expect(
       await screen.findByRole("button", { name: /Close builder connection form/i }),
     ).toBeInTheDocument();
-    // The form replaces the Act content — a focused destination, not an append.
-    expect(
-      screen.queryByRole("heading", { name: /Your feasibility study is ready/i }),
-    ).not.toBeInTheDocument();
+    // The form replaces the Builders content — a focused destination, not an append.
+    expect(screen.queryByText(/Step 5 · Builders/)).not.toBeInTheDocument();
   });
 
   it("keeps lead money figures neutral", () => {
@@ -1302,11 +1528,10 @@ describe("FeasibilityStudio (guided spine)", () => {
 
     // Walk the full journey to Act, pushing a real history entry per reveal.
     fireEvent.click(screen.getByRole("button", { name: /See a San Diego example/i }));
-    fireEvent.click(await screen.findByRole("button", { name: /Shape your ADU/i }));
-    fireEvent.click(await screen.findByRole("button", { name: /Check feasibility/i }));
-    fireEvent.click(await screen.findByRole("button", { name: /See what’s behind the numbers/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /Design your backyard home/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /See your Certificate/i }));
     expect(
-      await screen.findByRole("heading", { name: /Your feasibility study is ready/i }),
+      await screen.findByRole("heading", { name: "Your Certificate of Feasibility." }),
     ).toBeInTheDocument();
 
     // Start over: resetScenario() sends journeyStep back to "find" and the
@@ -1314,7 +1539,7 @@ describe("FeasibilityStudio (guided spine)", () => {
     // "check" entry pushed earlier is still sitting in the stack underneath.
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     fireEvent.click(screen.getByRole("button", { name: "Reset scenario" }));
-    expect(screen.getByRole("heading", { name: /Your feasibility study is ready/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Your Certificate of Feasibility." })).toBeInTheDocument();
     confirm.mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "Reset scenario" }));
     expect(
@@ -1328,40 +1553,40 @@ describe("FeasibilityStudio (guided spine)", () => {
     act(() => popToJourneyStep("check"));
 
     expect(screen.getByRole("heading", { name: "Start with your address." })).toBeInTheDocument();
-    expect(screen.queryByText(/Verify before permit/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Rent and fit" })).not.toBeInTheDocument();
   });
 
   it("never lets Back move forward past a rail jump to a done step", async () => {
     stubMobileMatchMedia();
     render(<FeasibilityStudio />, { wrapper: TestWrapper });
 
-    // Walk forward to Check, pushing find -> earn -> shape -> check.
+    // Walk forward to the Certificate, pushing find -> check -> shape -> act.
     fireEvent.click(screen.getByRole("button", { name: /See a San Diego example/i }));
-    fireEvent.click(await screen.findByRole("button", { name: /Shape your ADU/i }));
-    fireEvent.click(await screen.findByRole("button", { name: /Check feasibility/i }));
-    expect(await screen.findByText(/What’s behind your rental potential/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: /Design your backyard home/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /See your Certificate/i }));
+    expect(await screen.findByRole("heading", { name: "Your Certificate of Feasibility." })).toBeInTheDocument();
 
-    // Jump backward via the rail's completed "Earn" chip. JourneyRail only
+    // Jump backward via the rail's completed "Rent" chip. JourneyRail only
     // makes done chips clickable and calls onStepSelect (setJourneyStep)
     // directly — an ordinary forward move as far as the history hook is
     // concerned, so it pushes a *new* entry, leaving the "check" entry
     // pushed a moment ago still sitting ahead of it in the stack.
     const rail = screen.getByRole("navigation", { name: "Journey progress" });
-    fireEvent.click(within(rail).getByRole("button", { name: /Earn/i }));
+    fireEvent.click(within(rail).getByRole("button", { name: "Rules & fit (completed)" }));
     expect(
-      await screen.findByRole("heading", { name: /Your backyard could earn/i }),
+      await screen.findByRole("heading", { name: /What it could rent for/i }),
     ).toBeInTheDocument();
 
     // A back gesture pops forward into that stale "check" entry. Relative
     // to the new position (Earn), "check" derives as "upcoming" (found is
     // still true, so nothing is locked) rather than "done" - so the guard
     // must refuse it: Back must never move the user forward.
-    act(() => popToJourneyStep("check"));
+    act(() => popToJourneyStep("act"));
 
     expect(
-      screen.getByRole("heading", { name: /Your backyard could earn/i }),
+      screen.getByRole("heading", { name: /What it could rent for/i }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Verify before permit/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Your Certificate of Feasibility." })).not.toBeInTheDocument();
   });
 
   it("does not let the scenario URL sync effect erase the journey's history-state key", async () => {
@@ -1373,49 +1598,46 @@ describe("FeasibilityStudio (guided spine)", () => {
     // collision: selecting a preset, resizing the ADU, or changing
     // finish/roof all trigger it.
     //
-    // This test triggers the real effect via a real interaction (selecting
-    // a different demo preset while still on Find, changing parcelId) so
-    // its outcome is actually driven by FeasibilityStudio.tsx's own
-    // replaceState(null, ...) line rather than by an assumption baked into
-    // the test. A hook-level test cannot reproduce this: the hook's own
-    // sync effect has always correctly spread existing state
+    // This test triggers the real effect via a real interaction (resizing
+    // the ADU on the Design step, changing config) so its outcome is
+    // actually driven by FeasibilityStudio.tsx's own URL sync line rather
+    // than by an assumption baked into the test. (The original repro tapped
+    // a demo-lot chip on Find; those chips were removed on 2026-11-27.) A
+    // hook-level test cannot reproduce this: the hook's own sync effect has
+    // always correctly spread existing state
     // (`{ ...window.history.state, [KEY]: step }`); the bug is a second,
     // unrelated effect in FeasibilityStudio.tsx overwriting that state with
     // `null` entirely, which only exists at the studio level.
     stubMobileMatchMedia();
     render(<FeasibilityStudio />, { wrapper: TestWrapper });
+    fireEvent.click(screen.getByRole("button", { name: /See a San Diego example/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /Design your backyard home/i }));
+    const sizeGroup = await screen.findByRole("radiogroup", { name: "ADU size" });
+    fireEvent.click(within(sizeGroup).getByRole("radio", { name: /2 Bedroom/i }));
 
-    // Select a different demo preset while still on Find — changes
-    // parcelId, which is one of the scenario-URL sync effect's deps. This
-    // is the exact action from the live-browser repro that found this bug.
-    fireEvent.click(screen.getByRole("radio", { name: /Portland/i }));
+    // Capture what that effect actually left on the current (Design) entry's
+    // state, right before burying it under a new push below. This is what a
+    // real Back press will deliver once the journey advances past it —
+    // reading it here (rather than assuming its shape) is what makes the
+    // assertion below depend on the real source line under test.
+    const designEntryState = window.history.state as { lfJourneyStep?: string } | null;
 
-    // Capture what that effect actually left on the current (launch)
-    // entry's state, right before burying it under a new push below. This
-    // is what a real Back press will deliver once the journey advances
-    // past it — reading it here (rather than assuming its shape) is what
-    // makes the assertion below depend on the real source line under test.
-    const launchEntryState = window.history.state as { lfJourneyStep?: string } | null;
-
-    // Advance the journey one step: pushes a new entry for "earn", burying
-    // the (possibly now-stateless) launch entry beneath it. The CTA names the
-    // lot picked above rather than promising San Diego.
-    fireEvent.click(screen.getByRole("button", { name: "See the Portland example" }));
+    // Advance the journey one step: pushes a new entry for "act", burying
+    // the (possibly now-stateless) Design entry beneath it.
+    fireEvent.click(screen.getByRole("button", { name: /See your Certificate/i }));
     expect(
-      await screen.findByRole("heading", { name: /Your backyard could earn/i }),
+      await screen.findByRole("heading", { name: "Your Certificate of Feasibility." }),
     ).toBeInTheDocument();
 
-    // Simulate a real Back press landing on the launch entry, carrying
+    // Simulate a real Back press landing on the Design entry, carrying
     // whatever state it actually holds.
-    act(() => popToRawState(launchEntryState));
+    act(() => popToRawState(designEntryState));
 
     // Back must actually navigate. Against the unfixed
-    // replaceState(null, ...), the launch entry has no lfJourneyStep key,
+    // replaceState(null, ...), the Design entry has no lfJourneyStep key,
     // so handlePopState's (correct, unchanged) `restored === undefined`
-    // guard silently no-ops and the screen stays on Earn — the browser
-    // moves, the UI does not.
-    expect(
-      screen.getByRole("heading", { name: "Start with your address." }),
-    ).toBeInTheDocument();
+    // guard silently no-ops and the screen stays on the Certificate — the
+    // browser moves, the UI does not.
+    expect(await screen.findByRole("radiogroup", { name: "ADU size" })).toBeInTheDocument();
   });
 });

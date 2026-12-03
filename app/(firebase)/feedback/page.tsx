@@ -1,11 +1,35 @@
 import type { Metadata } from "next";
 import { LegalPageShell } from "@/components/legal/LegalPageShell";
 import { FeedbackForm } from "./FeedbackForm";
+import { CANONICAL_ORIGIN } from "@/lib/canonical-origin";
 import { pageOpenGraph } from "@/lib/og-images";
+import { ORGANIZATION_JSON_LD } from "@/lib/site-identity";
 
-const title = "Send Feedback or Report a Problem | LotFoundry";
+const title = "Send Feedback, Report a Bug or Data Error | LotFoundry";
 const description =
   "Report LotFoundry bugs, incorrect parcel or zoning data, billing problems, or product ideas, and learn what details help us investigate.";
+const feedbackUrl = `${CANONICAL_ORIGIN}/feedback`;
+const feedbackJsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "ContactPage",
+      "@id": `${feedbackUrl}#webpage`,
+      url: feedbackUrl,
+      name: "Send Feedback",
+      description,
+      isPartOf: { "@id": `${CANONICAL_ORIGIN}/#website` },
+      about: { "@id": ORGANIZATION_JSON_LD["@id"] },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: `${CANONICAL_ORIGIN}/` },
+        { "@type": "ListItem", position: 2, name: "Send Feedback", item: feedbackUrl },
+      ],
+    },
+  ],
+};
 
 /** Page metadata for the feedback route. */
 export const metadata: Metadata = {
@@ -21,7 +45,12 @@ export default function FeedbackPage() {
     <LegalPageShell
       title="Send Feedback"
       kicker="Bugs, ideas, data issues, billing"
+      showLotAction={false}
     >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(feedbackJsonLd).replace(/</g, "\\u003c") }}
+      />
       <div className="lf-body space-y-4 text-lot-stone">
         <p>
           Found a bug, spotted incorrect parcel or zoning data, ran into a billing problem, or have

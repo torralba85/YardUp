@@ -5,6 +5,7 @@ import { chulaVista } from "@/content/adu/ca/chula-vista";
 import { sanDiego } from "@/content/adu/ca/san-diego";
 import { sacramento } from "@/content/adu/ca/sacramento";
 import { sanJose } from "@/content/adu/ca/san-jose";
+import { cityLastModified } from "@/lib/adu/dates";
 import { AduArticle } from "./AduArticle";
 import { AduCostArticle } from "./AduCostArticle";
 
@@ -25,7 +26,7 @@ describe("AduCostArticle", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/simple payback is about\s+13\.3\s+years/)).toBeInTheDocument();
     // Beside the rent table and again under "What the estimate includes".
-    expect(screen.getAllByText(/HUD FMR · San Diego County, CA/)).toHaveLength(2);
+    expect(screen.getAllByText(/HUD fair market rent · San Diego County, CA/)).toHaveLength(2);
   });
 
   it("tables build cost per size with per-square-foot ranges", () => {
@@ -117,7 +118,7 @@ describe("AduArticle breadcrumb markup", () => {
       .find((entry) => entry["@type"] === "BreadcrumbList");
     const items = breadcrumb.itemListElement as { position: number; name: string; item: string }[];
     expect(items.map((entry) => entry.position)).toEqual([1, 2, 3]);
-    expect(items.map((entry) => entry.name)).toEqual(["Home", "California ADU rules", "San Diego"]);
+    expect(items.map((entry) => entry.name)).toEqual(["Home", "California ADU rules", "City of San Diego"]);
     expect(new Set(items.map((entry) => entry.item)).size).toBe(items.length);
   });
 });
@@ -129,26 +130,28 @@ describe("AduArticle article markup and related guides", () => {
       .find((entry) => entry["@type"] === "Article");
   }
 
-  it("gives the Article its share image and publish date", () => {
+  it("gives the Article its share image and synchronized lastmod date", () => {
     const { container } = render(<AduArticle content={sanDiego} />);
     const article = articleJsonLd(container);
     expect(article.image).toBe("https://lotfoundry.net/adu/ca/san-diego/opengraph-image");
     expect(article.datePublished).toBe(sanDiego.published);
-    expect(article.dateModified).toBe(sanDiego.asOf);
+    expect(article.dateModified).toBe(cityLastModified(sanDiego.slug, sanDiego.asOf));
   });
 
   it("never dates the last edit before publication", () => {
     // Sacramento's rules were checked the day before the guide went live.
     expect(sacramento.asOf < sacramento.published).toBe(true);
     const { container } = render(<AduArticle content={sacramento} />);
-    expect(articleJsonLd(container).dateModified).toBe(sacramento.published);
+    const modified = articleJsonLd(container).dateModified as string;
+    expect(modified >= sacramento.published).toBe(true);
+    expect(modified).toBe(cityLastModified(sacramento.slug, sacramento.asOf));
   });
 
   it("links a metro's first guide to the other counties' guides", () => {
     render(<AduArticle content={sanJose} />);
     const nav = screen.getByRole("navigation", { name: "Neighboring jurisdictions" });
     expect(within(nav).getByRole("heading", { name: "ADU rules elsewhere in California" })).toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: "ADU rules in San Diego" })).toHaveAttribute("href", "/adu/ca/san-diego");
+    expect(within(nav).getByRole("link", { name: "City of San Diego ADU rules" })).toHaveAttribute("href", "/adu/ca/san-diego");
     expect(within(nav).getByRole("link", { name: "ADU rules in Sacramento" })).toHaveAttribute("href", "/adu/ca/sacramento");
   });
 

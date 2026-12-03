@@ -1,9 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { certificateKey } from "@/lib/certificate-key";
+import { CURRENT_LEGAL_CONSENT } from "@/lib/legal-consent";
+import { resetRateLimitBuckets } from "@/lib/server/rate-limit";
 
 const mocks = vi.hoisted(() => ({
-  auth: { uid: "user-1" } as { uid: string; email?: string; emailVerified?: boolean },
+  auth: { uid: "user-1" } as {
+    uid: string;
+    email?: string;
+    emailVerified?: boolean;
+    isAnonymous?: boolean;
+  },
   purchased: false,
+  transferred: false,
   stripe: null as null | {
     checkout: {
       sessions: {
@@ -32,10 +41,23 @@ vi.mock("@/lib/server/api-auth", () => ({
   requireApiAuth: async () => mocks.auth,
 }));
 
-vi.mock("@/lib/server/certificate-purchases", () => ({
-  grantCertificate: (...args: unknown[]) => mocks.grant(...args),
-  hasCertificate: async () => mocks.purchased,
-}));
+vi.mock("@/lib/server/certificate-purchases", async () => {
+  const actual = await vi.importActual<
+    typeof import("@/lib/server/certificate-purchases")
+  >("@/lib/server/certificate-purchases");
+  return {
+    // Real Session -> Grant mapping; only the Firestore write is mocked.
+    certificateGrantInputFromSession: actual.certificateGrantInputFromSession,
+    fulfillPaidCertificateSession: async (
+      session: Parameters<typeof actual.certificateGrantInputFromSession>[0],
+    ) => {
+      const input = actual.certificateGrantInputFromSession(session);
+      return input ? mocks.grant(input) : null;
+    },
+    hasCertificate: async () => mocks.purchased,
+    wasCertificateTransferredFrom: async () => mocks.transferred,
+  };
+});
 
 type FakeReservation = {
   attemptId: string;
@@ -129,8 +151,10 @@ function postRequest(body: unknown): NextRequest {
 }
 
 beforeEach(() => {
+  resetRateLimitBuckets();
   mocks.auth = { uid: "user-1" };
   mocks.purchased = false;
+  mocks.transferred = false;
   mocks.stripe = null;
   mocks.grant.mockClear();
   mocks.reservations.clear();
@@ -185,6 +209,63 @@ describe("POST /api/stripe/checkout-certificate", () => {
       status: "granted",
       alreadyPurchased: true,
     });
+    expect(mocks.grant).not.toHaveBeenCalled();
+  });
+
+  // Demo-lot slugs live in constants: Gitleaks reads `certKey: "<long slug>"` as an API key.
+  const SAN_DIEGO_DEMO = "1234-coyote-brush-court-san-diego-ca-92117";
+  const SEATTLE_DEMO = "1234-oak-street-seattle-wa-98115";
+  const UNMATCHED_LOT = "4621-felton-st-san-diego-ca-92116";
+
+  it.each([SAN_DIEGO_DEMO, SEATTLE_DEMO])("refuses to sell a certificate for the demo lot %s", async (certKey) => {
+    const create = vi.fn();
+    mocks.stripe = { checkout: { sessions: { create } } };
+
+    const res = await POST(postRequest({ certKey, checkoutAttemptId: "attempt-1" }));
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: "Demo lots can't be purchased. Search your own address to get its certificate.",
+    });
+    expect(create).not.toHaveBeenCalled();
+    expect(mocks.grant).not.toHaveBeenCalled();
+  });
+
+  it("refuses to sell a certificate for an address the parcel lookup could not match", async () => {
+    const create = vi.fn();
+    mocks.stripe = { checkout: { sessions: { create } } };
+
+    const res = await POST(postRequest({
+      certKey: UNMATCHED_LOT,
+      checkoutAttemptId: "attempt-1",
+      parcelData: { source: "fallback", address: "4621 Felton St" },
+    }));
+
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/couldn't match this address/);
+    expect(create).not.toHaveBeenCalled();
+    expect(mocks.grant).not.toHaveBeenCalled();
+  });
+
+  it("still opens a demo-lot certificate bought before demo checkout was blocked", async () => {
+    mocks.purchased = true;
+    const res = await POST(postRequest({ certKey: SEATTLE_DEMO }));
+
+    expect(await res.json()).toMatchObject({ status: "granted", alreadyPurchased: true });
+  });
+
+  it("returns 409 when the certificate was recovered to another account", async () => {
+    mocks.transferred = true;
+    const create = vi.fn();
+    mocks.stripe = { checkout: { sessions: { create } } };
+
+    const res = await POST(postRequest({ certKey: "parcel-1", checkoutAttemptId: "attempt-1" }));
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      error: "This certificate was recovered to another account. Sign in to that account to open it.",
+    });
+    expect(create).not.toHaveBeenCalled();
     expect(mocks.grant).not.toHaveBeenCalled();
   });
 
@@ -343,6 +424,51 @@ describe("POST /api/stripe/checkout-certificate", () => {
     });
   });
 
+  it("keeps a long but accepted address and city intact so the Grant still matches certKey", async () => {
+    // Property records accept address/city up to 200 chars and rebuild certKey
+    // from the Grant; the old 100/50 metadata caps broke that for these lots.
+    const address = `4000 ${"Old Ranch Road ".repeat(8).trim()}`;
+    const city = "Rancho Santa Margarita Unincorporated Area, Orange County, CA";
+    expect(address.length).toBeGreaterThan(100);
+    expect(city.length).toBeGreaterThan(50);
+    const certKey = certificateKey({ address, city });
+    const create = vi.fn().mockResolvedValue({ id: "cs_long", url: "https://stripe.test/cert" });
+    mocks.stripe = { checkout: { sessions: { create } } };
+
+    const res = await POST(
+      postRequest({ certKey, checkoutAttemptId: "attempt-1", address, city, state: "CA" }),
+    );
+
+    expect(res.status).toBe(200);
+    const { metadata } = create.mock.calls[0][0];
+    expect(metadata).toMatchObject({ certKey, address, city, state: "CA" });
+    const { certificateGrantInputFromSession } = await vi.importActual<
+      typeof import("@/lib/server/certificate-purchases")
+    >("@/lib/server/certificate-purchases");
+    const grant = certificateGrantInputFromSession({ id: "cs_long", metadata });
+    expect(certificateKey({ address: grant?.address ?? "", city: grant?.city ?? "" })).toBe(
+      certKey,
+    );
+  });
+
+  it("caps address and city metadata at the property-records limit", async () => {
+    const create = vi.fn().mockResolvedValue({ url: "https://stripe.test/cert" });
+    mocks.stripe = { checkout: { sessions: { create } } };
+
+    await POST(
+      postRequest({
+        certKey: "parcel-1",
+        checkoutAttemptId: "attempt-1",
+        address: "a".repeat(600),
+        city: "c".repeat(600),
+      }),
+    );
+
+    const { metadata } = create.mock.calls[0][0];
+    expect(metadata.address).toBe("a".repeat(200));
+    expect(metadata.city).toBe("c".repeat(200));
+  });
+
   it("strips cert overrides from the client return query in redirect URLs", async () => {
     const create = vi.fn().mockResolvedValue({ url: "https://stripe.test/cert" });
     mocks.stripe = { checkout: { sessions: { create } } };
@@ -363,7 +489,7 @@ describe("POST /api/stripe/checkout-certificate", () => {
     expect(args.cancel_url).not.toContain("cert=");
   });
 
-  it("reconciles a completed paid Session on retry", async () => {
+  it.each([false, true])("reconciles only while the paid grant still belongs to the checkout uid (transferred=%s)", async (transferred) => {
     const create = vi
       .fn()
       .mockResolvedValue({ id: "cs_1", url: "https://stripe.test/cert/1" });
@@ -379,12 +505,15 @@ describe("POST /api/stripe/checkout-certificate", () => {
     mocks.stripe = { checkout: { sessions: { create, retrieve } } };
 
     await POST(postRequest({ certKey: "parcel-1", checkoutAttemptId: "attempt-1" }));
+    if (transferred) mocks.grant.mockResolvedValueOnce(false);
     const res = await POST(
       postRequest({ certKey: "parcel-1", checkoutAttemptId: "attempt-1" }),
     );
 
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ status: "granted", reconciled: true });
+    expect(res.status).toBe(transferred ? 409 : 200);
+    const body = await res.json();
+    if (transferred) expect(body.error).toContain("recovered to another account");
+    else expect(body).toEqual({ status: "granted", reconciled: true });
     expect(mocks.grant).toHaveBeenCalledWith(
       expect.objectContaining({
         uid: "user-1",
@@ -605,6 +734,180 @@ describe("POST /api/stripe/checkout-certificate", () => {
       // A paid return must never look like a cancellation.
       expect(success.searchParams.get("checkout")).toBe("returned");
       expect(success.searchParams.has("step")).toBe(false);
+    });
+  });
+
+  describe("anonymous guest web checkout", () => {
+    it("requires current legal consent before starting anonymous checkout", async () => {
+      mocks.auth = { uid: "anon-1", isAnonymous: true };
+      const create = vi.fn().mockResolvedValue({ url: "https://stripe.test/anon" });
+      mocks.stripe = { checkout: { sessions: { create } } };
+
+      const missing = await POST(
+        postRequest({ certKey: "parcel-1", checkoutAttemptId: "attempt-1" }),
+      );
+      expect(missing.status).toBe(400);
+
+      const stale = await POST(
+        postRequest({
+          certKey: "parcel-1",
+          checkoutAttemptId: "attempt-1",
+          legalConsent: { ...CURRENT_LEGAL_CONSENT, termsVersion: "2020-01-01" },
+        }),
+      );
+      expect(stale.status).toBe(400);
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it("stamps anonymousCheckout and consent version into Stripe metadata without customer_email", async () => {
+      mocks.auth = { uid: "anon-1", isAnonymous: true };
+      const create = vi.fn().mockResolvedValue({ url: "https://stripe.test/anon" });
+      mocks.stripe = { checkout: { sessions: { create } } };
+
+      const res = await POST(
+        postRequest({
+          certKey: "parcel-1",
+          parcelName: "123 Main Street",
+          checkoutAttemptId: "attempt-1",
+          legalConsent: CURRENT_LEGAL_CONSENT,
+        }),
+      );
+
+      expect(res.status).toBe(200);
+      await expect(res.json()).resolves.toEqual({ url: "https://stripe.test/anon" });
+      const args = create.mock.calls[0][0];
+      expect(args).not.toHaveProperty("customer_email");
+      expect(args.metadata).toMatchObject({
+        purchaseType: "certificate",
+        uid: "anon-1",
+        certKey: "parcel-1",
+        anonymousCheckout: "true",
+        consentVersion: CURRENT_LEGAL_CONSENT.termsVersion,
+        privacyVersion: CURRENT_LEGAL_CONSENT.privacyVersion,
+      });
+      expect(typeof args.metadata.consentAcceptedAt).toBe("string");
+    });
+
+    it("records buyerEmail and consent metadata during inline complete-session reconciliation", async () => {
+      mocks.auth = { uid: "anon-1", isAnonymous: true };
+      const reservation = {
+        attemptId: "attempt-1",
+        parameters: {
+          origin: "http://localhost",
+          customerEmail: "",
+          parcelName: "123 Main Street",
+          anonymousCheckout: "true",
+          consentVersion: CURRENT_LEGAL_CONSENT.termsVersion,
+          privacyVersion: CURRENT_LEGAL_CONSENT.privacyVersion,
+          consentAcceptedAt: "2026-11-16T20:00:00.000Z",
+        },
+        sessionId: "cs_done",
+        sessionUrl: "https://stripe.test/done",
+        expiresAtMs: Date.now() + 60_000,
+      };
+      mocks.reservations.set("certificate:anon-1:parcel-1", reservation);
+      mocks.stripe = {
+        checkout: {
+          sessions: {
+            create: vi.fn(),
+            retrieve: vi.fn().mockResolvedValue({
+              id: "cs_done",
+              mode: "payment",
+              status: "complete",
+              payment_status: "paid",
+              currency: "usd",
+              amount_total: 2900,
+              customer_details: { email: "Guest@Example.COM" },
+              metadata: {
+                purchaseType: "certificate",
+                uid: "anon-1",
+                certKey: "parcel-1",
+                anonymousCheckout: "true",
+                consentVersion: CURRENT_LEGAL_CONSENT.termsVersion,
+                privacyVersion: CURRENT_LEGAL_CONSENT.privacyVersion,
+                consentAcceptedAt: "2026-11-16T20:00:00.000Z",
+              },
+            }),
+          },
+        },
+      };
+
+      const res = await POST(
+        postRequest({
+          certKey: "parcel-1",
+          checkoutAttemptId: "attempt-1",
+          legalConsent: CURRENT_LEGAL_CONSENT,
+        }),
+      );
+      expect(res.status).toBe(200);
+      expect(mocks.grant).toHaveBeenCalledWith(
+        expect.objectContaining({
+          uid: "anon-1",
+          certKey: "parcel-1",
+          buyerEmail: "guest@example.com",
+          anonymousCheckout: true,
+          consentVersion: CURRENT_LEGAL_CONSENT.termsVersion,
+        }),
+      );
+    });
+
+    it("writes the same Grant as the webhook for one paid Session", async () => {
+      mocks.auth = { uid: "anon-1", isAnonymous: true };
+      mocks.reservations.set("certificate:anon-1:parcel-1", {
+        attemptId: "attempt-1",
+        // Reservation drifts from the Session; the Session must win.
+        parameters: { origin: "http://localhost", parcelName: "Drifted" },
+        sessionId: "cs_done",
+        sessionUrl: "https://stripe.test/done",
+        expiresAtMs: Date.now() + 60_000,
+      });
+      const session = {
+        id: "cs_done",
+        mode: "payment",
+        status: "complete",
+        payment_status: "paid",
+        currency: "usd",
+        amount_total: 2900,
+        customer_details: { email: "Guest@Example.COM" },
+        metadata: {
+          purchaseType: "certificate",
+          uid: "anon-1",
+          certKey: "parcel-1",
+          parcelName: "123 Main Street",
+          lat: "47.6",
+          lng: "nope",
+          anonymousCheckout: "true",
+        },
+      };
+      mocks.stripe = {
+        checkout: {
+          sessions: { create: vi.fn(), retrieve: vi.fn().mockResolvedValue(session) },
+        },
+      };
+      const res = await POST(
+        postRequest({
+          certKey: "parcel-1",
+          checkoutAttemptId: "attempt-1",
+          legalConsent: CURRENT_LEGAL_CONSENT,
+        }),
+      );
+      expect(res.status).toBe(200);
+      const { certificateGrantInputFromSession } = await vi.importActual<
+        typeof import("@/lib/server/certificate-purchases")
+      >("@/lib/server/certificate-purchases");
+      // The webhook builds its Grant from this same function.
+      expect(mocks.grant).toHaveBeenCalledWith(
+        certificateGrantInputFromSession(session),
+      );
+      expect(certificateGrantInputFromSession(session)).toMatchObject({
+        parcelName: "123 Main Street",
+        lat: 47.6,
+        lng: undefined,
+        buyerEmail: "guest@example.com",
+        anonymousCheckout: true,
+      });
+      // No consent was stamped on the Session, so none is invented at retry.
+      expect(mocks.grant.mock.calls[0][0]).not.toHaveProperty("consentVersion");
     });
   });
 });

@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { getRuntimeOAuthHeaders } from "@/lib/server/google-runtime-oauth";
 import { checkRateLimit } from "@/lib/server/rate-limit";
 import {
   GMP_SOLUTION_ATTRIBUTION_ID,
@@ -17,70 +18,15 @@ const GOOGLE_PLACES_DETAILS_API_BASE =
   "https://places.googleapis.com/v1/places/";
 const GOOGLE_ADDRESS_VALIDATION_API =
   "https://addressvalidation.googleapis.com/v1:validateAddress";
-const GOOGLE_METADATA_TOKEN_API =
-  "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token";
 
 const TIMEOUT_MS = 4500;
-const METADATA_TIMEOUT_MS = 1500;
 const MAX_ADDRESS_LEN = 240;
-
-let cachedRuntimeAccessToken:
-  | { accessToken: string; expiresAt: number }
-  | undefined;
 
 export const runtime = "nodejs";
 
 export interface AddressValidateRequestBody {
   address?: string;
   placeId?: string;
-}
-
-async function getRuntimeOAuthHeaders(
-  projectId: string,
-): Promise<Record<string, string>> {
-  if (
-    cachedRuntimeAccessToken &&
-    cachedRuntimeAccessToken.expiresAt > Date.now()
-  ) {
-    return {
-      Authorization: `Bearer ${cachedRuntimeAccessToken.accessToken}`,
-      "X-Goog-User-Project": projectId,
-    };
-  }
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), METADATA_TIMEOUT_MS);
-  let response: Response;
-  try {
-    response = await fetch(GOOGLE_METADATA_TOKEN_API, {
-      cache: "no-store",
-      headers: { "Metadata-Flavor": "Google" },
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timer);
-  }
-  if (!response.ok) {
-    throw new Error(`Google metadata token endpoint returned ${response.status}`);
-  }
-
-  const token = (await response.json()) as {
-    access_token?: string;
-    expires_in?: number;
-  };
-  if (!token.access_token) {
-    throw new Error("Google metadata token endpoint returned no access token");
-  }
-
-  const usableSeconds = Math.max(60, (token.expires_in ?? 300) - 60);
-  cachedRuntimeAccessToken = {
-    accessToken: token.access_token,
-    expiresAt: Date.now() + usableSeconds * 1000,
-  };
-  return {
-    Authorization: `Bearer ${token.access_token}`,
-    "X-Goog-User-Project": projectId,
-  };
 }
 
 function buildFallbackValidation(rawAddress: string): AddressValidationResult {
@@ -246,18 +192,41 @@ export async function POST(request: NextRequest) {
   });
   if (limited) return limited;
 
-  let body: AddressValidateRequestBody;
+  let parsed: unknown;
   try {
-    body = (await request.json()) as AddressValidateRequestBody;
+    parsed = await request.json();
   } catch {
     return NextResponse.json(
       { error: "Invalid JSON request body" },
       { status: 400 },
     );
   }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return NextResponse.json(
+      { error: "Invalid JSON request body" },
+      { status: 400 },
+    );
+  }
 
-  const rawAddress = body.address?.trim().slice(0, MAX_ADDRESS_LEN) ?? "";
-  const placeId = body.placeId?.trim().slice(0, MAX_ADDRESS_LEN) ?? "";
+  const record = parsed as Record<string, unknown>;
+  if (
+    (record.address !== undefined && typeof record.address !== "string") ||
+    (record.placeId !== undefined && typeof record.placeId !== "string")
+  ) {
+    return NextResponse.json(
+      { error: "address and placeId must be strings" },
+      { status: 400 },
+    );
+  }
+
+  const rawAddress =
+    typeof record.address === "string"
+      ? record.address.trim().slice(0, MAX_ADDRESS_LEN)
+      : "";
+  const placeId =
+    typeof record.placeId === "string"
+      ? record.placeId.trim().slice(0, MAX_ADDRESS_LEN)
+      : "";
 
   if (!rawAddress && !placeId) {
     return NextResponse.json(

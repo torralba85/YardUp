@@ -34,12 +34,12 @@ jobs:
       full: ${{ steps.scope.outputs.full }}
       deploy: ${{ steps.scope.outputs.deploy }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4.2.2
         with:
           fetch-depth: 0
           lfs: true
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.2.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v4.2.0
         with:
           node-version: 22
       - name: Validate public repository hygiene
@@ -60,7 +60,7 @@ jobs:
             --gitleaks-ignore-path .gitleaksignore --log-opts="--all --full-history" \
             --ignore-gitleaks-allow --redact=100 --no-banner --no-color --timeout 120
       - name: Test CI scope and release safeguards
-        run: node --test scripts/ci/scope.checks.mjs scripts/ci/analytics.checks.mjs scripts/ci/google-sign-in.checks.mjs scripts/ci/serving-revision.checks.mjs
+        run: node --test scripts/ci/scope.checks.mjs scripts/ci/analytics.checks.mjs scripts/ci/google-sign-in.checks.mjs scripts/ci/serving-revision.checks.mjs scripts/ci/production-headers.checks.mjs
       - name: Determine verification and deployment scope
         id: scope
         run: node scripts/ci/scope.mjs
@@ -73,15 +73,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4.2.2
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.2.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v4.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npx tsc --noEmit
       - name: Run unit tests
         run: |
           set -o pipefail
@@ -89,21 +90,27 @@ jobs:
       - name: Upload unit test log
         if: failure()
         continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4.6.1
         with:
           name: unit-test-log
           path: unit-test.log
           retention-days: 7
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.7.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v4.7.0
         with:
           distribution: temurin
           java-version: "21"
       - name: Install Firebase CLI for rules tests
         run: npm install -g firebase-tools@15.29.0
+      - name: Cache Firestore emulator
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-15.29.0
       - name: Test Firestore security rules
         run: npm run test:rules
 
   browser:
+    name: browser (${{ matrix.name }})
     needs: scope
     if: needs.scope.outputs.full == 'true'
     runs-on: ubuntu-latest
@@ -111,21 +118,36 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [desktop-chromium, mobile-chromium]
+        include:
+          - name: desktop-chromium-3d
+            project: desktop-chromium
+            spec_filter: only-3d
+          - name: desktop-chromium-core
+            project: desktop-chromium
+            spec_filter: exclude-3d
+          - name: mobile-chromium
+            project: mobile-chromium
+            spec_filter: all
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4.2.2
         with:
           lfs: true
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.2.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v4.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx tsc --noEmit
+      - name: Cache Next.js build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache
+          key: nextjs-verify-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.*') }}-${{ hashFiles('app/**', 'components/**', 'lib/**', 'content/**') }}
+          restore-keys: |
+            nextjs-verify-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.*') }}-
       - run: npm run build
       - name: Cache Playwright browsers
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -146,15 +168,36 @@ jobs:
             sudo sed -i 's|http://azure.archive.ubuntu.com/ubuntu|http://archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources
           fi
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e -- --project=${{ matrix.project }}
+      - name: Run Playwright suite
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.spec_filter }}" = "only-3d" ]; then
+            npm run test:e2e -- --project=${{ matrix.project }} e2e/studio-neighborhood-3d.spec.ts
+          elif [ "${{ matrix.spec_filter }}" = "exclude-3d" ]; then
+            mapfile -t specs < <(find e2e -type f -name '*.spec.ts' ! -path 'e2e/studio-neighborhood-3d.spec.ts' | sort)
+            npm run test:e2e -- --project=${{ matrix.project }} "${specs[@]}"
+          else
+            npm run test:e2e -- --project=${{ matrix.project }}
+          fi
         env:
           CI: "true"
+      - name: Build with GA4 enabled for consent verification
+        if: matrix.spec_filter == 'exclude-3d'
+        run: npm run build
+        env:
+          NEXT_PUBLIC_GA_MEASUREMENT_ID: G-7C1LM7VPMT
+      - name: Verify consent and page-view instrumentation
+        if: matrix.spec_filter == 'exclude-3d'
+        run: npm run test:e2e -- --project=desktop-chromium e2e/analytics-consent.spec.ts
+        env:
+          CI: "true"
+          NEXT_PUBLIC_GA_MEASUREMENT_ID: G-7C1LM7VPMT
       - name: Upload Playwright report
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4.6.1
         with:
-          name: playwright-report-${{ matrix.project }}
+          name: playwright-report-${{ matrix.name }}
           path: playwright-report
           retention-days: 7
 
@@ -164,7 +207,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4.2.2
         with:
           persist-credentials: false
       - name: Require every applicable check
@@ -179,6 +222,13 @@ jobs:
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.scope.outputs.deploy == 'true'
     runs-on: ubuntu-latest
+    # Read deploy credentials from the firebase-production environment, which
+    # only master and release/* may use. deployment: false because
+    # scripts/ci/deployment.mjs already writes the deployment record that the
+    # signup canary looks up by run ID.
+    environment:
+      name: firebase-production
+      deployment: false
     permissions:
       contents: read
       deployments: write
@@ -187,11 +237,11 @@ jobs:
       cancel-in-progress: false
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4.2.2
         with:
           lfs: true
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.2.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v4.2.0
         with:
           node-version: 22
           cache: npm
@@ -226,6 +276,13 @@ jobs:
           EOF
       - name: Install functions dependencies
         run: npm ci --prefix functions
+      - name: Cache Next.js production build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache
+          key: nextjs-deploy-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.*') }}-${{ hashFiles('app/**', 'components/**', 'lib/**', 'content/**') }}
+          restore-keys: |
+            nextjs-deploy-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.*') }}-
       - run: npm run build:firebase
       - name: Verify production analytics stream in built client
         run: node scripts/ci/verify-analytics.mjs
@@ -234,7 +291,7 @@ jobs:
         # conditional native-store secrets remain bound to apiStore.
         run: npm install -g firebase-tools@15.29.0
       - name: Authenticate to Firebase
-        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.8
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v2.1.8
         with:
           credentials_json: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}"
       - name: Firebase deploy dry run
@@ -244,6 +301,12 @@ jobs:
         run: node scripts/ci/deployment.mjs start
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      # Record live sitemap URLs and lastmod dates so the IndexNow step after
+      # the deploy pings only what changed. A failed snapshot never blocks a deploy.
+      - name: Snapshot live sitemaps for IndexNow
+        continue-on-error: true
+        timeout-minutes: 1
+        run: node scripts/indexnow-submit.mjs --snapshot "$RUNNER_TEMP/indexnow-before.json"
       - name: Deploy Firebase safely
         id: firebase
         run: |
@@ -385,10 +448,12 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           DEPLOYMENT_ID: ${{ steps.deployment.outputs.id }}
           DEPLOYMENT_OUTCOME: ${{ steps.firebase.outcome }}
-      # Tell Bing (and the other IndexNow engines) to recrawl every sitemap URL.
-      # An IndexNow outage or rate limit must never turn a good deploy red.
-      - name: Submit sitemap URLs to IndexNow
+      # Tell Bing (and the other IndexNow engines) to recrawl only the sitemap
+      # URLs this deploy added, re-dated or removed; without a snapshot it
+      # falls back to every URL. An IndexNow outage or rate limit must never
+      # turn a good deploy red.
+      - name: Submit changed sitemap URLs to IndexNow
         if: steps.firebase.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 2
-        run: npm run seo:indexnow
+        run: node scripts/indexnow-submit.mjs --since "$RUNNER_TEMP/indexnow-before.json"

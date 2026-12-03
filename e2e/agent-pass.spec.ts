@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { EMAIL_SCENARIO } from "../test/fixtures/email-scenario";
-import { buildScenarioShareUrl } from "../lib/scenario-share-url";
+import { buildScenarioShareUrl } from "../lib/scenario-url";
 import { mockTestOwnerAuth } from "./fixtures/studio-auth";
 
 test("a remembered agent code can be removed and replaced on desktop and mobile", async ({ page }, testInfo) => {
@@ -14,7 +14,7 @@ test("a remembered agent code can be removed and replaced on desktop and mobile"
   await expect(change).toBeVisible({ timeout: 30_000 });
   await change.click();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("lf:agent-pass"))).toBeNull();
-  const disclosure = page.locator("summary").filter({ hasText: "Have an agent code?", visible: true }).first();
+  const disclosure = page.locator("summary").filter({ hasText: "Got a code from your real estate agent?", visible: true }).first();
   await disclosure.click();
   const input = page.getByLabel("Agent code", { exact: true }).filter({ visible: true }).first();
   await input.fill("NEW-CODE");

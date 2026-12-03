@@ -7,7 +7,7 @@ test("landing explains the tool before address entry, then shows the model, with
   await page.emulateMedia({ reducedMotion: "reduce" });
   const hero = page.locator("#start");
   const explanation = hero.getByText(
-    /See what could fit, compare estimated build costs/,
+    /explore a backyard-home layout/i,
   );
   const address = hero.getByLabel("Property address", { exact: true });
   // Since the cinematic hero (2026-11-01) the parcel illustration lives in the
@@ -33,7 +33,7 @@ test("landing explains the tool before address entry, then shows the model, with
     ).toBe(true);
     if (width <= 480) {
       const submitBox = await hero
-        .getByRole("button", { name: "Explore my lot" })
+        .getByRole("button", { name: "Check my lot" })
         .boundingBox();
       expect(submitBox!.y + submitBox!.height).toBeLessThan(844);
     }
@@ -97,6 +97,7 @@ test("landing radios expose one tab stop, move focus, and update the associated 
     "Preview roof profile",
     "What would your backyard home be for?",
     "Demo rent assumption",
+    "Build cost layers",
     "Sample report pages",
   ];
   await expect(page.getByRole("radiogroup", { name: names[0], exact: true })).toBeVisible();
@@ -125,7 +126,7 @@ test("landing radios expose one tab stop, move focus, and update the associated 
   ).toBeVisible();
   await expect(
     page.getByRole("radio", { name: "Next steps", exact: true }),
-  ).toHaveCSS("outline-color", "rgb(196, 55, 8)");
+  ).toHaveCSS("outline-color", "rgb(179, 67, 22)");
 });
 
 test("maquette inspection pins are one radio group that moves with the arrow keys", async ({
@@ -143,10 +144,10 @@ test("maquette inspection pins are one radio group that moves with the arrow key
   const last = pins.getByRole("radio").last();
   await expect(last).toBeChecked();
   await expect(last).toBeFocused();
-  await expect(page.getByText("POINT 03 / 03")).toBeVisible();
+  await expect(page.getByText("DETAIL C")).toBeVisible();
   await last.press("ArrowRight");
   await expect(pins.getByRole("radio").first()).toBeChecked();
-  await expect(page.getByText("POINT 01 / 03")).toBeVisible();
+  await expect(page.getByText("DETAIL A")).toBeVisible();
 });
 
 test("actual Studio preview loads and the example opens without an account prompt", async ({
@@ -154,7 +155,7 @@ test("actual Studio preview loads and the example opens without an account promp
 }) => {
   await page.goto("/");
   const capture = page.getByRole("img", {
-    name: /Oak Street demo in the LotFoundry 3D studio/,
+    name: /Coyote Brush Court demo in the LotFoundry 3D studio/,
   });
   await capture.scrollIntoViewIfNeeded();
   await expect
@@ -168,13 +169,16 @@ test("actual Studio preview loads and the example opens without an account promp
     page.getByText("Certificate of Feasibility", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("Explore in the studio", { exact: true }),
+    page.getByText("Explore in the Studio", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Try the Oak Street demo" }).click();
+  const freeOffer = page.getByText("Explore in the Studio", { exact: true }).locator("../..");
+  await expect(freeOffer).toContainText(/estimated monthly rent range/);
+  await expect(freeOffer).not.toContainText(/build cost|payback/i);
+  await page.getByRole("link", { name: "Try the Coyote Brush Court demo" }).click();
   await expect(page).toHaveURL(
     (url) =>
       url.pathname === "/studio" &&
-      url.searchParams.get("parcel") === "oak-street",
+      url.searchParams.get("parcel") === "coyote-brush",
   );
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });

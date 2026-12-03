@@ -1,0 +1,15 @@
+node_modules/
+.expo/
+/android/
+/ios/
+/modules/*/android/build/
+/modules/*/android/.gradle/
+/modules/*/android/.cxx/
+dist/
+coverage/
+*.jks
+*.keystore
+*.aab
+*.apk
+*.tsbuildinfo
+google-services.json

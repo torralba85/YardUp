@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import type { AIPermitStage, AIProjectBrief, AIRiskLevel } from "@/lib/ai-types";
 import { formatCurrency, type ADUConfig } from "@/lib/feasibility";
+import { formatNumber } from "@/lib/intl-format";
 import {
   buildCashFlowProForma,
   formatCurrencyRange,
@@ -32,7 +33,7 @@ import {
   type AuditTone,
   type PermitFeeAudit,
 } from "@/lib/certificate-permit-audit";
-import { BID_LEVELING_BUILDERS, BID_LEVELING_CHECKLIST } from "@/lib/certificate-bid-checklist";
+import { SCOPE_CHECKLIST, SCOPE_CHECKLIST_BUILDERS } from "@/lib/certificate-bid-checklist";
 import { buildAduHeightModel } from "@/lib/scene-model";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
@@ -205,7 +206,7 @@ export default function ReportPreview({
           {onConnectBuilders && (
             <Button
               type="button"
-              variant="primary"
+              variant="commit"
               size="sm"
               onClick={onConnectBuilders}
               leftIcon={<Hammer size={14} />}
@@ -226,7 +227,7 @@ export default function ReportPreview({
             <div className="mx-auto mt-2 h-px w-10 bg-lot-line" />
             <div className="lf-caption mt-2 truncate text-lot-stone">{parcelName}</div>
             {/* Decorative facsimile thumbnail only — not primary body copy. */}
-            <div className="mt-2 inline-block -rotate-3 border border-status-blocked px-1.5 py-0.5 font-sans text-[9px] uppercase tracking-[0.08em] text-status-blocked">
+            <div className="mt-2 inline-block -rotate-3 border border-lot-ink px-1.5 py-0.5 lf-kicker text-lot-ink">
               Concept
             </div>
           </div>
@@ -241,7 +242,7 @@ export default function ReportPreview({
           </p>
 
           <div className="mt-4 grid gap-2.5 text-sm text-lot-stone sm:grid-cols-2">
-            <ReportFact icon={FileText} text={`${result.aduSqft.toLocaleString()} sf ADU concept`} />
+            <ReportFact icon={FileText} text={`${formatNumber(result.aduSqft)} sf ADU concept`} />
             <ReportFact
               icon={Ruler}
               text={result.footprintKnown === false ? "Lot coverage unknown — existing footprint unavailable" : `${result.coveragePercent.toFixed(1)}% projected lot coverage${result.regulationsEstimated ? " · maximum coverage unverified" : ""}`}
@@ -270,7 +271,7 @@ export default function ReportPreview({
                 "Cost estimate range",
                 "Leveraged cash-flow pro forma",
                 ...(permitAudit ? [permitAudit.jurisdiction === "other" ? "Permit fee & submittal audit" : "750 sq ft fee & permit audit"] : []),
-                "3-builder bid-leveling checklist",
+                "3-builder scope checklist",
                 "Modeled site-fit flags",
                 "Rental analysis",
                 "Assumptions",
@@ -281,7 +282,7 @@ export default function ReportPreview({
                 "Source and rent basis",
               ].map((item) => (
                 <div key={item} className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="shrink-0 text-status-eligible" />
+                  <CheckCircle2 size={14} className="shrink-0 text-status-eligible" aria-hidden="true" />
                   {item}
                 </div>
               ))}
@@ -298,7 +299,7 @@ export default function ReportPreview({
             <section className="mt-6 border-t border-lot-line pt-5" aria-label="Hard and soft cost allowances">
               <h3 className="font-display text-xl font-medium text-lot-ink">Hard &amp; soft cost allowances</h3>
               <dl className="mt-3 divide-y divide-lot-line">
-                {[...constructionBudgetRows(result.costBreakdown), ["Central project estimate", result.costBreakdown.total] as [string, number]].map(([label, value]) => (
+                {[...constructionBudgetRows(result.costBreakdown).filter(([, value]) => value !== 0), ["Central project estimate", result.costBreakdown.total] as [string, number]].map(([label, value]) => (
                   <div key={label} className="flex flex-wrap justify-between gap-2 py-2 text-sm text-lot-ink"><dt>{label}</dt><dd className="tabular-nums">{formatCurrency(value)}</dd></div>
                 ))}
               </dl>
@@ -378,7 +379,7 @@ function CertificateStyleMatchSection({
       <div className={`mt-5 grid gap-4 ${concept.photoUrl ? "sm:grid-cols-2" : "grid-cols-1"}`}>
         {concept.photoUrl && (
           <div className="border border-lot-line bg-lot-surface p-2">
-            <span className="mb-2 block font-sans text-[9px] font-semibold uppercase tracking-[0.08em] text-lot-stone">
+            <span className="mb-2 block lf-kicker text-lot-stone">
               Reference Home Exterior
             </span>
             <div className="relative aspect-[3/2] w-full overflow-hidden bg-lot-chalk">
@@ -386,13 +387,16 @@ function CertificateStyleMatchSection({
               <img
                 src={concept.photoUrl}
                 alt="Reference Home"
+                width={900}
+                height={600}
+                loading="lazy"
                 className="h-full w-full object-cover"
               />
             </div>
           </div>
         )}
         <div className="border border-lot-line bg-lot-surface p-2">
-          <span className="mb-2 block font-sans text-[9px] font-semibold uppercase tracking-[0.08em] text-lot-stone">
+          <span className="mb-2 block lf-kicker text-lot-stone">
             Style-Matched ADU Concept
           </span>
           <div className="relative aspect-[3/2] w-full overflow-hidden bg-lot-chalk">
@@ -400,6 +404,9 @@ function CertificateStyleMatchSection({
             <img
               src={concept.conceptUrl}
               alt={`${concept.styleName} Concept`}
+              width={900}
+              height={600}
+              loading="lazy"
               className="h-full w-full object-cover"
             />
           </div>
@@ -415,7 +422,7 @@ function CertificateStyleMatchSection({
             {concept.traits.map((trait) => (
               <span
                 key={trait}
-                className="rounded-none border border-lot-line bg-lot-chalk px-2.5 py-1 font-sans text-[10px] font-medium text-lot-ink"
+                className="rounded-none border border-lot-line bg-lot-chalk px-2.5 py-1 font-sans text-xs font-medium text-lot-ink"
               >
                 {trait}
               </span>
@@ -508,7 +515,7 @@ function CertificatePermitAuditSection({ audit }: { audit: PermitFeeAudit }) {
         {audit.jurisdiction !== "other" && (
           <StatusChip
             status={threshold.isExempt ? "clear" : "review"}
-            label={threshold.isExempt ? "Within 750 sq ft" : `${threshold.sqftOverLimit.toLocaleString()} sq ft over 750`}
+            label={threshold.isExempt ? "Footprint within 750 sq ft" : `Footprint ${formatNumber(threshold.sqftOverLimit)} sq ft above 750`}
           />
         )}
       </div>
@@ -555,7 +562,7 @@ function CertificatePermitAuditSection({ audit }: { audit: PermitFeeAudit }) {
                 href={source.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-11 items-center rounded-control text-lot-orange-ink underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink"
+                className="inline-flex min-h-11 items-center rounded-control text-lot-orange-ink underline underline-offset-2 motion-safe:transition-colors hover:text-lot-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink"
               >
                 {source.label}
               </a>
@@ -578,7 +585,7 @@ function CertificateBidChecklistSection({ parcelName }: { parcelName: string }) 
       aria-labelledby="certificate-bid-checklist-heading"
       className="mt-6 border-t border-lot-ink pt-5 print:break-before-page"
     >
-      <p className="lf-dataprint text-lot-orange-ink">Builder RFQ sheet · {parcelName}</p>
+      <p className="lf-dataprint text-lot-orange-ink">Scope sheet · {parcelName}</p>
       <h3 id="certificate-bid-checklist-heading" className="mt-1 font-display text-xl font-medium leading-tight text-lot-ink">
         Scope Checklist
       </h3>
@@ -594,7 +601,7 @@ function CertificateBidChecklistSection({ parcelName }: { parcelName: string }) 
                 <span className="sr-only">Item number</span>
               </th>
               <th scope="col" className="lf-dataprint py-2 pr-3 text-left text-lot-stone">Scope item</th>
-              {BID_LEVELING_BUILDERS.map((builder) => (
+              {SCOPE_CHECKLIST_BUILDERS.map((builder) => (
                 <th key={builder} scope="col" className="lf-dataprint w-24 px-1 py-2 text-center text-lot-stone">
                   {builder}
                 </th>
@@ -602,14 +609,14 @@ function CertificateBidChecklistSection({ parcelName }: { parcelName: string }) 
             </tr>
           </thead>
           <tbody>
-            {BID_LEVELING_CHECKLIST.map((item, index) => (
+            {SCOPE_CHECKLIST.map((item, index) => (
               <tr key={item.id} className="border-b border-lot-line align-top">
                 <td className="py-2 pr-2 tabular-nums text-lot-stone">{String(index + 1).padStart(2, "0")}</td>
                 <th scope="row" className="py-2 pr-3 text-left font-normal">
                   <span className="block text-sm font-semibold leading-5 text-lot-ink">{item.title}</span>
                   <span className="mt-0.5 block leading-5 text-lot-stone">{item.ask}</span>
                 </th>
-                {BID_LEVELING_BUILDERS.map((builder) => (
+                {SCOPE_CHECKLIST_BUILDERS.map((builder) => (
                   <td key={builder} className="px-1 py-1 text-center">
                     <label className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
                       <Checkbox
@@ -652,7 +659,7 @@ function CertificateBriefSection({
         </div>
         {loading ? (
           <div className="mt-4" role="status">
-            <span className="sr-only">Adding property notes and timeline</span>
+            <span className="sr-only">Adding property notes and timeline…</span>
             <Skeleton className="h-3 w-52" />
             <Skeleton className="mt-2 h-2.5 w-full" />
             <Skeleton className="mt-1.5 h-2.5 w-4/5" />
@@ -678,7 +685,7 @@ function CertificateBriefSection({
                   type="button"
                   onClick={onRetry}
                   disabled={loading}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-status-blocked/50 bg-transparent px-3 py-2 text-xs font-medium text-status-blocked hover:bg-status-blocked/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-status-blocked motion-safe:transition-colors disabled:opacity-50"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-status-blocked bg-transparent px-3 py-2 text-xs font-medium text-status-blocked hover:bg-lot-chalk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-status-blocked motion-safe:transition-colors disabled:opacity-50"
                 >
                   <RotateCcw size={12} className={loading ? "motion-safe:animate-spin" : ""} aria-hidden="true" />
                   <span>Try again</span>
@@ -763,7 +770,7 @@ function CertificateBriefSection({
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-sm font-semibold text-lot-ink">{risk.label}</span>
                       <span
-                        className={`rounded-none border px-2 py-0.5 font-sans text-[9px] font-semibold uppercase tracking-[0.08em] ${REPORT_RISK_TONE[risk.level]}`}
+                        className={`rounded-none border px-2 py-0.5 lf-kicker ${REPORT_RISK_TONE[risk.level]}`}
                       >
                         {risk.level}
                       </span>
@@ -806,7 +813,7 @@ function CertificateBriefSection({
                       className="absolute bottom-0 left-[11px] top-6 w-px bg-lot-line"
                     />
                   )}
-                  <span className="relative flex h-6 w-6 items-center justify-center rounded-full border border-lot-line bg-lot-chalk font-sans text-[9px] text-lot-stone">
+                  <span className="relative flex h-6 w-6 items-center justify-center rounded-full border border-lot-line bg-lot-chalk font-sans text-[11px] text-lot-stone">
                     {index + 1}
                   </span>
                   <div className="min-w-0 border-b border-lot-line pb-3 last:border-b-0">
@@ -814,13 +821,13 @@ function CertificateBriefSection({
                       <span className="text-xs font-semibold leading-5 text-lot-ink">
                         {stage.name}
                       </span>
-                      <span className="shrink-0 font-sans text-[9px] text-lot-stone">
+                      <span className="shrink-0 font-sans text-[11px] text-lot-stone">
                         {stage.estWeeksLow}&ndash;{stage.estWeeksHigh} WK
                       </span>
                     </div>
                     <p className="mt-1 text-[11px] leading-4 text-lot-stone">{stage.description}</p>
                     <span
-                      className={`mt-1.5 block font-sans text-[9px] font-semibold uppercase tracking-[0.08em] ${tone.className}`}
+                      className={`mt-1.5 block lf-kicker ${tone.className}`}
                     >
                       {tone.label}
                     </span>
@@ -840,7 +847,7 @@ function CertificateBriefSection({
           <ol className="mt-3 grid gap-x-8 gap-y-3 sm:grid-cols-2">
             {nextSteps.map((step, index) => (
               <li key={`${index}-${step}`} className="grid grid-cols-[20px_1fr] gap-2 text-xs leading-5 text-lot-stone">
-                <span className="font-sans text-[9px] text-lot-stone">
+                <span className="font-sans text-xs text-lot-stone">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 <span>{step}</span>
@@ -890,7 +897,7 @@ function ReportFact({
 
   return (
     <div className={`flex items-center gap-2 ${toneClass}`}>
-      <Icon size={16} className={`shrink-0 ${iconClass}`} />
+      <Icon size={16} className={`shrink-0 ${iconClass}`} aria-hidden="true" />
       {text}
     </div>
   );

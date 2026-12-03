@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { EMAIL_SCENARIO } from "../test/fixtures/email-scenario";
-import { buildScenarioShareUrl } from "../lib/scenario-share-url";
-import { parseScenarioParams } from "../lib/scenario-url";
-import { getScenePlacement } from "../lib/site-fit";
+import { buildScenarioShareUrl, parseScenarioParams } from "../lib/scenario-url";
+import { getScenePlacement } from "../lib/scene-placement";
 import { mockTestOwnerAuth } from "./fixtures/studio-auth";
 
 test.setTimeout(90_000);
@@ -21,7 +20,7 @@ for (const fallback of [false, true]) {
     await page.route("**/api/studio/scenario-link/*", route => route.fulfill({ json: { scenario } }));
     const url = new URL(buildScenarioShareUrl(scenario, "e".repeat(48)));
     await page.goto(`${url.pathname}${url.search}`, { waitUntil: "domcontentloaded" });
-    if (isMobile) await page.getByRole("button", { name: "Shape your ADU" }).click();
+    if (isMobile) await page.getByRole("button", { name: "Design your backyard home" }).click();
     const snap = page.getByRole("button", { name: "Snap to fit", exact: true }).filter({ visible: true }).first();
     await expect(snap).toBeVisible({ timeout: 30_000 });
     await snap.click();

@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -9,27 +11,30 @@ import {
   type MouseEvent,
 } from "react";
 import dynamic from "next/dynamic";
+import { SiteHeader } from "@/components/legal/SiteHeader";
 import { WebBuilderOnly } from "@/components/builder/WebBuilderOnly";
+import { PRIMARY_CTA_LABEL } from "@/lib/site-nav";
 import Link from "next/link";
 import {
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
-  Facebook,
-  Instagram,
-  Linkedin,
   MapPin,
-  Menu,
   Plus,
-  X,
-  Youtube,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/ui/Field";
 import { useRadioGroup } from "@/components/ui/useRadioGroup";
 import { ParcelMark } from "@/components/ui/BrandLockup";
 import { HERO_PHOTO, PARCEL_AFTER, PARCEL_BEFORE, STUDIO_DEMO } from "./landing-images";
-import { configForFootprint } from "@/lib/feasibility";
+import {
+  calculateFeasibility,
+  configForFootprint,
+  defaultFinancialAssumptions,
+  getParcelById,
+} from "@/lib/feasibility";
+import { formatPercent } from "@/lib/intl-format";
 import { stashAddressQuery } from "@/lib/address-handoff";
 import { stashEntrySource } from "@/lib/analytics/entry-source";
 import { GOOGLE_PLAY_URL } from "@/lib/app-store-links";
@@ -44,6 +49,8 @@ import { defaultScenarioState, serializeScenarioParams } from "@/lib/scenario-ur
 import styles from "./LotMoreLanding.module.css";
 import { COLOR } from "@/lib/design-tokens";
 import { SampleCertificateDialog } from "./SampleCertificateDialog";
+import { CostStack } from "./CostStack";
+import { LotAnswerCard } from "@/components/adu/LotAnswerCard";
 import { landingDemos, type LandingDemo, type LandingCity } from "@/lib/landing-demo";
 import { constructionBudgetRows, type ConstructionBudget } from "@/lib/finance";
 
@@ -78,22 +85,100 @@ const money = (value: number) =>
   }).format(value);
 
 function Eyebrow({
-  number,
   children,
 }: {
-  number: string;
   children: React.ReactNode;
 }) {
   return (
     <p className={styles.eyebrow}>
-      <span>{number}</span>
       {children}
     </p>
   );
 }
 
-// lucide-react ships no X brand mark (its `X` is the close glyph), so the
-// filled logo is drawn inline at the optical size of the stroked rail icons.
+// lucide-react v1 removed third-party brand marks, so the footer social rail
+// icons are drawn inline.
+function YoutubeLogo() {
+  return (
+    <svg
+      width={18}
+      height={18}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17" />
+      <path d="m10 15 5-3-5-3z" />
+    </svg>
+  );
+}
+
+function InstagramLogo() {
+  return (
+    <svg
+      width={18}
+      height={18}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect width={20} height={20} x={2} y={2} rx={5} ry={5} />
+      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+      <line x1={17.5} x2={17.51} y1={6.5} y2={6.5} />
+    </svg>
+  );
+}
+
+function FacebookLogo() {
+  return (
+    <svg
+      width={18}
+      height={18}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+    </svg>
+  );
+}
+
+function LinkedinLogo() {
+  return (
+    <svg
+      width={18}
+      height={18}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
+      <rect width={4} height={12} x={2} y={9} />
+      <circle cx={4} cy={4} r={2} />
+    </svg>
+  );
+}
+
 function XLogo() {
   return (
     <svg
@@ -109,9 +194,146 @@ function XLogo() {
   );
 }
 
+interface LandingAddressStore {
+  get: () => string;
+  set: (next: string) => void;
+  subscribe: (listener: () => void) => () => void;
+}
+
+function createLandingAddressStore(): LandingAddressStore {
+  let value = "";
+  const listeners = new Set<() => void>();
+  return {
+    get: () => value,
+    set: (next: string) => {
+      if (value === next) return;
+      value = next;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+/** Isolated address form so typing syncs hero + closing forms without re-rendering the full landing page. */
+function LandingAddressForm({
+  id,
+  store,
+  busy,
+  busyLabel,
+  onSubmitAddress,
+}: {
+  id: string;
+  store: LandingAddressStore;
+  busy: boolean;
+  busyLabel?: string;
+  onSubmitAddress: (trimmed: string, submitBtn: HTMLButtonElement | null) => void;
+}) {
+  const value = useSyncExternalStore(store.subscribe, store.get, store.get);
+  const [hasError, setHasError] = useState(false);
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = value.trim();
+    if (!trimmed) {
+      setHasError(true);
+      (event.currentTarget.elements.namedItem("address") as HTMLInputElement | null)?.focus();
+      return;
+    }
+    setHasError(false);
+    onSubmitAddress(
+      trimmed,
+      event.currentTarget.querySelector<HTMLButtonElement>('button[type="submit"]'),
+    );
+  }
+
+  return (
+    <form className={styles.addressForm} onSubmit={handleSubmit} noValidate>
+      <label className={styles.fieldLabel} htmlFor={`${id}-address`}>
+        Property address
+      </label>
+      <div className={styles.inputRow}>
+        <MapPin size={19} aria-hidden="true" />
+        <input
+          id={`${id}-address`}
+          name="address"
+          autoComplete="street-address"
+          type="text"
+          value={value}
+          // An instruction, not a sample address: on the hero photo a sample read
+          // as a value already filled in (2026-11-27 audit).
+          placeholder="Enter your street address"
+          aria-invalid={hasError}
+          aria-describedby={`${id}-note${hasError ? ` ${id}-error` : ""}`}
+          onChange={(event) => {
+            store.set(event.target.value);
+            if (hasError) setHasError(false);
+          }}
+        />
+        <Button
+          type="submit"
+          variant="primary"
+          size="md"
+          loading={busy}
+          className={styles.primaryButton}
+        >
+          {busy ? (busyLabel ?? "Opening…") : PRIMARY_CTA_LABEL}
+          {!busy && <ArrowRight size={19} aria-hidden="true" />}
+        </Button>
+      </div>
+      {hasError && (
+        <p id={`${id}-error`} className={styles.formError} role="alert">
+          Enter an address to explore your lot.
+        </p>
+      )}
+      <p id={`${id}-note`} className={styles.formNote}>
+        Free to explore. Search up to three addresses without an account.
+      </p>
+    </form>
+  );
+}
+
+const DEFAULT_COPYRIGHT_YEAR = 2026;
+const subscribeNoop = () => () => {};
+const getClientCopyrightYear = () => new Date().getFullYear();
+const getServerCopyrightYear = () => DEFAULT_COPYRIGHT_YEAR;
+
+const landingUrlListeners = new Set<() => void>();
+function subscribeLandingUrl(listener: () => void): () => void {
+  landingUrlListeners.add(listener);
+  if (typeof window !== "undefined") {
+    window.addEventListener("popstate", listener);
+  }
+  return () => {
+    landingUrlListeners.delete(listener);
+    if (typeof window !== "undefined") {
+      window.removeEventListener("popstate", listener);
+    }
+  };
+}
+function getLandingUrlSnapshot(): string {
+  return typeof window === "undefined" ? "" : window.location.search;
+}
+function getServerLandingUrlSnapshot(): string {
+  return "";
+}
+function syncLandingQuery(updates: Record<string, string>): void {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  for (const [k, v] of Object.entries(updates)) {
+    url.searchParams.set(k, v);
+  }
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  landingUrlListeners.forEach((listener) => listener());
+}
+
 export function LotMoreLanding({
   scenarios,
-  city = "seattle",
+  city = "san-diego",
   demo = landingDemos[city],
 }: {
   scenarios: LandingScenario[];
@@ -123,21 +345,40 @@ export function LotMoreLanding({
   // Stripe catalog figure. Falls back to naming no figure at all.
   const certPrice = useStorePrice("certificate");
   const certificatePrice = certPrice.exact ? certPrice.amountCompact : null;
-  const [query, setQuery] = useState("");
-  const [errorForm, setErrorForm] = useState<string | null>(null);
+  const [addressStore] = useState(createLandingAddressStore);
   const [authOpen, setAuthOpen] = useState(false);
   const [entering, setEntering] = useState(false);
+  const copyrightYear = useSyncExternalStore(
+    subscribeNoop,
+    getClientCopyrightYear,
+    getServerCopyrightYear,
+  );
+  const urlSearch = useSyncExternalStore(
+    subscribeLandingUrl,
+    getLandingUrlSnapshot,
+    getServerLandingUrlSnapshot,
+  );
+  const searchParams = useMemo(() => new URLSearchParams(urlSearch), [urlSearch]);
   const [scene, setScene] = useState(2);
   const [intention, setIntention] = useState(0);
-  const [scenarioIndex, setScenarioIndex] = useState(() => Math.max(0, scenarios.findIndex((item) => item.id === "market")));
-  const [reportTab, setReportTab] = useState(1);
+  const defaultScenarioIndex = Math.max(0, scenarios.findIndex((item) => item.id === "market"));
+  const paramScenario = searchParams.get("scenario");
+  const scenarioIdxFromUrl = paramScenario
+    ? scenarios.findIndex((item) => item.id === paramScenario)
+    : -1;
+  const scenarioIndex = scenarioIdxFromUrl >= 0 ? scenarioIdxFromUrl : defaultScenarioIndex;
+  const rawReport = searchParams.get("report");
+  const reportTab = rawReport === "0" ? 0 : rawReport === "2" ? 2 : 1;
   const [sampleOpen, setSampleOpen] = useState(false);
   const [mobileCta, setMobileCta] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [activeHotspot, setActiveHotspot] = useState<number>(0);
   const [activeStep, setActiveStep] = useState<number>(0);
-  const [explorerFootprint, setExplorerFootprint] = useState<450 | 600 | 800>(600);
-  const [explorerRoof, setExplorerRoof] = useState<"shed" | "gable" | "flat">("shed");
+  const rawFootprint = searchParams.get("footprint");
+  const explorerFootprint: 450 | 600 | 800 =
+    rawFootprint === "450" ? 450 : rawFootprint === "800" ? 800 : 600;
+  const rawRoof = searchParams.get("roof");
+  const explorerRoof: "shed" | "gable" | "flat" =
+    rawRoof === "gable" || rawRoof === "flat" ? rawRoof : "shed";
   // The server snapshot is always false, so the prerendered header carries the
   // plain `Sign in` link and a signed-out visit never reaches the auth island.
   const hasMemberSession = useSyncExternalStore(
@@ -145,28 +386,25 @@ export function LotMoreLanding({
     hasMemberSessionHint,
     () => false,
   );
-  const pageRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLElement>(null);
-  const storyRef = useRef<HTMLElement>(null);
   const closingRef = useRef<HTMLElement>(null);
   const pendingAddress = useRef("");
   const submitButton = useRef<HTMLButtonElement | null>(null);
-  const menuButton = useRef<HTMLButtonElement>(null);
   const router = useRouter();
   const scenario = scenarios[scenarioIndex];
   const sample = scenarios.find((item) => item.id === "market") ?? scenarios[0];
 
   const hotspots = [
     {
-      id: "01",
-      title: "Proposed 600 sq ft ADU",
+      id: "A",
+      title: "Proposed 600 sq ft backyard home",
       metric: "24′ × 25′ footprint · 1 bed",
       detail: "Positioned in the rear yard envelope with full-height southern glazing and private deck access.",
       x: "66%",
       y: "54%",
     },
     {
-      id: "02",
+      id: "B",
       title: "Modeled Setback Buffer",
       metric: "5′ rear · 5′ side clearance",
       detail: "Automated boundary offset checks rear, side, and house-to-ADU separation rules in real time.",
@@ -174,7 +412,7 @@ export function LotMoreLanding({
       y: "42%",
     },
     {
-      id: "03",
+      id: "C",
       title: "Primary Residence Context",
       metric: "1,420 sq ft existing · 32% lot coverage",
       detail: "Preserves existing yard sightlines and calculates remaining allowable impervious coverage.",
@@ -190,7 +428,7 @@ export function LotMoreLanding({
     values: hotspots.map((_, index) => index),
   });
 
-  // One chapter per parcel scene; scroll (or the scene picker) advances them.
+  // One chapter per parcel scene, driven directly by the scene picker.
   const storyChapters = [
     {
       title: "Start with what’s there.",
@@ -201,22 +439,36 @@ export function LotMoreLanding({
       detail: "Setbacks, separation and lot coverage, checked as you place a backyard home.",
     },
     {
-      title: "Price the possibility.",
-      detail: "Build cost, rent and payback for a 600 sq ft concept, with every assumption in view.",
+      title: "See the possibility.",
+      detail: "A 600 sq ft backyard home placed inside the modeled setbacks. The numbers section prices it.",
     },
   ];
 
-  const explorerScale = explorerFootprint / 600;
-  const explorerRoofMultiplier = explorerRoof === "gable" ? 1.04 : explorerRoof === "flat" ? 0.98 : 1;
-  const explorerRent = Math.round(sample.rent * (explorerFootprint === 450 ? 0.82 : explorerFootprint === 800 ? 1.24 : 1));
-  const explorerCostLow = Math.round((sample.costLow / 1000) * explorerScale * explorerRoofMultiplier);
-  const explorerCostHigh = Math.round((sample.costHigh / 1000) * explorerScale * explorerRoofMultiplier);
-  const explorerCoverage = explorerFootprint === 450 ? 29 : explorerFootprint === 600 ? 32 : 36;
+  const explorerConfig = useMemo(
+    () =>
+      explorerFootprint === 600 && explorerRoof === "shed"
+        ? defaultScenarioState.config
+        : configForFootprint(explorerFootprint, {
+            ...defaultScenarioState.config,
+            roof: explorerRoof,
+          }),
+    [explorerFootprint, explorerRoof],
+  );
+  const explorerResult = useMemo(
+    () =>
+      calculateFeasibility(
+        getParcelById(demo.parcelId),
+        explorerConfig,
+        { ...defaultFinancialAssumptions, rentScenario: sample.id },
+      ),
+    [demo.parcelId, explorerConfig, sample.id],
+  );
+  const explorerCoverage = Math.round(explorerResult.coveragePercent);
 
   const intentions = [
     {
       label: "For family",
-      lead: "A 600 sq ft, one-bedroom concept.",
+      lead: "A 600 sq ft, 1-bedroom concept.",
       copy: "Keep the people you love nearby, with a little more independence for everyone.",
     },
     {
@@ -237,13 +489,6 @@ export function LotMoreLanding({
     pose: undefined,
     assumptions: { ...defaultScenarioState.assumptions, rentScenario: sample.id },
   })}`;
-  const explorerConfig =
-    explorerFootprint === 600 && explorerRoof === "shed"
-      ? defaultScenarioState.config
-      : configForFootprint(explorerFootprint, {
-          ...defaultScenarioState.config,
-          roof: explorerRoof,
-        });
   const explorerSampleHref = `/studio?${serializeScenarioParams({
     ...defaultScenarioState,
     parcelId: demo.parcelId,
@@ -251,6 +496,7 @@ export function LotMoreLanding({
     pose: undefined,
     assumptions: { ...defaultScenarioState.assumptions, rentScenario: sample.id },
   })}`;
+
   useEffect(() => {
     const update = () => {
       const hero = heroRef.current?.getBoundingClientRect();
@@ -271,116 +517,21 @@ export function LotMoreLanding({
     return () => observer.disconnect();
   }, []);
 
-  // The model section pins its stage and lets scroll walk the parcel from
-  // today to the possibility. Only with motion allowed and room for the
-  // stage: otherwise the section stays in normal flow and the scene picker
-  // alone drives it. Crossing a third of the travel changes the scene, so a
-  // scene picked by hand holds until the visitor scrolls into another band.
-  useEffect(() => {
-    const section = storyRef.current;
-    if (!section || typeof window.matchMedia !== "function") return;
-    const motionQuery = window.matchMedia("(prefers-reduced-motion: no-preference) and (min-height: 700px)");
-    let frame = 0;
-    let band = -1;
-    const update = () => {
-      frame = 0;
-      if (!motionQuery.matches) {
-        delete section.dataset.pinned;
-        section.style.removeProperty("--story-progress");
-        band = -1;
+  const handleClosingSubmit = useCallback(
+    (trimmed: string, submitBtn: HTMLButtonElement | null) => {
+      submitButton.current = submitBtn;
+      pendingAddress.current = trimmed;
+      if (canGuestLookup()) {
+        stashAddressQuery(pendingAddress.current);
+        stashEntrySource("landing_cta");
+        setEntering(true);
+        router.push("/studio");
         return;
       }
-      section.dataset.pinned = "true";
-      const rect = section.getBoundingClientRect();
-      const travel = rect.height - window.innerHeight;
-      const progress = travel > 0 ? Math.min(1, Math.max(0, -rect.top / travel)) : 0;
-      section.style.setProperty("--story-progress", progress.toFixed(4));
-      const next = progress < 0.34 ? 0 : progress < 0.67 ? 1 : 2;
-      if (next !== band) {
-        band = next;
-        setScene(next);
-      }
-    };
-    const schedule = () => {
-      if (!frame) frame = window.requestAnimationFrame(update);
-    };
-    schedule();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    motionQuery.addEventListener("change", schedule);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      motionQuery.removeEventListener("change", schedule);
-      delete section.dataset.pinned;
-      section.style.removeProperty("--story-progress");
-    };
-  }, []);
-
-  // Sections below the model rise into place once, as they enter the view.
-  // The hidden state is only applied after this runs, so a page without
-  // JavaScript, or with reduced motion, shows everything at rest.
-  useEffect(() => {
-    const page = pageRef.current;
-    if (!page || typeof window.matchMedia !== "function" || typeof IntersectionObserver !== "function") return;
-    if (!window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
-    const targets = Array.from(
-      page.querySelectorAll<HTMLElement>(
-        [styles.howSection, styles.numbersSection, styles.reportSection, styles.faqSection, styles.closing]
-          .map((name) => `.${name} > *`)
-          .join(", "),
-      ),
-    );
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          entry.target.classList.add(styles.revealIn);
-          observer.unobserve(entry.target);
-        }
-      },
-      { rootMargin: "0px 0px -12% 0px", threshold: 0.12 },
-    );
-    for (const target of targets) {
-      target.classList.add(styles.reveal);
-      observer.observe(target);
-    }
-    return () => {
-      observer.disconnect();
-      for (const target of targets) target.classList.remove(styles.reveal, styles.revealIn);
-    };
-  }, []);
-
-  function submit(event: FormEvent<HTMLFormElement>, id: string) {
-    event.preventDefault();
-    if (!query.trim()) {
-      setErrorForm(id);
-      (
-        event.currentTarget.elements.namedItem("address") as HTMLInputElement
-      ).focus();
-      return;
-    }
-    submitButton.current = event.currentTarget.querySelector(
-      'button[type="submit"]',
-    );
-    pendingAddress.current = query.trim();
-    // A visitor with a free lookup left goes straight to the studio. Asking a
-    // stranger to create an account before they have seen anything is the
-    // single most expensive step in this funnel, and it also pulls the Firebase
-    // client bundle onto the critical path. The account ask comes after they
-    // have seen their own lot, not before. A remembered member marker can be
-    // expired; it must not put an eligible guest behind the landing auth gate.
-    // Studio resolves the actual session before selecting parcel providers.
-    if (canGuestLookup()) {
-      stashAddressQuery(pendingAddress.current);
-      stashEntrySource("landing_cta");
-      setEntering(true);
-      router.push("/studio");
-      return;
-    }
-    setAuthOpen(true);
-  }
+      setAuthOpen(true);
+    },
+    [router],
+  );
 
   function focusHeroAddress(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
@@ -392,138 +543,34 @@ export function LotMoreLanding({
     input?.focus({ preventScroll: true });
   }
 
-  function addressForm(id: string) {
+  function heroLotAnswer() {
     return (
-      <form
-        className={styles.addressForm}
-        onSubmit={(event) => submit(event, id)}
-        noValidate
-      >
-        <label className={styles.fieldLabel} htmlFor={`${id}-address`}>
-          Property address
-        </label>
-        <div className={styles.inputRow}>
-          <MapPin size={19} aria-hidden="true" />
-          <input
-            id={`${id}-address`}
-            name="address"
-            autoComplete="street-address"
-            type="text"
-            value={query}
-            placeholder="Enter your property address"
-            aria-invalid={errorForm === id}
-            aria-describedby={`${id}-note${errorForm === id ? ` ${id}-error` : ""}`}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setErrorForm(null);
+      <LotAnswerCard
+        surface="landing"
+        onAuthGateRequired={(trimmed) => {
+          pendingAddress.current = trimmed;
+          setAuthOpen(true);
+        }}
+        renderForm={({ submit: runHeroLookup, loading: answerLoading }) => (
+          <LandingAddressForm
+            id="hero"
+            store={addressStore}
+            busy={authOpen || entering || answerLoading}
+            busyLabel={answerLoading ? "Checking…" : "Opening…"}
+            onSubmitAddress={(trimmed, submitBtn) => {
+              submitButton.current = submitBtn;
+              void runHeroLookup(trimmed);
             }}
           />
-          <button
-            type="submit"
-            className={styles.primaryButton}
-            disabled={authOpen || entering}
-          >
-            {authOpen || entering ? "Opening…" : "Explore my lot"}
-            <ArrowUpRight size={19} aria-hidden="true" />
-          </button>
-        </div>
-        {errorForm === id && (
-          <p id={`${id}-error`} className={styles.formError} role="alert">
-            Enter an address to explore your lot.
-          </p>
         )}
-        <p id={`${id}-note`} className={styles.formNote}>
-          Free to explore. No account needed for your first address.
-        </p>
-      </form>
+      />
     );
   }
 
   return (
     <>
-      <div ref={pageRef} className={styles.page} data-theme="a-lot-more">
-        <header
-          className={styles.header}
-          onKeyDown={(event) => {
-            if (event.key === "Escape" && menuOpen) {
-              setMenuOpen(false);
-              menuButton.current?.focus();
-            }
-          }}
-        >
-          <Link href="/" className={styles.brand} aria-label="LotFoundry home">
-            <ParcelMark />
-            LotFoundry
-            <span className={styles.brandDot} aria-hidden="true" />
-          </Link>
-          <nav className={styles.desktopNav} aria-label="Main navigation">
-            <a href="#how-it-works">How it works</a>
-            <a href="#report">What’s included</a>
-            <a href="#questions">Good questions</a>
-            <WebBuilderOnly>
-              <Link href="/signup?role=builder" prefetch={false}>
-                Register as a builder
-              </Link>
-            </WebBuilderOnly>
-          </nav>
-          <div className={styles.headerActions}>
-            {hasMemberSession ? (
-              <LandingMemberNav />
-            ) : (
-              <Link href="/login" prefetch={false} className={styles.signIn}>
-                Sign in
-                <ArrowUpRight size={15} aria-hidden="true" />
-              </Link>
-            )}
-            <a className={styles.headerCta} href="#start" onClick={focusHeroAddress}>
-              Explore my lot
-              <ArrowUpRight size={16} aria-hidden="true" />
-            </a>
-            <button
-              ref={menuButton}
-              type="button"
-              className={styles.menuButton}
-              aria-label={menuOpen ? "Close menu" : "Open menu"}
-              aria-expanded={menuOpen}
-              aria-controls="landing-mobile-menu"
-              onClick={() => setMenuOpen(!menuOpen)}
-            >
-              {menuOpen ? (
-                <X aria-hidden="true" />
-              ) : (
-                <Menu aria-hidden="true" />
-              )}
-            </button>
-          </div>
-          {menuOpen && (
-            <nav
-              id="landing-mobile-menu"
-              aria-label="Mobile navigation"
-              className={styles.mobileMenu}
-            >
-              {[
-                ["#how-it-works", "How it works"],
-                ["#report", "What’s included"],
-                ["#questions", "Good questions"],
-              ].map(([href, text]) => (
-                <a key={href} href={href} onClick={() => setMenuOpen(false)}>
-                  {text}
-                  <ArrowUpRight size={18} aria-hidden="true" />
-                </a>
-              ))}
-              <WebBuilderOnly>
-                <Link
-                  href="/signup?role=builder"
-                  prefetch={false}
-                  onClick={() => setMenuOpen(false)}
-                >
-                  Register as a builder
-                </Link>
-              </WebBuilderOnly>
-            </nav>
-          )}
-        </header>
-
+      <div className={styles.page} data-theme="a-lot-more">
+        <SiteHeader landing member={hasMemberSession ? <LandingMemberNav /> : undefined} onStart={focusHeroAddress} />
         <main id="main-content">
           <section
             ref={heroRef}
@@ -536,12 +583,12 @@ export function LotMoreLanding({
                   first frame (only its transform animates), so it stays a
                   fast LCP element. */}
               <picture className={styles.pictureContents}>
-                <source type="image/avif" srcSet={HERO_PHOTO.avifSrcSet} sizes="100vw" />
+                <source type="image/avif" srcSet={HERO_PHOTO.avifSrcSet} sizes="(max-width: 640px) 384px, 100vw" />
                 <img
                   className={styles.heroPhoto}
                   src={HERO_PHOTO.src}
                   srcSet={HERO_PHOTO.srcSet}
-                  sizes="100vw"
+                  sizes="(max-width: 640px) 384px, 100vw"
                   width={1536}
                   height={1024}
                   fetchPriority="high"
@@ -569,10 +616,11 @@ export function LotMoreLanding({
               </p>
               <h1 className={styles.heroLead}>Explore an ADU on your lot in 3D.</h1>
               <p className={styles.heroDescription}>
-                See what could fit, compare estimated build costs, and explore
-                rental potential.
+                {city === "san-diego"
+                  ? "Enter a California address to explore a backyard-home layout and see an estimated rent range where data is available."
+                  : "Explore a backyard-home layout and see an estimated rent range where data is available."}
               </p>
-              {addressForm("hero")}
+              {heroLotAnswer()}
             </div>
             <div className={styles.heroAside}>
               {/* A real engine result, one tap from the address box. A cold
@@ -612,8 +660,8 @@ export function LotMoreLanding({
                   <div>
                     <dt>Build cost</dt>
                     <dd>
-                      {money(sample.costLow / 1000)}k–
-                      {money(sample.costHigh / 1000)}k
+                      {money(sample.costLow / 1000)}K–
+                      {money(sample.costHigh / 1000)}K
                     </dd>
                   </div>
                 </dl>
@@ -627,7 +675,6 @@ export function LotMoreLanding({
           </section>
 
           <section
-            ref={storyRef}
             className={styles.story}
             id="the-model"
             aria-labelledby="story-title"
@@ -649,7 +696,6 @@ export function LotMoreLanding({
                       key={chapter.title}
                       aria-current={scene === index ? "step" : undefined}
                     >
-                      <span>0{index + 1}</span>
                       <div>
                         <h3>{chapter.title}</h3>
                         <p>{chapter.detail}</p>
@@ -657,14 +703,11 @@ export function LotMoreLanding({
                     </li>
                   ))}
                 </ol>
-                <div className={styles.storyRail} aria-hidden="true">
-                  <span />
-                </div>
               </div>
               <figure className={styles.heroVisual} data-ui>
                 <div className={styles.artHeader}>
                   <span>ILLUSTRATIVE CONCEPT · SCALE 1:100</span>
-                  <span>LOT — 001 / ORTHO 3D</span>
+                  <span>ORTHOGRAPHIC SITE MODEL</span>
                 </div>
                 <div className={styles.parcelCanvas} data-scene={scene}>
                   {/* Pre-sized local AVIF/WebP variants keep the hero useful before JS. */}
@@ -681,8 +724,8 @@ export function LotMoreLanding({
                       sizes="(max-width: 800px) 100vw, 60vw"
                       width={1536}
                       height={1024}
-                      fetchPriority="high"
-                      loading="eager"
+                      fetchPriority="low"
+                      loading="lazy"
                       decoding="async"
                       alt="Illustrative miniature lot with an existing house and an orange backyard home"
                     />
@@ -802,13 +845,13 @@ export function LotMoreLanding({
                   </div>
                 </div>
                 {/* The slot keeps its height while the readout comes and goes,
-                    so the pinned stage does not jump between scenes. */}
+                    so the model frame does not jump between scenes. */}
                 <div className={styles.readoutSlot}>
                   {scene === 2 && (
                     <div className={styles.maquetteReadout} aria-live="polite">
                       <div className={styles.maquetteReadoutTop}>
                         <span className={styles.maquetteReadoutIndex}>
-                          POINT {hotspots[activeHotspot].id} / 03
+                          DETAIL {hotspots[activeHotspot].id}
                         </span>
                         <span className={styles.maquetteReadoutMetric}>
                           {hotspots[activeHotspot].metric}
@@ -825,16 +868,13 @@ export function LotMoreLanding({
                   className={styles.sceneControls}
                   aria-label="Property illustration view"
                   value={String(scene)}
-                  onChange={(value) => setScene(Number(value))}
+                  onChange={(value) => {
+                    setScene(Number(value));
+                  }}
                   options={["Today", "The footprint", "The possibility"].map(
                     (label, index) => ({
                       value: String(index),
-                      label: (
-                        <>
-                          <span>0{index + 1}</span>
-                          {label}
-                        </>
-                      ),
+                      label,
                     }),
                   )}
                 />
@@ -861,17 +901,17 @@ export function LotMoreLanding({
           >
             <div className={styles.demoHeading}>
               <div>
-                <Eyebrow number="01">INSIDE THE STUDIO</Eyebrow>
+                <Eyebrow>INSIDE THE STUDIO</Eyebrow>
                 <h2 id="how-title">
-                  See the studio.
+                  See the Studio.
                   <br />
                   Try the same lot.
                 </h2>
               </div>
               <div className={styles.demoIntro}>
                 <p>
-                  Explore the same {explorerFootprint} sq ft {demo.name} demo shown above, with
-                  the {money(explorerRent)}/mo market rent assumption.
+                  Explore the same {explorerFootprint}&nbsp;sq&nbsp;ft {demo.name} demo in 3D. The Studio
+                  shows its free rent range; the numbers below are the demo’s full estimate.
                 </p>
                 <Link
                   href={explorerSampleHref}
@@ -883,7 +923,7 @@ export function LotMoreLanding({
                   }}
                 >
                   Try the {demo.name} demo{" "}
-                  <ArrowUpRight size={18} aria-hidden="true" />
+                  <ArrowRight size={18} aria-hidden="true" />
                 </Link>
               </div>
             </div>
@@ -891,25 +931,25 @@ export function LotMoreLanding({
               <figure className={styles.studioDemo} data-ui>
                 <div className={styles.demoLabel}>
                   <span>Studio preview</span>
-                  <span>{landingDemos.seattle.name} demo, {landingDemos.seattle.city}</span>
+                  <span>{demo.name} demo, {demo.city}</span>
                 </div>
                 <picture>
                   <source
                     media="(max-width: 800px)"
                     srcSet={STUDIO_DEMO.mobile}
                     width={780}
-                    height={1046}
+                    height={1078}
                   />
                   {/* Pre-sized local captures preserve the actual demo UI. */}
                   <img
                     src={STUDIO_DEMO.desktop}
                     width={1200}
-                    height={1202}
+                    height={1069}
                     loading="lazy"
-                    alt="Oak Street demo in the LotFoundry 3D studio, showing an existing home and a proposed backyard home"
+                    alt={`${demo.name} demo in the LotFoundry 3D studio, showing an existing home and a proposed backyard home`}
                   />
                 </picture>
-                <div className={styles.interactiveSandbox} aria-label="Interactive massing preview">
+                <div role="region" className={styles.interactiveSandbox} aria-label="Interactive massing preview">
                   <div className={styles.sandboxControlsRow}>
                     <div className={styles.sandboxControlGroup}>
                       <span className={styles.sandboxControlLabel}>FOOTPRINT</span>
@@ -917,10 +957,12 @@ export function LotMoreLanding({
                         aria-label="Preview footprint"
                         className={styles.sandboxToggleBar}
                         value={String(explorerFootprint)}
-                        onChange={(value) => setExplorerFootprint(Number(value) as 450 | 600 | 800)}
+                        onChange={(value) => {
+                          syncLandingQuery({ footprint: value });
+                        }}
                         options={([450, 600, 800] as const).map((sqft) => ({
                           value: String(sqft),
-                          label: `${sqft} sq ft`,
+                          label: `${sqft}\u00A0sq\u00A0ft`,
                         }))}
                       />
                     </div>
@@ -930,7 +972,9 @@ export function LotMoreLanding({
                         aria-label="Preview roof profile"
                         className={styles.sandboxToggleBar}
                         value={explorerRoof}
-                        onChange={(value) => setExplorerRoof(value)}
+                        onChange={(value) => {
+                          syncLandingQuery({ roof: value });
+                        }}
                         options={(
                           [
                             ["shed", "Shed"],
@@ -949,25 +993,10 @@ export function LotMoreLanding({
                       <span>MODELED COVERAGE</span>
                       <strong>{explorerCoverage}% of lot</strong>
                     </div>
-                    <div>
-                      <span>EST. BUILD BAND</span>
-                      <strong>
-                        {money(explorerCostLow)}k–{money(explorerCostHigh)}k
-                      </strong>
-                    </div>
-                    <div>
-                      <span>EST. MARKET RENT</span>
-                      <strong>
-                        {money(explorerRent)}
-                        <small>/mo</small>
-                      </strong>
-                    </div>
                   </div>
                 </div>
                 <figcaption>
-                  {city === "seattle"
-                    ? "Explore placement, design choices, and the assumptions behind this demo."
-                    : `Seattle Studio preview shown. Open the ${demo.name} demo to explore ${demo.city} assumptions.`}
+                  Explore placement, design choices, and the {demo.city} assumptions behind this demo.
                 </figcaption>
               </figure>
               <div className={styles.demoSteps}>
@@ -976,11 +1005,20 @@ export function LotMoreLanding({
                     className={activeStep === 0 ? styles.demoStepActive : undefined}
                     onMouseEnter={() => setActiveStep(0)}
                     onFocusCapture={() => setActiveStep(0)}
-                    onClick={() => setActiveStep(0)}
                   >
-                    <span>01</span>
                     <div>
-                      <h3>Place a backyard home.</h3>
+                      <h3>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          aria-pressed={activeStep === 0}
+                          onClick={() => setActiveStep(0)}
+                          className={styles.demoStepButton}
+                        >
+                          Place a backyard home.
+                        </Button>
+                      </h3>
                       <p>
                         Explore size, roof, and placement alongside your
                         existing home and modeled setbacks.
@@ -991,14 +1029,23 @@ export function LotMoreLanding({
                     className={activeStep === 1 ? styles.demoStepActive : undefined}
                     onMouseEnter={() => setActiveStep(1)}
                     onFocusCapture={() => setActiveStep(1)}
-                    onClick={() => setActiveStep(1)}
                   >
-                    <span>02</span>
                     <div>
-                      <h3>Compare the estimates.</h3>
+                      <h3>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          aria-pressed={activeStep === 1}
+                          onClick={() => setActiveStep(1)}
+                          className={styles.demoStepButton}
+                        >
+                          Compare the estimates.
+                        </Button>
+                      </h3>
                       <p>
-                        See build costs, rental potential, and payback with the
-                        assumptions behind them.
+                        See the demo’s build cost, rent and payback below. Your own
+                        lot’s figures come in the Certificate.
                       </p>
                       <a href="#numbers" className={styles.textLink}>
                         See the demo numbers{" "}
@@ -1010,11 +1057,20 @@ export function LotMoreLanding({
                     className={activeStep === 2 ? styles.demoStepActive : undefined}
                     onMouseEnter={() => setActiveStep(2)}
                     onFocusCapture={() => setActiveStep(2)}
-                    onClick={() => setActiveStep(2)}
                   >
-                    <span>03</span>
                     <div>
-                      <h3>Plan your next questions.</h3>
+                      <h3>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          aria-pressed={activeStep === 2}
+                          onClick={() => setActiveStep(2)}
+                          className={styles.demoStepButton}
+                        >
+                          Plan your next questions.
+                        </Button>
+                      </h3>
                       <p>
                         Review what needs local confirmation and what the
                         complete certificate includes.
@@ -1053,11 +1109,11 @@ export function LotMoreLanding({
           >
             <div className={styles.numbersHeading}>
               <div>
-                <Eyebrow number="02">THE DEMO ESTIMATES</Eyebrow>
+                <Eyebrow>THE DEMO ESTIMATES</Eyebrow>
                 <h2 id="numbers-title">
-                  Build costs.
+                  Price the
                   <br />
-                  <span>Rental potential.</span>
+                  possibility.
                 </h2>
               </div>
               <p>
@@ -1075,7 +1131,10 @@ export function LotMoreLanding({
                 aria-label="Demo rent assumption"
                 className={styles.scenarioControls}
                 value={String(scenarioIndex)}
-                onChange={(value) => setScenarioIndex(Number(value))}
+                onChange={(value) => {
+                  const chosen = scenarios[Number(value)];
+                  if (chosen) syncLandingQuery({ scenario: chosen.id });
+                }}
                 options={scenarios.map((item, index) => ({
                   value: String(index),
                   label: item.id,
@@ -1090,13 +1149,10 @@ export function LotMoreLanding({
               <div>
                 <p>Estimated build cost</p>
                 <strong>
-                  {money(scenario.costLow / 1000)}k<span>–</span>
-                  {money(scenario.costHigh / 1000)}k
+                  {money(scenario.costLow / 1000)}K<span>–</span>
+                  {money(scenario.costHigh / 1000)}K
                 </strong>
                 <small>One-time project estimate</small>
-                <div className={styles.metricMeter} aria-hidden="true">
-                  <span style={{ width: "78%" }} />
-                </div>
               </div>
               <div>
                 <p>Estimated rental income</p>
@@ -1105,13 +1161,6 @@ export function LotMoreLanding({
                   <small>/mo</small>
                 </strong>
                 <small>Before expenses and financing</small>
-                <div className={styles.metricMeter} aria-hidden="true">
-                  <span
-                    style={{
-                      width: `${Math.min(100, Math.round((scenario.rent / (scenarios[2]?.rent || scenario.rent)) * 100))}%`,
-                    }}
-                  />
-                </div>
               </div>
               <div>
                 <p>Estimated simple payback</p>
@@ -1120,29 +1169,25 @@ export function LotMoreLanding({
                   <small>years</small>
                 </strong>
                 <small>Based on operating income</small>
-                <div className={styles.metricMeter} aria-hidden="true">
-                  <span
-                    style={{
-                      width: `${Math.max(35, Math.min(100, Math.round((18 / scenario.payback) * 75)))}%`,
-                    }}
-                  />
-                </div>
               </div>
             </div>
-            <div className={styles.telemetryStrip} aria-label="Operating cash flow breakdown">
+            <div role="region" className={styles.telemetryStrip} aria-label="Operating cash flow breakdown">
               <div className={styles.telemetryItem}>
                 <span>ANNUAL OPERATING INCOME</span>
                 <strong>{money(scenario.noi)}/yr</strong>
               </div>
               <div className={styles.telemetryItem}>
                 <span>NET OPERATING MARGIN</span>
-                <strong>{((1 - scenario.expenseRatio) * 100).toFixed(1)}%</strong>
+                <strong>{formatPercent(1 - scenario.expenseRatio, { digits: 1 })}</strong>
               </div>
               <div className={styles.telemetryItem}>
                 <span>MODELED EXPENSE ALLOWANCE</span>
-                <strong>{(scenario.expenseRatio * 100).toFixed(1)}% of gross</strong>
+                <strong>{formatPercent(scenario.expenseRatio, { digits: 1 })} of gross</strong>
               </div>
             </div>
+            {scenario.costBreakdown && (
+              <CostStack budget={scenario.costBreakdown} />
+            )}
             <div className={styles.numberNotes}>
               <details>
                 <summary>
@@ -1150,11 +1195,10 @@ export function LotMoreLanding({
                   <Plus size={17} aria-hidden="true" />
                 </summary>
                 <p>
-                  The curated {demo.name} demo in {demo.city}, calculated by the studio engine: 600
-                  sq ft, cedar finish, shed roof, openings included. Base
-                  construction is $340/sq ft, with an 18% soft-cost allowance.
+                  The curated {demo.name} demo in {demo.city}, calculated by the Studio engine: 600&nbsp;sq&nbsp;ft, cedar finish, shed roof, openings included. Base
+                  construction is $340/sq&nbsp;ft, with an 18% soft-cost allowance.
                   Operating expenses use{" "}
-                  {(scenario.expenseRatio * 100).toFixed(1)}% of gross rent;
+                  {formatPercent(scenario.expenseRatio, { digits: 1 })} of gross rent;
                   estimated annual net operating income is {money(scenario.noi)}{" "}
                   before financing and income tax. Simple payback uses the
                   central project estimate divided by this operating income.{" "}
@@ -1162,12 +1206,12 @@ export function LotMoreLanding({
                 </p>
               </details>
               <a href="#start" className={styles.textLink} onClick={focusHeroAddress}>
-                Explore your own numbers
-                <ArrowUpRight size={19} aria-hidden="true" />
+                {PRIMARY_CTA_LABEL}
+                <ArrowRight size={19} aria-hidden="true" />
               </a>
             </div>
             <p className={styles.estimateNote}>
-              Calculated with the Studio engine. Compare three rent assumptions before planning your next step.
+              Calculated with the Studio engine. Compare 3 rent assumptions before planning your next step.
             </p>
           </section>
 
@@ -1177,7 +1221,7 @@ export function LotMoreLanding({
             aria-labelledby="report-title"
           >
             <div className={styles.reportCopy}>
-              <Eyebrow number="03">WHAT’S INCLUDED</Eyebrow>
+              <Eyebrow>WHAT’S INCLUDED</Eyebrow>
               <h2 id="report-title">
                 Explore for free.
                 <br />
@@ -1191,12 +1235,12 @@ export function LotMoreLanding({
               <dl className={styles.offerComparison}>
                 <div>
                   <dt>
-                    <span>Explore in the studio</span>
+                    <span>Explore in the Studio</span>
                     <strong>Free</strong>
                   </dt>
                   <dd>
-                    3D layout exploration and an estimated monthly rent range.
-                    Your first address needs no account.
+                    Try a 3D layout and see an estimated monthly rent range where data is available.
+                    Search up to three addresses without an account.
                   </dd>
                 </div>
                 <div>
@@ -1208,10 +1252,9 @@ export function LotMoreLanding({
                     </strong>
                   </dt>
                   <dd>
-                    A property-specific packet: build costs, net income, payback,
-                    financing scenarios, a fee and permit audit for its size, and a
-                    bid-leveling checklist for three builders. Print or save
-                    as PDF, export CSV, or share a permanent link.
+                    See property-specific build-cost estimates, payback, financing scenarios,
+                    fee and permit checks to confirm locally, and a checklist for comparing
+                    builder quotes. Print or save as PDF, export CSV, or share a link.
                   </dd>
                 </div>
               </dl>
@@ -1226,7 +1269,9 @@ export function LotMoreLanding({
                 className={styles.reportTabs}
                 aria-label="Sample report pages"
                 value={String(reportTab)}
-                onChange={(value) => setReportTab(Number(value))}
+                onChange={(value) => {
+                  syncLandingQuery({ report: value });
+                }}
                 options={["The overview", "The estimates", "Next steps"].map(
                   (label, index) => ({ value: String(index), label }),
                 )}
@@ -1236,13 +1281,12 @@ export function LotMoreLanding({
                 aria-label="Sample feasibility report"
               >
                 <div className={styles.paperTop}>
-                  <span>
+                  <span translate="no">
                     <ParcelMark />
                     LotFoundry
                   </span>
                   <span>
                     SAMPLE REPORT
-                    <br />0{reportTab + 1} / 03
                   </span>
                 </div>
                 <div className={styles.paperContent} aria-live="polite">
@@ -1300,7 +1344,7 @@ export function LotMoreLanding({
                         </div>
                         <div>
                           <span>Proposed size</span>
-                          <strong>600 sq ft</strong>
+                          <strong>600&nbsp;sq&nbsp;ft</strong>
                         </div>
                       </div>
                     </>
@@ -1316,7 +1360,7 @@ export function LotMoreLanding({
                         financial picture.
                       </h3>
                       <dl className={styles.reportEstimates}>
-                        {reportScenario.costBreakdown && constructionBudgetRows(reportScenario.costBreakdown).map(([label, value]) => (
+                        {reportScenario.costBreakdown && constructionBudgetRows(reportScenario.costBreakdown).filter(([, value]) => value !== 0).map(([label, value]) => (
                           <div key={label}><dt>{label}</dt><dd>{money(value)}</dd></div>
                         ))}
                         <div>
@@ -1340,7 +1384,7 @@ export function LotMoreLanding({
                         </div>
                       </dl>
                       <p className={styles.paperDetail}>
-                        Same 600 sq ft {demo.name} demo, {demo.city}, and selected
+                        Same 600&nbsp;sq&nbsp;ft {demo.name} demo, {demo.city}, and selected
                         rent assumption as above. The full sample adds the financing comparison.
                       </p>
                     </>
@@ -1382,22 +1426,21 @@ export function LotMoreLanding({
                 </div>
               </article>
               <p className={styles.previewNote}>
-                Sample Certificate of Feasibility summary. Create yours in the
-                studio.
+                Sample Certificate of Feasibility summary. Create yours in the Studio.
               </p>
             </div>
             <div className={styles.reportActions}>
               <div className={styles.offerActions}>
               <button type="button" className={styles.textLink} onClick={() => setSampleOpen(true)}>
-                View full sample / save PDF <ArrowUpRight size={18} aria-hidden="true" />
+                View full sample / save PDF <ArrowRight size={18} aria-hidden="true" />
               </button>
               <a href="#start" className={styles.darkButton} onClick={focusHeroAddress}>
-                Start with my lot <ArrowUpRight size={18} aria-hidden="true" />
+                {PRIMARY_CTA_LABEL} <ArrowRight size={18} aria-hidden="true" />
               </a>
               </div>
               <p className={styles.reportPrice}>
-                The complete certificate is an optional one-time purchase.
-                Review it in the studio before checkout.
+                The complete Certificate is an optional one-time purchase.
+                Review it in the Studio before checkout.
               </p>
             </div>
           </section>
@@ -1408,15 +1451,13 @@ export function LotMoreLanding({
             aria-labelledby="faq-title"
           >
             <div>
-              <Eyebrow number="04">BEFORE YOU START</Eyebrow>
               <h2 id="faq-title">
                 Good questions.
                 <br />
                 Straight answers.
               </h2>
               <Link className={styles.textLink} href="/help">
-                A little more help
-                <ArrowUpRight size={18} aria-hidden="true" />
+                Visit Help &amp; FAQ
               </Link>
             </div>
             <div className={styles.faqList}>
@@ -1427,11 +1468,11 @@ export function LotMoreLanding({
                 ],
                 [
                   "Can I check my address?",
-                  "Yes. Your first address lookup needs no account — enter it above and the studio opens on your own lot. Create a free account to look up more. Available parcel and market detail varies by location, and the studio identifies its assumptions and anything missing. Seattle, Portland, Austin, and San Diego demo lots are always open.",
+                  "Search up to three addresses without an account. Create a free account to look up more. Available parcel and market detail varies by location. The Studio shows its assumptions and flags missing information. Seattle, Portland, Austin, and San Diego demo lots are always open.",
                 ],
                 [
                   "How are the estimates calculated?",
-                  "The studio combines the proposed size and finish with construction assumptions, rent inputs, and operating expenses. Live-address results show their market basis when available. Demo figures use curated assumptions, and all results need local confirmation.",
+                  "The Studio combines the proposed size and finish with construction assumptions, rent inputs, and operating expenses. Live-address results show their market basis when available. Demo figures use curated assumptions, and all results need local confirmation.",
                 ],
                 [
                   "Does this mean I can build?",
@@ -1439,7 +1480,7 @@ export function LotMoreLanding({
                 ],
                 [
                   "What is free, and what costs extra?",
-                  `Exploring the 3D concept and monthly rent range is free. The complete Certificate of Feasibility is a one-time${certificatePrice ? ` ${certificatePrice}` : ""} purchase. You can review what is included before checkout.`,
+                  `Exploring the 3D concept and viewing the estimated monthly rent range where available are free. The complete Certificate of Feasibility is a one-time${certificatePrice ? ` ${certificatePrice}` : ""} purchase. You can review what is included before checkout.`,
                 ],
               ].map(([question, answer]) => (
                 <details key={question}>
@@ -1460,16 +1501,18 @@ export function LotMoreLanding({
           >
             <ParcelMark className={styles.closingMark} />
             <div>
-              <p className={styles.closingKicker}>
-                A LITTLE LAND. A LOT OF POSSIBILITY.
-              </p>
               <h2 id="closing-title">
                 It starts with
                 <br />
                 your address.
               </h2>
               <p>See what more could look like on your lot.</p>
-              {addressForm("closing")}
+              <LandingAddressForm
+                id="closing"
+                store={addressStore}
+                busy={authOpen || entering}
+                onSubmitAddress={handleClosingSubmit}
+              />
               <div className={styles.appDownload}>
                 <span>Also on Android</span>
                 <a className={styles.appStoreLink} href={GOOGLE_PLAY_URL}>
@@ -1479,15 +1522,13 @@ export function LotMoreLanding({
                   <img
                     src="/landing/google-play-badge.svg"
                     alt="Get it on Google Play"
-                    width={238.96}
-                    height={70.87}
+                    width={239}
+                    height={71}
+                    loading="lazy"
                   />
                 </a>
               </div>
             </div>
-            <span className={styles.closingSerial}>
-              YOUR NEXT CHAPTER / LOTFOUNDRY
-            </span>
           </section>
         </main>
 
@@ -1502,7 +1543,8 @@ export function LotMoreLanding({
               <div className={styles.footerGroup}>
                 <h3>Explore</h3>
                 <ul>
-                  <li><Link href="/studio" prefetch={false} onClick={() => stashEntrySource("landing_cta")}>The studio</Link></li>
+                  <li><Link href="/can-i-build-a-backyard-home">Can I build a backyard home?</Link></li>
+                  <li><Link href="/studio" prefetch={false} onClick={() => stashEntrySource("landing_cta")}>The Studio</Link></li>
                   <li><Link href="/adu-cost-calculator">ADU cost calculator</Link></li>
                   <li><a href={GOOGLE_PLAY_URL} rel="noopener" aria-label="Android app on Google Play">Google Play</a></li>
                 </ul>
@@ -1510,17 +1552,21 @@ export function LotMoreLanding({
               <div className={styles.footerGroup}>
                 <h3>Planning guides</h3>
                 <ul>
-                  <li><Link href="/adu/ca">ADU rules by city</Link></li>
+                  <li><Link href="/adu/ca/can-i-build-an-adu">Can I build an ADU?</Link></li>
+                  <li><Link href="/adu/ca">California ADU rules</Link></li>
+                  <li><Link href="/adu/ca/cost">California ADU costs</Link></li>
                   <li><Link href="/adu/ca/san-diego/cost">San Diego ADU costs</Link></li>
+                  <li><Link href="/adu/ca/san-diego">City of San Diego ADU rules</Link></li>
+                  <li><Link href="/adu/ca/san-diego/permits">San Diego ADU permits by neighborhood</Link></li>
                 </ul>
               </div>
               <div className={styles.footerGroup}>
-                <h3>Demo lots</h3>
+                {/* San Diego only: the out-of-state demos invited out-of-market
+                    searches (2026-11-24 and 11-27 audits). Their pages still resolve. */}
+                <h3>See an example</h3>
                 <ul>
-                  <li><Link href="/seattle">{landingDemos.seattle.name} demo, {landingDemos.seattle.city}</Link></li>
-                  <li><Link href="/portland">{landingDemos.portland.name} demo, {landingDemos.portland.city}</Link></li>
-                  <li><Link href="/austin">{landingDemos.austin.name} demo, {landingDemos.austin.city}</Link></li>
                   <li><Link href="/san-diego">{landingDemos["san-diego"].name} demo, {landingDemos["san-diego"].city}</Link></li>
+                  <li><Link href="/sample-certificate/san-diego">Sample Certificate of Feasibility</Link></li>
                 </ul>
               </div>
               <div className={styles.footerGroup}>
@@ -1548,12 +1594,12 @@ export function LotMoreLanding({
               and requirements with local authorities and licensed professionals.
             </p>
           </div>
-          <div className={styles.footerWordmark} aria-hidden="true">
-            LotFoundry<span aria-hidden="true">↗</span>
+          <div className={styles.footerWordmark} aria-hidden="true" translate="no">
+            LotFoundry
           </div>
           <div className={styles.footerBottom}>
-            <span>© {new Date().getFullYear()} LotFoundry</span>
-            <div className={styles.socialRail} aria-label="Social media">
+            <span translate="no">© {copyrightYear} LotFoundry</span>
+            <nav className={styles.socialRail} aria-label="Social media">
               <a
                 href={SOCIAL_LINKS.youtube}
                 rel="noopener noreferrer"
@@ -1561,7 +1607,7 @@ export function LotMoreLanding({
                 aria-label="YouTube"
                 className={styles.socialIconLink}
               >
-                <Youtube size={18} strokeWidth={1.5} aria-hidden="true" />
+                <YoutubeLogo />
               </a>
               <a
                 href={SOCIAL_LINKS.instagram}
@@ -1570,7 +1616,7 @@ export function LotMoreLanding({
                 aria-label="Instagram"
                 className={styles.socialIconLink}
               >
-                <Instagram size={18} strokeWidth={1.5} aria-hidden="true" />
+                <InstagramLogo />
               </a>
               <a
                 href={SOCIAL_LINKS.facebook}
@@ -1579,7 +1625,7 @@ export function LotMoreLanding({
                 aria-label="Facebook"
                 className={styles.socialIconLink}
               >
-                <Facebook size={18} strokeWidth={1.5} aria-hidden="true" />
+                <FacebookLogo />
               </a>
               <a
                 href={SOCIAL_LINKS.x}
@@ -1597,9 +1643,9 @@ export function LotMoreLanding({
                 aria-label="LinkedIn"
                 className={styles.socialIconLink}
               >
-                <Linkedin size={18} strokeWidth={1.5} aria-hidden="true" />
+                <LinkedinLogo />
               </a>
-            </div>
+            </nav>
             <div className={styles.footerLegal}>
               <Link href="/privacy">Privacy</Link>
               <Link href="/terms">Terms</Link>
@@ -1610,8 +1656,8 @@ export function LotMoreLanding({
         {sampleOpen && <SampleCertificateDialog city={city} onClose={() => setSampleOpen(false)} />}
         {mobileCta && (
           <a className={styles.stickyCta} href="#start" onClick={focusHeroAddress}>
-            Explore my lot
-            <ArrowUpRight size={18} aria-hidden="true" />
+            {PRIMARY_CTA_LABEL}
+            <ArrowRight size={18} aria-hidden="true" />
           </a>
         )}
         {entering && (

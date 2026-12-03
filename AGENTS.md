@@ -8,19 +8,6 @@ Repository: `torralba85/YardUp` (legacy slug). Product/app: LotFoundry, an ADU f
 ## Commands
 
 ```bash
-npm install                         # install dependencies
-npm run dev                         # local dev server, usually localhost:3000
-npm run build                       # production Next.js build
-npm run build:firebase              # build + prepare Firebase output
-npm run lint                        # ESLint, zero warnings required
-npm run test                        # Vitest unit tests
-npm run test:coverage               # Vitest with coverage output
-npm run test:e2e                    # Playwright E2E tests (desktop + mobile Chromium)
-npx tsc --noEmit                    # type-check
-npm run deploy:dry-run              # validate Firebase deploy config
-npm run deploy                      # deploy Hosting + Functions + Firestore rules
-npm run deploy:rules                # deploy Firestore rules only
-npm run hero:render                 # render the Remotion hero MP4 + poster into public/hero/
 FIREBASE_SMOKE_EMAIL=<test user> FIREBASE_SMOKE_PASSWORD=<password> npm run smoke:firebase
 ```
 
@@ -39,44 +26,6 @@ Use `.claude/launch.json` for Claude launch configs: `lotfoundry-dev` on port 30
 - Remove imports, variables, files, or tests made unused by your own change. Mention unrelated dead code; do not delete it unless asked.
 - For multi-step work, define success criteria and verify them. A bug fix should usually get a reproducing test before the fix.
 - Do not commit secrets. Keep `.env.local` and `functions/.env` local. Treat feasibility outputs as estimates.
-
-## Repo Map
-
-```text
-app/          Next.js routes, layouts, global CSS, and API route handlers (incl. api/ai/*, api/stripe/*)
-components/   landing, studio (incl. mobile), auth, builder, and shared ui components
-lib/          feasibility engine, parcel/market utilities, AI + Stripe clients, Firebase/auth, server helpers, reports
-lib/server/   server-only helpers: OpenAI client, rate limits, API auth, Firebase Admin, lead-unlock ledger
-e2e/          Playwright specs and snapshots
-functions/    Firebase Functions package and Next.js function entrypoints
-scripts/      Firebase/build/preview helper scripts
-remotion/     hero video sources
-public/       static assets
-docs/         full agent guide, deployment docs, release checklist, plans, specs (docs/superpowers/*)
-brand/        brand plate render + source script
-firestore.rules, firestore.indexes.json   Firestore security rules and indexes
-```
-
-Key entry points:
-- `app/page.tsx` and `app/studio/page.tsx` - primary product surfaces; `app/builder/page.tsx` - builder dashboard
-- `app/login`, `app/signup`, `app/forgot-password`, `app/privacy`, `app/terms` - auth + legal pages
-- `app/settings`, `app/about`, `app/help`, `app/feedback`, `app/delete-account` - member settings + support/deletion surfaces (shared `components/legal/SiteFooter`, `components/account/AccountMenu`)
-- `components/FeasibilityStudio.tsx` - studio orchestrator
-- `components/ParcelScene.tsx` - 3D scene and ADU placement
-- `components/studio/*` - inspector, metrics, report, AI panels, mobile studio, builder lead panels
-- `components/builder/*` - builder dashboard, inbox, lead cards, unlock slips
-- `lib/feasibility.ts`, `lib/feasibility-verdict.ts` - core feasibility/financial calc and verdict logic
-- `lib/parcel-context.tsx`, `lib/parcel-api.ts`, `lib/parcel-types.ts` - parcel state and API boundary
-- `lib/market/*` - localized feasibility numbers (market basis, bedroom mix)
-- `lib/ai-api.ts`, `lib/ai-types.ts`, `lib/style-match-photo.ts`, `lib/server/openai.ts` - AI panels (project brief, style-matched ADU concepts)
-- `lib/stripe.ts`, `lib/lead-unlock-*.ts`, `lib/marketplace*.ts`, `lib/server/lead-unlocks.ts` - payments + builder lead-unlock marketplace
-- `lib/partner-referrals.ts`, `lib/server/partner-referrals.ts`, `app/api/partners/referral/route.ts` - flag-gated GreatBuildz referral handoff + server-only `partnerReferrals` ledger (`docs/partners/greatbuildz-referral.md`)
-- `lib/saved-scenarios.ts`, `lib/scenarios-firestore.ts`, `lib/scenario-url.ts` - scenario persistence and sharing
-- `lib/analytics/*`, `components/analytics/*` - consent-gated GA4; the tag loads only after opt-in and only when `NEXT_PUBLIC_GA_MEASUREMENT_ID` is set
-- `app/api/{parcel,aerial,geocode,suggest}/route.ts` - parcel/data server routes
-- `app/api/ai/{project-brief,adu-concept}/route.ts` - AI server routes (auth + rate-limited)
-- `app/api/stripe/{checkout,webhook}/route.ts` - Stripe checkout session + webhook handler
-- `firebase.json`, `functions/index.js`, `scripts/prepare-firebase.js` - Firebase deployment path
 
 ## Required Reading
 
@@ -108,7 +57,7 @@ anything from the archive to new work**, and do not repeat those rules from memo
 specs under `docs/superpowers/specs/`, which still reference them as history.
 
 Project-specific design rules:
-- New UI uses A LOT MORE: chalk `#F5F5F0` ground, carbon `#161616` ink, signal orange `#FF5B24` action,
+- New UI uses A LOT MORE: chalk `#F5F5F0` ground, carbon `#161616` ink, signal orange `#E56330` action,
   stone `#65655F` muted text on chalk (`#B7B7AE` on carbon), drafting line `#DADAD3` hairlines.
 - Space Grotesk for display, Manrope for body. Two families only - no serif, no mono layer.
 - Radius: `rounded-none` for surfaces and cards, `rounded-control` (3px) for controls. Elevation is a hard
@@ -126,10 +75,10 @@ Project-specific design rules:
   status colour and **never** money.
 - Status colours (label + icon always, never colour alone): eligible `#176B4C` on chalk / `#5FBF93` on
   carbon; review-needed `#8A5300` / `#E0A33C`; blocked `#A82D16` / `#F0705A`.
-- **Orange is never text on chalk** - it is 2.83:1 and fails AA. Orange is a fill colour. Use `#C43708`
+- **Orange is never text on chalk** - it is 3.12:1 and fails AA. Orange is a fill colour. Use `#B34316`
   when you need orange type on chalk.
 - **Never set a focus ring to `currentColor`** - the ring is drawn outside the control, on the parent
-  ground, so `currentColor` goes invisible on light-labelled controls. Pin it: deep orange `#C43708` on
+  ground, so `currentColor` goes invisible on light-labelled controls. Pin it: deep orange `#B34316` on
   chalk, carbon on orange grounds, chalk on carbon.
 - Touch targets are `min-height: 44px`. All motion sits inside `prefers-reduced-motion: no-preference`.
 - Do not "snap" the landing's spacing to a 4/8px grid - the odd values are optically tuned, and that
@@ -159,9 +108,6 @@ OPENAI_IMAGE_MODEL=<image-capable model, defaults to gpt-5.6-sol>
 TYPESAFE_API_KEY=<server-side TypeSafe key; only read when a TypeSafe flag (TYPESAFE_GEOCODE_PICKER, TYPESAFE_ZONING_SHADOW) is on>
 TYPESAFE_GEOCODE_PICKER=<"true" lets TypeSafe choose among Nominatim candidates in /api/geocode; off by default because it spends metered quota on guest lookups>
 TYPESAFE_ZONING_SHADOW=<"true" logs Jev's zoning-district class beside the regex verdicts for signed-in Regrid lookups in /api/parcel; shadow only, never changes a response; off by default because it spends metered quota per new designation; see docs/jev-zoning-shadow.md>
-NEXT_PUBLIC_GREATBUILDZ_REFERRAL=<"true" offers the GreatBuildz referral network in the connect-with-builders panel for lots in its ten California counties with a build band reaching $100K, and enables /api/partners/referral; leave unset until launch; see docs/partners/greatbuildz-referral.md>
-GREATBUILDZ_REFERRAL_EMAIL=<server-only GreatBuildz team inbox the introduction email is addressed to (sent via Resend); unset leaves referrals queued in the partnerReferrals ledger for manual handoff>
-GREATBUILDZ_REFERRAL_CC=<server-only, comma-separated GreatBuildz contacts copied on every introduction; the homeowner is always copied>
 STRIPE_SECRET_KEY=<server-side Stripe secret key>
 STRIPE_WEBHOOK_SECRET=<Stripe webhook signing secret>
 NEXT_PUBLIC_APP_URL=<canonical app URL for Stripe redirect callbacks>
@@ -192,7 +138,7 @@ Without parcel API keys, the app must still resolve real lots wherever the free 
 
 ATTOM (`lib/server/attom.ts`) supplements full-address geocoding and parcel address checks for verified signed-in callers only. It uses the exact `ATTOM_API_KEY` Secret Manager secret bound to `api`; no build-time/GitHub key is needed. It never replaces official parcel geometry or regulatory facts; mismatches reduce confidence. See `docs/deployment.md#attom-address-accuracy`. The production signup canary sets `FIREBASE_SMOKE_ATTOM=true` to verify ATTOM through the live authenticated parcel route using its disposable account.
 
-Anonymous visitors get one real address lookup before the account ask (`lib/guest-lookup.ts`). That allowance is a funnel affordance, not a cost control: the ceiling is server-side, where `lib/server/guest-request.ts` treats a request carrying no bearer token as a guest and `/api/geocode` and `/api/parcel` then hold it to the keyless chain (Nominatim, then the US Census geocoder for street addresses Nominatim misses; county/statewide GIS) under their own `geocode-guest` / `parcel-guest` limiter namespaces. A guest lookup therefore cannot spend metered Google or Regrid quota however often it is repeated. The one opt-in exception is `TYPESAFE_GEOCODE_PICKER`: when it is on, each Nominatim lookup, guest or not, also makes one metered TypeSafe call (`lib/server/geocode-candidate-picker.ts`). Autocomplete stays signed-in only, because every suggestion source is metered; free-text Search is the guest path.
+Anonymous visitors get three real address lookups before the account ask (`lib/guest-lookup.ts`). That allowance is a funnel affordance, not a cost control: the ceiling is server-side, where `lib/server/guest-request.ts` treats a request carrying no bearer token as a guest and `/api/geocode` and `/api/parcel` then hold it to the keyless chain (Nominatim, then the US Census geocoder for street addresses Nominatim misses; county/statewide GIS) under their own `geocode-guest` / `parcel-guest` limiter namespaces. A guest lookup therefore cannot spend metered Google or Regrid quota however often it is repeated. The one opt-in exception is `TYPESAFE_GEOCODE_PICKER`: when it is on, each Nominatim lookup, guest or not, also makes one metered TypeSafe call (`lib/server/geocode-candidate-picker.ts`). Autocomplete stays signed-in only, because every suggestion source is metered; free-text Search is the guest path.
 
 ## Critical Gotchas
 
@@ -206,7 +152,8 @@ Anonymous visitors get one real address lookup before the account ask (`lib/gues
 - AI routes: `app/api/ai/*` require auth and are rate-limited via `lib/server/ai-rate-limit.ts` + `lib/server/api-auth.ts`. Keep the OpenAI client server-only (`lib/server/openai.ts`); never import it into client bundles.
 - Stripe: the webhook (`app/api/stripe/webhook/route.ts`) must verify signatures with `STRIPE_WEBHOOK_SECRET` and read the raw request body; lead unlocks are granted through `lib/server/lead-unlocks.ts`, gated by Firestore rules.
 - Firestore: data access is constrained by `firestore.rules`; update and `npm run deploy:rules` (or include in deploy) when adding collections. Server reads/writes go through `lib/server/firebase-admin.ts`.
-- Worktree location: commit from the repo worktree, not the outer `C:\Users\torra\Downloads\Repos\AR ADU` container.
+- Analytics: load GA4 only when `NEXT_PUBLIC_GA_MEASUREMENT_ID` is set. Queue denied storage defaults before loading the tag. Allow cookieless page views before opt-in. Analytics and Ads cookies, custom product events, and the Google Ads destination require opt-in.
+- Worktree location: commit from the repo (`C:\Users\Andrew\LotFoundry\YardUp`) or one of its worktrees, not the outer `C:\Users\Andrew\LotFoundry` workspace, which is not a git repo.
 
 ## Testing Guidance
 

@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { setOptions, importLibrary } from "@googlemaps/js-api-loader";
-import { AlertTriangle, CheckCircle2, MapPin, Search } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Circle, MapPin, Search } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { recordAddressSearchSubmission } from "@/lib/analytics/events";
 import {
@@ -49,6 +50,8 @@ export interface AddressSearchProps {
    * steals focus on first paint.
    */
   autoFocusSignal?: number;
+  /** Render the ephemeral-address privacy reassurance line beneath the input. */
+  showPrivacyNote?: boolean;
 }
 
 /**
@@ -116,9 +119,10 @@ export default function AddressSearch({
   onSubmitText,
   onValidationChange,
   onQueryChange,
-  placeholder = "Search property address…",
+  placeholder = "123 Main St, City, ST…",
   disabled = false,
   autoFocusSignal,
+  showPrivacyNote = false,
 }: AddressSearchProps) {
   const hasPlacesKey = looksLikeBrowserKey(process.env.NEXT_PUBLIC_GOOGLE_PLACES_KEY);
   const { user } = useAuth();
@@ -138,6 +142,7 @@ export default function AddressSearch({
   // referrer block, network) — hand autocomplete to the server path instead.
   const [googleFailed, setGoogleFailed] = useState(false);
   const [inputValue, setInputValue] = useState("");
+  const [emptySubmitError, setEmptySubmitError] = useState(false);
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   // The query the shown suggestions were fetched for; they stay visible while
   // the next debounced fetch runs, but keyboard picks only accept a current list.
@@ -296,6 +301,7 @@ export default function AddressSearch({
   async function pickSuggestion(suggestion: AddressSuggestion) {
     selectedValueRef.current = suggestion.text;
     setInputValue(suggestion.text);
+    setEmptySubmitError(false);
     onQueryChange?.(suggestion.text);
     setSuggestions([]);
     setSuggestionsOpen(false);
@@ -447,7 +453,12 @@ export default function AddressSearch({
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     const query = inputValue.trim();
-    if (!query) return;
+    if (!query) {
+      setEmptySubmitError(true);
+      inputRef.current?.focus();
+      return;
+    }
+    setEmptySubmitError(false);
 
     if (!onSubmitText && suggestionsCurrent) {
       const targetSuggestion = activeIndex >= 0 ? suggestions[activeIndex] : suggestions[0];
@@ -477,10 +488,7 @@ export default function AddressSearch({
       {/* Search icon — anchored to the h-11 input's 22px midline (top-5.5), not
           the form's center: helper text below the input stretches the form and
           would drag top-1/2 children out of the pill. */}
-      <span
-        className="pointer-events-none absolute left-3 top-5.5 -translate-y-1/2 text-lot-stone"
-        aria-hidden="true"
-      >
+      <span className="pointer-events-none absolute left-3 top-5.5 -translate-y-1/2 text-lot-stone">
         {loading ? (
           <span
             className="block h-4 w-4 motion-safe:animate-spin rounded-full border-2 border-lot-line border-t-lot-orange"
@@ -488,18 +496,20 @@ export default function AddressSearch({
             aria-label="Loading address search"
           />
         ) : (
-          <Search size={16} />
+          <Search size={16} aria-hidden="true" />
         )}
       </span>
 
       <input
         id="address-search"
+        name="address"
         ref={inputRef}
         type="search"
         autoComplete="off"
         value={inputValue}
         onChange={(e) => {
           setInputValue(e.target.value);
+          if (emptySubmitError && e.target.value.trim()) setEmptySubmitError(false);
           onQueryChange?.(e.target.value);
           setActiveIndex(-1);
         }}
@@ -512,7 +522,10 @@ export default function AddressSearch({
         disabled={isDisabled}
         aria-label="Search property address"
         aria-busy={loading}
-        aria-invalid={activeValidation ? !activeValidation.deliverable : undefined}
+        aria-invalid={
+          emptySubmitError || (activeValidation ? !activeValidation.deliverable : undefined)
+        }
+        aria-describedby={emptySubmitError ? "address-search-error" : undefined}
         role={dropdownEnabled ? "combobox" : undefined}
         aria-autocomplete={dropdownEnabled ? "list" : undefined}
         aria-expanded={dropdownEnabled ? suggestionsOpen : undefined}
@@ -524,17 +537,17 @@ export default function AddressSearch({
           "h-11 w-full rounded-control border pl-9 pr-26 text-sm",
           "bg-lot-chalk text-lot-ink placeholder:text-lot-stone",
           "outline-none motion-safe:transition",
-          "focus:border-lot-orange-ink focus:ring-2 focus:ring-lot-orange-ink",
+          "focus-visible:border-lot-orange-ink focus-visible:ring-2 focus-visible:ring-lot-orange-ink",
           isDisabled
-            ? "cursor-not-allowed border-lot-line opacity-60"
-            : "border-lot-line hover:border-lot-stone/70",
+            ? "cursor-not-allowed border-lot-stone opacity-60"
+            : "border-lot-stone hover:border-lot-ink",
         ].join(" ")}
       />
 
       <button
         type="submit"
-        disabled={isDisabled || !inputValue.trim()}
-        className="absolute right-2.5 top-5.5 inline-flex h-7 -translate-y-1/2 items-center gap-1 rounded-control px-2.5 text-xs font-semibold motion-safe:transition before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] disabled:cursor-not-allowed disabled:bg-lot-stone-soft disabled:text-lot-stone enabled:bg-lot-orange enabled:text-lot-ink enabled:hover:bg-lot-orange-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink focus-visible:ring-offset-1"
+        disabled={isDisabled}
+        className="absolute right-2.5 top-5.5 inline-flex h-7 -translate-y-1/2 items-center gap-1 rounded-control px-2.5 text-xs font-semibold motion-safe:transition before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] disabled:cursor-not-allowed disabled:border disabled:border-lot-line disabled:bg-lot-chalk disabled:text-lot-stone enabled:bg-lot-orange enabled:text-lot-ink enabled:hover:bg-lot-orange-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink focus-visible:ring-offset-1"
       >
         <MapPin size={13} aria-hidden="true" />
         Search
@@ -581,7 +594,7 @@ export default function AddressSearch({
           })}
           <li
             role="presentation"
-            className="flex items-center justify-between border-t border-lot-line px-3 py-1.5 text-xs uppercase tracking-wide text-lot-stone"
+            className="flex items-center justify-between border-t border-lot-line px-3 py-1.5 text-xs uppercase tracking-[0.08em] text-lot-stone"
           >
             <span>↑↓ to select · Tab/Enter to choose</span>
             {googleEnabled && <span>Google Maps</span>}
@@ -635,7 +648,7 @@ export default function AddressSearch({
                       });
                     }
                   }}
-                  className="shrink-0 rounded-control border border-lot-stone px-2 py-0.5 text-xs font-semibold text-lot-ink hover:bg-lot-chalk focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink"
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-control border border-lot-stone px-3 text-xs font-semibold text-lot-ink hover:bg-lot-chalk focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink"
                 >
                   Use standardized
                 </button>
@@ -668,38 +681,53 @@ export default function AddressSearch({
           </span>
           <span className="inline-flex items-center gap-2">
             <span
-              className={
+              className={`inline-flex items-center gap-1 ${
                 clientReadiness.hasStreetNumber
                   ? "font-medium text-status-eligible"
                   : "text-lot-stone"
-              }
+              }`}
             >
-              {clientReadiness.hasStreetNumber ? "✓ Street #" : "○ Street #"}
+              {clientReadiness.hasStreetNumber ? (
+                <Check size={12} aria-hidden="true" />
+              ) : (
+                <Circle size={10} aria-hidden="true" />
+              )}
+              <span>Street #</span>
             </span>
             <span
-              className={
+              className={`inline-flex items-center gap-1 ${
                 clientReadiness.hasStreetName
                   ? "font-medium text-status-eligible"
                   : "text-lot-stone"
-              }
+              }`}
             >
-              {clientReadiness.hasStreetName ? "✓ Street" : "○ Street"}
+              {clientReadiness.hasStreetName ? (
+                <Check size={12} aria-hidden="true" />
+              ) : (
+                <Circle size={10} aria-hidden="true" />
+              )}
+              <span>Street</span>
             </span>
             <span
-              className={
+              className={`inline-flex items-center gap-1 ${
                 clientReadiness.hasLocalityOrState
                   ? "font-medium text-status-eligible"
                   : "text-lot-stone"
-              }
+              }`}
             >
-              {clientReadiness.hasLocalityOrState ? "✓ City/State" : "○ City/State"}
+              {clientReadiness.hasLocalityOrState ? (
+                <Check size={12} aria-hidden="true" />
+              ) : (
+                <Circle size={10} aria-hidden="true" />
+              )}
+              <span>City/State</span>
             </span>
             {signedIn && clientReadiness.isCompleteCandidate && (
               <button
                 type="button"
                 disabled={validatingServer}
                 onClick={() => void handleVerifyAddress()}
-                className="rounded-control border border-lot-stone bg-lot-chalk px-2 py-0.5 text-xs font-semibold text-lot-ink hover:bg-lot-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink disabled:opacity-60"
+                className="inline-flex min-h-11 shrink-0 items-center rounded-control border border-lot-stone bg-lot-chalk px-3 text-xs font-semibold text-lot-ink hover:bg-lot-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink disabled:opacity-60"
               >
                 {validatingServer ? "Verifying…" : "Verify"}
               </button>
@@ -713,6 +741,16 @@ export default function AddressSearch({
           Type a full address (street, city, state) and press Search.
         </p>
       ) : null}
+
+      {showPrivacyNote && (
+        <p className="mt-2 text-xs leading-5 text-lot-stone">
+          Enter an address to look up available parcel and zoning information. See our{" "}
+          <Link href="/privacy" prefetch={false} className="underline underline-offset-2">
+            Privacy Policy
+          </Link>{" "}
+          for how we use address information.
+        </p>
+      )}
     </form>
   );
 }

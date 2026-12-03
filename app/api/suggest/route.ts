@@ -1,20 +1,14 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { getRuntimeOAuthHeaders } from "@/lib/server/google-runtime-oauth";
 import { checkRateLimit } from "@/lib/server/rate-limit";
 import { GMP_SOLUTION_ATTRIBUTION_ID } from "@/lib/address-validation";
 
 const GOOGLE_AUTOCOMPLETE_API =
   "https://places.googleapis.com/v1/places:autocomplete";
-const GOOGLE_METADATA_TOKEN_API =
-  "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token";
 const TIMEOUT_MS = 4000;
-const METADATA_TIMEOUT_MS = 1500;
 const MAX_QUERY_LEN = 200;
 const MIN_QUERY_LEN = 3;
 const MAX_SUGGESTIONS = 5;
-
-let cachedRuntimeAccessToken:
-  | { accessToken: string; expiresAt: number }
-  | undefined;
 
 /** Next.js route segment config: run on the Node.js runtime (not Edge). */
 export const runtime = "nodejs";
@@ -31,54 +25,6 @@ export interface AddressSuggestions {
   suggestions: string[];
   /** Optional structured predictions carrying Place IDs and types for validation. */
   predictions?: StructuredAddressPrediction[];
-}
-
-async function getRuntimeOAuthHeaders(
-  projectId: string,
-): Promise<Record<string, string>> {
-  if (
-    cachedRuntimeAccessToken &&
-    cachedRuntimeAccessToken.expiresAt > Date.now()
-  ) {
-    return {
-      Authorization: `Bearer ${cachedRuntimeAccessToken.accessToken}`,
-      "X-Goog-User-Project": projectId,
-    };
-  }
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), METADATA_TIMEOUT_MS);
-  let response: Response;
-  try {
-    response = await fetch(GOOGLE_METADATA_TOKEN_API, {
-      cache: "no-store",
-      headers: { "Metadata-Flavor": "Google" },
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timer);
-  }
-  if (!response.ok) {
-    throw new Error(`Google metadata token endpoint returned ${response.status}`);
-  }
-
-  const token = (await response.json()) as {
-    access_token?: string;
-    expires_in?: number;
-  };
-  if (!token.access_token) {
-    throw new Error("Google metadata token endpoint returned no access token");
-  }
-
-  const usableSeconds = Math.max(60, (token.expires_in ?? 300) - 60);
-  cachedRuntimeAccessToken = {
-    accessToken: token.access_token,
-    expiresAt: Date.now() + usableSeconds * 1000,
-  };
-  return {
-    Authorization: `Bearer ${token.access_token}`,
-    "X-Goog-User-Project": projectId,
-  };
 }
 
 /**

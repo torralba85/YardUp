@@ -24,14 +24,14 @@ const productSources = () => ["app", "components", "lib"].flatMap((dir) => sourc
 
 describe("A LOT MORE shared design contract", () => {
   it("keeps the approved palette global and font aliases acyclic", () => {
-    for (const value of ["#F5F5F0", "#161616", "#FF5B24", "#C43708", "#B7B7AE"]) expect(css).toContain(value);
+    for (const value of ["#F5F5F0", "#161616", "#E56330", "#B34316", "#B7B7AE"]) expect(css).toContain(value);
     expect(css).not.toContain(".lf-studio-theme");
     expect(css.match(/--font-sans:([^;]+);/)?.[1]).not.toContain("var(--font-sans)");
     expect(css).not.toContain("radial-gradient");
   });
 
   it("does not regress money figures to status green or orange buttons to chalk labels", () => {
-    for (const file of componentFiles(resolve(root, "components"))) {
+    for (const file of [...componentFiles(resolve(root, "app")), ...componentFiles(resolve(root, "components"))]) {
       const source = readFileSync(file, "utf8");
       expect(source, file).not.toMatch(/lf-money-\w+[^"\n]*text-status-eligible/);
       // Match unprefixed pairs only; selected/unselected variants intentionally
@@ -218,7 +218,7 @@ describe("A LOT MORE shared design contract", () => {
     const landing = readFileSync(resolve(root, "components/landing/lot-more/LotMoreLanding.module.css"), "utf8");
     let checked = 0;
     for (const [, selector, body] of Array.from(landing.matchAll(/([^{}]+)\{([^{}]*)\}/g))) {
-      if (!/\.hero/.test(selector) || /::placeholder/.test(selector)) continue;
+      if (!/\.hero/.test(selector)) continue;
       for (const [, percent] of Array.from(body.matchAll(/(?:^|[;\s])(?:color|--hero-text-muted):\s*color-mix\(in srgb, var\(--chalk\) (\d+)%/g))) {
         expect(Number(percent), selector.trim()).toBeGreaterThanOrEqual(86);
         checked += 1;
@@ -269,7 +269,9 @@ describe("A LOT MORE shared design contract", () => {
     // 24 → 23). rawButtons counts <button> outside components/ui: new UI uses Button.
     // Re-pinned 2026-11-04 after the builder dashboard pass (type sizes 151 → 111,
     // kickers 23 → 10, raw buttons 75 → 71).
-    const ceilings = { lfAliases: 0, rawHex: 0, arbitraryTextSizes: 111, inlineKickers: 10, rawButtons: 71 };
+    // Re-pinned 2026-11-18 after retiring sub-11px text & auth/shell buttons (type sizes 111 → 87,
+    // kickers 10 → 7, raw buttons 71 → 62).
+    const ceilings = { lfAliases: 0, rawHex: 0, arbitraryTextSizes: 83, inlineKickers: 7, rawButtons: 62 };
     const patterns = {
       lfAliases:
         /(?<![\w-])(?:[\w-]+:)*(?:text|bg|border(?:-[xytrblse])?|ring(?:-offset)?|outline|fill|stroke|decoration|divide|placeholder|caret|accent|from|via|to|shadow)-lf-[a-z0-9-]+|var\(--color-lf-[a-z0-9-]+\)/g,

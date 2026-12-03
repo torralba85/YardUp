@@ -1,9 +1,12 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LotMoreLanding } from "./LotMoreLanding";
-import { GUEST_LOOKUP_LIMIT, consumeGuestLookup } from "@/lib/guest-lookup";
+import { GUEST_LOOKUP_LIMIT, consumeGuestLookup, guestLookupsRemaining } from "@/lib/guest-lookup";
+import { SAMPLE_LIVE_PARCEL } from "@/test/fixtures/live-parcel";
+import { clearInitialParcel, peekInitialParcel } from "@/lib/parcel-handoff";
 import {
   calculateFeasibility,
+  configForFootprint,
   defaultAduConfig,
   defaultFinancialAssumptions,
   getParcelById,
@@ -11,11 +14,19 @@ import {
 } from "@/lib/feasibility";
 import { mergeScenarioPartial, parseScenarioParams } from "@/lib/scenario-url";
 import { landingDemos, landingScenarios } from "@/lib/landing-demo";
+import LandingPage, { metadata as homeMetadata } from "@/app/page";
 import SanDiegoPage, { metadata as sanDiegoMetadata } from "@/app/san-diego/page";
 
-const { push, stash } = vi.hoisted(() => ({ push: vi.fn(), stash: vi.fn() }));
+const { push, stash, acquireMock } = vi.hoisted(() => ({
+  push: vi.fn(),
+  stash: vi.fn(),
+  acquireMock: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/lib/address-handoff", () => ({ stashAddressQuery: stash }));
+vi.mock("@/lib/live-parcel-acquisition", () => ({
+  acquireLiveParcel: acquireMock,
+}));
 vi.mock("next/dynamic", () => ({
   default: (loader: () => unknown) =>
     loader.toString().includes("LandingMemberNav")
@@ -65,6 +76,16 @@ const scenarios = (["conservative", "market", "optimistic"] as const).map(
 import { consumeEntrySource } from "@/lib/analytics/entry-source";
 
 describe("landing address handoff", () => {
+  it("leads the homepage with the San Diego demo and California copy", () => {
+    render(<LandingPage />);
+    expect(String(homeMetadata.title)).toContain("California");
+    expect(String(homeMetadata.title).length).toBeLessThanOrEqual(60);
+    expect(homeMetadata.description).toContain("California");
+    expect(screen.getByText(/Enter a California address/i)).toBeVisible();
+    expect(screen.getByText("COYOTE BRUSH COURT DEMO, SAN DIEGO · 600 SQ FT · 1 BED CONCEPT")).toBeVisible();
+    expect(screen.getByRole("link", { name: /^Just looking\? See a sample result.*San Diego/i })).toHaveTextContent("$2,615");
+  });
+
   it("renders the San Diego page with its own metadata, kicker, demo and provenance", () => {
     render(<SanDiegoPage />);
     expect(sanDiegoMetadata.alternates?.canonical).toBe("https://lotfoundry.net/san-diego");
@@ -105,8 +126,10 @@ describe("landing address handoff", () => {
     input.scrollIntoView = scroll;
     const focus = vi.spyOn(input, "focus");
     vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: motionAllowed }));
-    for (const name of ["Start with my lot", "Explore your own numbers", "Explore my lot"]) {
-      const link = screen.getByRole("link", { name });
+    // One call to action, "Check my lot": header, numbers section and report.
+    const startLinks = screen.getAllByRole("link", { name: "Check my lot" });
+    expect(startLinks).toHaveLength(3);
+    for (const link of startLinks) {
       expect(link).toHaveAttribute("href", "#start");
       fireEvent.click(link);
       expect(input).toHaveFocus();
@@ -115,16 +138,20 @@ describe("landing address handoff", () => {
     }
   });
 
-  it.each(["seattle", "portland", "austin", "san-diego"] as const)("names the %s demo consistently and keeps the Seattle capture label", (city) => {
+  it.each(["seattle", "portland", "austin", "san-diego"] as const)("names the %s demo consistently across hero, preview label, and footer", (city) => {
     render(<LotMoreLanding city={city} scenarios={landingScenarios(city)} />);
     const demo = landingDemos[city];
     const sample = screen.getByRole("link", { name: new RegExp(`^Just looking\\? See a sample result.*${demo.city}`, "i") });
     expect(sample).toHaveTextContent(`${demo.name} demo, ${demo.city} · market rent · open it in 3D`);
     expect(screen.getByText(`${demo.name.toUpperCase()} DEMO, ${demo.city.toUpperCase()} · 600 SQ FT · 1 BED CONCEPT`)).toBeVisible();
-    expect(screen.getByText("Oak Street demo, Seattle", { selector: "span" })).toBeVisible();
+    expect(screen.getByText(`${demo.name} demo, ${demo.city}`, { selector: "span" })).toBeVisible();
+    // The footer links only the San Diego demo and the sample certificate:
+    // out-of-state demos invited out-of-market searches (2026-11-27 audit).
     const footer = screen.getByRole("contentinfo");
-    for (const item of Object.values(landingDemos)) {
-      expect(within(footer).getByRole("link", { name: `${item.name} demo, ${item.city}` })).toHaveAttribute("href", `/${item.city.toLowerCase().replaceAll(" ", "-")}`);
+    const sanDiego = landingDemos["san-diego"];
+    expect(within(footer).getByRole("link", { name: `${sanDiego.name} demo, ${sanDiego.city}` })).toHaveAttribute("href", "/san-diego");
+    for (const item of [landingDemos.seattle, landingDemos.portland, landingDemos.austin]) {
+      expect(within(footer).queryByRole("link", { name: `${item.name} demo, ${item.city}` })).not.toBeInTheDocument();
     }
   });
 
@@ -147,10 +174,10 @@ describe("landing address handoff", () => {
 
   it("changes the concrete pillar lead with the selection", () => {
     render(<LotMoreLanding scenarios={scenarios} />);
-    expect(screen.getByText("A 600 sq ft, one-bedroom concept.")).toBeVisible();
+    expect(screen.getByText(/A 600\s+sq\s+ft, 1-bedroom concept\./)).toBeVisible();
     fireEvent.click(screen.getByRole("radio", { name: "For income" }));
     expect(screen.getByText(`$${scenarios[1].rent.toLocaleString("en-US")}/mo estimated market rent in this demo.`)).toBeVisible();
-    expect(screen.queryByText("A 600 sq ft, one-bedroom concept.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/A 600\s+sq\s+ft, 1-bedroom concept\./)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /For what/ }));
     expect(screen.getByText("One concept, many uses over time.")).toBeVisible();
   });
@@ -181,8 +208,12 @@ describe("landing address handoff", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.unstubAllGlobals();
+    acquireMock.mockReset();
+    acquireMock.mockResolvedValue({ ...SAMPLE_LIVE_PARCEL });
+    clearInitialParcel();
     window.localStorage.clear();
     window.sessionStorage.clear();
+    window.history.replaceState(null, "", "/");
     vi.stubGlobal(
       "IntersectionObserver",
       class {
@@ -246,15 +277,41 @@ describe("landing address handoff", () => {
   }
 
   // The account ask is the most expensive step in this funnel. A first-time
-  // visitor must reach their own lot without meeting it.
-  it("routes a first-time visitor straight to the studio with the trimmed address", () => {
+  // visitor must see their inline lot answer and open 3D without meeting it.
+  it("shows inline lot answer from the hero and opens Studio via stashed parcel", async () => {
     render(<LotMoreLanding scenarios={scenarios} />);
     fireEvent.change(
       screen.getAllByLabelText("Property address", { exact: true })[0],
+      { target: { value: "  500 Cedar Ave, San Jose, CA  " } },
+    );
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Check my lot" })[0],
+    );
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const answer = await screen.findByRole("region", {
+      name: "Inline lot feasibility answer",
+    });
+    expect(answer).toHaveTextContent("500 Cedar Ave, San Jose, CA");
+    expect(guestLookupsRemaining()).toBe(GUEST_LOOKUP_LIMIT - 1);
+
+    window.sessionStorage.setItem("lf:pending-address", "Previous lot");
+    const openLink = screen.getByRole("link", { name: "Open in 3D" });
+    expect(openLink).toHaveAttribute("href", "/studio");
+    fireEvent.click(openLink);
+    expect(peekInitialParcel()).toEqual(SAMPLE_LIVE_PARCEL);
+    expect(window.sessionStorage.getItem("lf:pending-address")).toBeNull();
+    expect(consumeEntrySource()).toBe("landing_cta");
+  });
+
+  it("routes from the closing form straight to the studio with the trimmed address", () => {
+    render(<LotMoreLanding scenarios={scenarios} />);
+    fireEvent.change(
+      screen.getAllByLabelText("Property address", { exact: true })[1],
       { target: { value: "  456 Pine St, Denver, CO  " } },
     );
     fireEvent.click(
-      screen.getAllByRole("button", { name: "Explore my lot" })[0],
+      screen.getAllByRole("button", { name: "Check my lot" })[1],
     );
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -274,7 +331,7 @@ describe("landing address handoff", () => {
       { target: { value: "  456 Pine St, Denver, CO  " } },
     );
     fireEvent.click(
-      screen.getAllByRole("button", { name: "Explore my lot" })[0],
+      screen.getAllByRole("button", { name: "Check my lot" })[0],
     );
     expect(stash).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
@@ -290,7 +347,7 @@ describe("landing address handoff", () => {
     );
   });
 
-  it("does not let a remembered session block an available guest lookup", () => {
+  it("does not let a remembered session block an available guest lookup", async () => {
     window.localStorage.setItem("lf:member-session", "1");
     render(<LotMoreLanding scenarios={scenarios} />);
     fireEvent.change(
@@ -298,12 +355,17 @@ describe("landing address handoff", () => {
       { target: { value: "456 Pine St, Denver, CO" } },
     );
     fireEvent.click(
-      screen.getAllByRole("button", { name: "Explore my lot" })[0],
+      screen.getAllByRole("button", { name: "Check my lot" })[0],
     );
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(stash).toHaveBeenCalledExactlyOnceWith("456 Pine St, Denver, CO");
-    expect(push).toHaveBeenCalledExactlyOnceWith("/studio");
+    await screen.findByRole("region", { name: "Inline lot feasibility answer" });
+    expect(acquireMock).toHaveBeenCalledWith({ kind: "address", query: "456 Pine St, Denver, CO" }, null);
+    window.sessionStorage.setItem("lf:pending-address", "Previous lot");
+    const openLink = screen.getByRole("link", { name: "Open in 3D" });
+    expect(openLink).toHaveAttribute("href", "/studio");
+    fireEvent.click(openLink);
+    expect(window.sessionStorage.getItem("lf:pending-address")).toBeNull();
   });
 
   it("still resolves a remembered member when the guest allowance is spent", () => {
@@ -313,7 +375,7 @@ describe("landing address handoff", () => {
     fireEvent.change(screen.getAllByLabelText("Property address", { exact: true })[0], {
       target: { value: "456 Pine St, Denver, CO" },
     });
-    fireEvent.click(screen.getAllByRole("button", { name: "Explore my lot" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Check my lot" })[0]);
 
     expect(screen.getByRole("dialog")).toHaveAttribute("data-initial-mode", "sign-in");
     expect(push).not.toHaveBeenCalled();
@@ -327,7 +389,7 @@ describe("landing address handoff", () => {
       { target: { value: "456 Pine St, Denver, CO" } },
     );
     fireEvent.click(
-      screen.getAllByRole("button", { name: "Explore my lot" })[1],
+      screen.getAllByRole("button", { name: "Check my lot" })[1],
     );
     fireEvent.click(screen.getByRole("button", { name: "Dismiss sign in" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -361,7 +423,7 @@ describe("landing address handoff", () => {
     );
     expect(screen.getByRole("link", { name: "Facebook" })).toHaveAttribute(
       "href",
-      "https://www.facebook.com/lotfoundry",
+      "https://www.facebook.com/LotFoundry/",
     );
     expect(screen.getByRole("link", { name: "X" })).toHaveAttribute(
       "href",
@@ -421,7 +483,7 @@ describe("landing address handoff", () => {
   });
 
   it("shows the engine's market-case result in the hero and opens the demo lot from it", () => {
-    render(<LotMoreLanding scenarios={scenarios} />);
+    render(<LotMoreLanding city="seattle" scenarios={scenarios} />);
     const sample = screen.getByRole("link", {
       name: /^Just looking\? See a sample result.*Seattle/i,
     });
@@ -443,7 +505,7 @@ describe("landing address handoff", () => {
   });
 
   it("reproduces the advertised market figures through the scenario parser", () => {
-    render(<LotMoreLanding scenarios={scenarios} />);
+    render(<LotMoreLanding city="seattle" scenarios={scenarios} />);
     const href = screen
       .getByRole("link", { name: /^Just looking\? See a sample result.*Seattle/i })
       .getAttribute("href")!;
@@ -471,7 +533,7 @@ describe("landing address handoff", () => {
   });
 
   it("clears a typed address when the visitor chooses the explicit demo", () => {
-    render(<LotMoreLanding scenarios={scenarios} />);
+    render(<LotMoreLanding city="seattle" scenarios={scenarios} />);
     fireEvent.change(
       screen.getAllByLabelText("Property address", { exact: true })[0],
       { target: { value: "456 Pine St, Denver, CO" } },
@@ -492,7 +554,7 @@ describe("landing address handoff", () => {
   });
 
   it("updates maquette inspection readouts and interactive massing sandbox figures", () => {
-    render(<LotMoreLanding scenarios={scenarios} />);
+    render(<LotMoreLanding city="seattle" scenarios={scenarios} />);
     expect(screen.getByText(/24′ × 25′ footprint · 1 bed/)).toBeVisible();
     // One inspection point at a time, so the pins are a radio group.
     const points = screen.getByRole("radiogroup", { name: "Maquette inspection points" });
@@ -513,10 +575,20 @@ describe("landing address handoff", () => {
     fireEvent.click(screen.getByRole("radio", { name: /The possibility/ }));
     expect(screen.getByText(/5′ rear · 5′ side clearance/)).toBeVisible();
 
+    const expected600 = Math.round(
+      calculateFeasibility(parcelPresets[0], defaultAduConfig, defaultFinancialAssumptions).coveragePercent,
+    );
+    const expected800 = Math.round(
+      calculateFeasibility(
+        parcelPresets[0],
+        configForFootprint(800, defaultAduConfig),
+        defaultFinancialAssumptions,
+      ).coveragePercent,
+    );
     const sandbox = screen.getByLabelText("Interactive massing preview");
-    expect(within(sandbox).getByText("32% of lot")).toBeVisible();
-    fireEvent.click(within(sandbox).getByRole("radio", { name: "800 sq ft" }));
-    expect(within(sandbox).getByText("36% of lot")).toBeVisible();
+    expect(within(sandbox).getByText(`${expected600}% of lot`)).toBeVisible();
+    fireEvent.click(within(sandbox).getByRole("radio", { name: /800\s+sq\s+ft/ }));
+    expect(within(sandbox).getByText(`${expected800}% of lot`)).toBeVisible();
     fireEvent.click(within(sandbox).getByRole("radio", { name: "Gable" }));
     expect(within(sandbox).getByRole("radio", { name: "Gable" })).toHaveAttribute(
       "aria-checked",

@@ -1,5 +1,5 @@
-import type { ADUConfig } from "@/lib/feasibility";
-import { buildAduHeightModel, type HeightModel } from "@/lib/scene-model";
+import type { ADUConfig } from "./feasibility";
+import { buildAduHeightModel, type HeightModel } from "./scene-model";
 
 export const GABLE_OVERHANG_FT = 0.8;
 export const SHED_NOMINAL_RISE_FT = 2.1;

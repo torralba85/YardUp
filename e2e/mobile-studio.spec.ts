@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test";
 test.describe("mobile studio journey", () => {
   test.skip(({ viewport }) => !viewport || viewport.width >= 1024, "mobile-only suite");
 
-  test("golden path: five reveals from find to act", async ({ page }) => {
-    await page.goto("/studio");
+  test("golden path: five reveals in the desktop order, Your lot to Builders", async ({ page }) => {
+    await page.goto("/studio", { waitUntil: "domcontentloaded" });
 
     // Reveal 1 · Find — the journey replaces the old sheet composition.
     await expect(page.getByTestId("mobile-journey")).toBeVisible();
@@ -13,42 +13,39 @@ test.describe("mobile studio journey", () => {
       page.getByRole("heading", { name: /start with your address/i }),
     ).toBeVisible();
     // With no address typed, the single primary action opens the San Diego example.
-    await page.getByRole("button", { name: "See a San Diego example" }).click();
+    await page.getByRole("button", { name: /See (?:a|the) San Diego example/i }).click();
 
-    // Reveal 2 · Earn — the money figure appears immediately with a
-    // confidence teaser citing the market basis.
+    // Reveal 2 · Rules & fit — the money figure appears immediately with a
+    // confidence teaser citing the market basis; no paywall here.
     await expect(
-      page.getByRole("heading", { name: /your backyard could earn/i }),
+      page.getByRole("heading", { name: /what it could rent for/i }),
     ).toBeVisible();
     await expect(page.getByTestId("earn-confidence")).toBeVisible();
-    await page.getByRole("button", { name: /shape your adu/i }).click();
+    await page.getByRole("button", { name: /design your backyard home/i }).click();
 
-    // Reveal 3 · Shape — broad size/style directions only by default.
+    // Reveal 3 · Design — broad size/style directions only by default.
     await page.getByRole("radio", { name: /2 bedroom/i }).click();
     await page.getByRole("radio", { name: /stucco/i }).click();
-    await page.getByRole("button", { name: /check feasibility/i }).click();
+    await page.getByRole("button", { name: /see your certificate/i }).click();
     await expect(page.getByRole("main")).toBeFocused();
     await expect.poll(() => page.getByRole("main").evaluate((el) => el.scrollTop)).toBe(0);
 
-    // Reveal 4 · Check — the plain-language verdict leads, then the
-    // verification items follow it.
+    // Reveal 4 · Certificate — the paywall, as on desktop step 4.
+    await expect(page.getByRole("heading", { name: "Your Certificate of Feasibility." })).toBeVisible();
     await expect(page.getByRole("region", { name: "Free property preview" })).toBeVisible();
-    await page.getByRole("button", { name: /See what’s behind the numbers/i }).click();
-
-    // Reveal 5 · Act — completion artifact plus the two next actions.
-    await expect(
-      page.getByRole("heading", { name: /your feasibility study is ready/i }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: /connect with matched builders/i }),
-    ).toBeVisible();
     await expect(page.getByRole("button", { name: /save scenario/i })).toBeVisible();
     await expect(page.getByRole("button", { name: /share link/i })).toBeVisible();
+    await page.getByRole("button", { name: /next: connect with builders/i }).click();
+
+    // Reveal 5 · Builders.
+    await expect(page.getByRole("heading", { name: "Connect with local builders." })).toBeVisible();
+    await page.getByRole("button", { name: "Connect with builders" }).click();
+    await expect(page.getByRole("button", { name: "Sign in to send" })).toBeVisible();
   });
 
   test("progress targets stay labeled and at least 44px at narrow widths", async ({ page }) => {
-    await page.goto("/studio");
-    for (const width of [320, 390, 440, 768]) {
+    await page.goto("/studio", { waitUntil: "domcontentloaded" });
+    for (const width of [320, 360, 375, 390, 440, 768]) {
       await page.setViewportSize({ width, height: 844 });
       const rail = page.getByRole("navigation", { name: "Journey progress" });
       const buttons = rail.locator("ol button");
@@ -58,16 +55,22 @@ test.describe("mobile studio journey", () => {
         expect(box?.width).toBeGreaterThanOrEqual(44);
         expect(box?.height).toBeGreaterThanOrEqual(44);
       }
-      await expect(rail.getByText("Find", { exact: true })).toBeVisible();
-      await expect(rail.getByText("Act", { exact: true })).toBeVisible();
+      await expect(rail.getByText("Your lot", { exact: true })).toBeVisible();
+      await expect(rail.getByRole("button", { name: "Certificate", exact: true })).toBeVisible();
+      await expect(rail.getByText(width < 380 ? "Cert." : "Certificate", { exact: true })).toBeVisible();
+      // Labels never wrap mid-word ("Certificat / e" at 390px, 2026-11-27 audit).
+      for (const button of await buttons.all()) {
+        const lines = await button.locator("span").last().evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+        expect(lines).toBeLessThanOrEqual(1);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
   });
 
   test("fine-tune is optional progressive disclosure on the Shape reveal", async ({ page }) => {
-    await page.goto("/studio");
-    await page.getByRole("button", { name: "See a San Diego example" }).click();
-    await page.getByRole("button", { name: /shape your adu/i }).click();
+    await page.goto("/studio", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: /See (?:a|the) San Diego example/i }).click();
+    await page.getByRole("button", { name: /design your backyard home/i }).click();
 
     await page.getByRole("button", { name: /fine-tune dimensions/i }).click();
     const drawer = page.getByTestId("fine-tune-drawer");
@@ -86,14 +89,14 @@ test.describe("mobile studio journey", () => {
     await page.keyboard.press("Escape");
     await expect(drawer).toHaveCount(0);
     await expect(page.getByRole("button", { name: /fine-tune dimensions/i })).toBeFocused();
-    // Closing the drawer lands back on the Shape reveal's default path.
-    await expect(page.getByRole("button", { name: /check feasibility/i })).toBeVisible();
+    // Closing the drawer lands back on the Design reveal's default path.
+    await expect(page.getByRole("button", { name: /see your certificate/i })).toBeVisible();
   });
 
   test("closing fine-tune restores focus when exit animation events are lost", async ({ page }) => {
-    await page.goto("/studio");
-    await page.getByRole("button", { name: "See a San Diego example" }).click();
-    await page.getByRole("button", { name: /shape your adu/i }).click();
+    await page.goto("/studio", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: /See (?:a|the) San Diego example/i }).click();
+    await page.getByRole("button", { name: /design your backyard home/i }).click();
     const trigger = page.getByRole("button", { name: /fine-tune dimensions/i });
     await trigger.click();
     const drawer = page.getByTestId("fine-tune-drawer");
@@ -110,10 +113,10 @@ test.describe("mobile studio journey", () => {
   });
 
   test("the rail travels back to completed reveals only", async ({ page }) => {
-    await page.goto("/studio");
-    await page.getByRole("button", { name: "See a San Diego example" }).click();
+    await page.goto("/studio", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: /See (?:a|the) San Diego example/i }).click();
     await expect(
-      page.getByRole("heading", { name: /your backyard could earn/i }),
+      page.getByRole("heading", { name: /what it could rent for/i }),
     ).toBeVisible();
 
     // Back chevron returns to Find.
@@ -126,7 +129,7 @@ test.describe("mobile studio journey", () => {
     // rail's upcoming steps are inert.
     await expect(
       page.getByRole("navigation", { name: "Journey progress" }).getByRole("button", {
-        name: /check/i,
+        name: /design/i,
       }),
     ).toBeDisabled();
   });
@@ -136,7 +139,7 @@ test.describe("mobile studio journey", () => {
 
     // The restored lot's money figure is the first visible state.
     await expect(
-      page.getByRole("heading", { name: /your backyard could earn/i }),
+      page.getByRole("heading", { name: /what it could rent for/i }),
     ).toBeVisible();
     await expect(page.getByText("812 Linden Avenue", { exact: true })).toBeVisible();
     await expect(
@@ -151,7 +154,7 @@ test.describe("mobile studio journey", () => {
   });
 
   test("a default-scenario URL still begins at the Find reveal", async ({ page }) => {
-    await page.goto("/studio?parcel=oak-street&size=600&roof=shed&finish=cedar&rent=conservative&openings=1");
+    await page.goto("/studio?parcel=coyote-brush&size=600&roof=shed&finish=cedar&rent=conservative&openings=1", { waitUntil: "domcontentloaded" });
 
     await expect(
       page.getByRole("heading", { name: /start with your address/i }),
@@ -163,10 +166,10 @@ test.describe("desktop studio regression", () => {
   test.skip(({ viewport }) => !viewport || viewport.width < 1024, "desktop-only suite");
 
   test("desktop shows the guided spine and never the mobile journey", async ({ page }) => {
-    await page.goto("/studio");
+    await page.goto("/studio", { waitUntil: "domcontentloaded" });
 
     await expect(page.getByRole("navigation", { name: "Studio steps" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Rules & Fit" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Rules & fit" })).toBeVisible();
     await expect(page.getByTestId("mobile-journey")).not.toBeVisible();
   });
 });

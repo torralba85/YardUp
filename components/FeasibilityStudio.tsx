@@ -1,16 +1,17 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import {
-  defaultAduConfig,
-  defaultFinancialAssumptions,
-  formatCurrency,
   getParcelById,
+  DEFAULT_PARCEL_ID,
+  defaultParcelPreset,
+  demoPresets,
   parcelPresets,
   type ADUConfig,
   type FinancialAssumptions,
 } from "@/lib/feasibility";
+import { formatNumber } from "@/lib/intl-format";
 import { buildReportCsv, buildReportHtml, downloadBlob } from "@/lib/report";
 import { AIRequestError, requestProjectBrief } from "@/lib/ai-api";
 import type { AIProjectBriefResponse } from "@/lib/ai-types";
@@ -26,13 +27,20 @@ import {
 } from "@/lib/scenario-url";
 import { useRadioGroup } from "@/components/ui/useRadioGroup";
 import {
-  defaultPose,
+  calculateScenarioFeasibility,
+  createScenarioState,
+  describePlanControls,
+  evaluatePlanSizing,
+  hydrationPose,
   isValidAduConfig,
   isValidFinancialAssumptions,
   isValidPose,
-} from "@/lib/scenario-design";
+  resolveScenarioForLot,
+  restoreScenario,
+  scenarioReducer,
+  type ProjectBriefState,
+} from "@/lib/scenario";
 import type { Pose2D } from "@/lib/scene-model";
-import { calculateScenarioFeasibility, restoreScenario, type ProjectBriefState } from "@/lib/scenario-restoration";
 import type { SavedScenario } from "@/lib/saved-scenarios";
 import { useAuth } from "@/lib/auth-context";
 import { AuthModal, type AuthModalCloseReason } from "@/components/auth/AuthModal";
@@ -47,12 +55,14 @@ import {
   deleteSavedScenario,
 } from "@/lib/scenarios-firestore";
 import { ParcelProvider, useParcel } from "@/lib/parcel-context";
-import { consumeAddressQuery } from "@/lib/address-handoff";
+import { takeIncomingAddress } from "@/lib/studio-handoff";
+import { poseScopeForLot, poseScopeMatchesLot } from "@/lib/pose-scope";
 import { certificateKey } from "@/lib/certificate-key";
 import { CHECKOUT_CANCELLED, CHECKOUT_RETURN_PARAM } from "@/lib/checkout-return";
 import { Select } from "@/components/ui/Field";
 import ParcelDataNotice from "./studio/ParcelDataNotice";
 import { useCertificateRecovery, type CertificateGrant } from "@/lib/certificate-recovery";
+import { certificateSearchAddress } from "@/lib/purchased-certificates";
 import StudioShell from "./studio/StudioShell";
 import AerialView from "./studio/AerialView";
 import AddressSearch, { type AddressSearchResult } from "./studio/AddressSearch";
@@ -70,17 +80,10 @@ import PermitGuidePanel from "./studio/PermitGuidePanel";
 import InspirationGalleryPanel from "./studio/InspirationGalleryPanel";
 import { PreapprovedPlansSection } from "./studio/PreapprovedPlansPanel";
 import {
-  configForPlan,
-  findPreapprovedPlan,
-  type PreapprovedPlan,
-  modelMatchesPlan,
-  planOutline,
   normalizePlanReference,
   planScopeForLot,
-  type PreapprovedPlanReference,
 } from "@/lib/preapproved-plans";
-import { describePlacementWithEvidence } from "@/lib/placement-evidence";
-import { getScenePlacement, getSnapToFitPose } from "@/lib/site-fit";
+import { describePlacement } from "@/lib/scene-placement";
 import BeforeAfterBoard from "./studio/BeforeAfterBoard";
 import {
   configForInspirationItem,
@@ -90,7 +93,6 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import MobileHeader from "./studio/mobile/MobileHeader";
 import MobileJourney from "./studio/mobile/journey/MobileJourney";
 import FindStep from "./studio/mobile/journey/FindStep";
-import EarnStep from "./studio/mobile/journey/EarnStep";
 import ShapeStep, { MODEL_STAGE_ID } from "./studio/mobile/journey/ShapeStep";
 import CheckStep from "./studio/mobile/journey/CheckStep";
 import ActStep from "./studio/mobile/journey/ActStep";
@@ -106,7 +108,8 @@ import { useBuilderMatches } from "@/lib/use-builder-matches";
 import FeasibilityVerdictBand from "./studio/FeasibilityVerdictBand";
 import ConstraintsPanel from "./studio/ConstraintsPanel";
 import { Button } from "./ui/Button";
-import StudioPreview, { rentRangeLabel } from "./studio/StudioPreview";
+import StudioPreview from "./studio/StudioPreview";
+import { discloseFeasibility } from "@/lib/feasibility-disclosure";
 import { Skeleton } from "./ui/Skeleton";
 import { STUDIO_STEPS, deriveStepStates, type StudioStep } from "@/lib/studio-steps";
 import { AlertCircle, ArrowRight, ImageOff, RefreshCw, Search } from "lucide-react";
@@ -139,6 +142,17 @@ import type { SplatLayerStatus } from "./studio/GaussianSplatLayer";
 
 /** The scene render modes users can switch between via {@link SceneViewToggle}. */
 type SceneViewMode = "3d" | "scan" | "aerial" | "neighborhood" | "terrain";
+const SCENE_VIEW_MODES: readonly SceneViewMode[] = ["3d", "scan", "aerial", "neighborhood", "terrain"];
+
+function parseStepParam(raw: string | null): StudioStep | null {
+  if (!raw) return null;
+  return STUDIO_STEPS.find((step) => step.id === raw)?.id ?? null;
+}
+
+function parseViewModeParam(raw: string | null): SceneViewMode | null {
+  if (!raw) return null;
+  return (SCENE_VIEW_MODES as readonly string[]).includes(raw) ? (raw as SceneViewMode) : null;
+}
 
 const ParcelTerrainPreview = dynamic(() => import("./studio/ParcelTerrainPreview"), { ssr: false });
 
@@ -156,8 +170,8 @@ const ParcelScene = dynamic(() => import("./ParcelScene"), {
     >
       <div className="absolute inset-0 motion-safe:animate-pulse bg-lot-ink/40" />
       <div className="absolute left-5 bottom-5 right-5 flex flex-col gap-3">
-        <Skeleton className="h-3 w-32 bg-lot-stone/15" />
-        <Skeleton className="h-2.5 w-56 bg-lot-stone/10" />
+        <Skeleton className="h-3 w-32 bg-lot-surface-dark" />
+        <Skeleton className="h-2.5 w-56 bg-lot-line-dark" />
       </div>
     </div>
   ),
@@ -175,7 +189,7 @@ const ParcelScene = dynamic(() => import("./ParcelScene"), {
  *   starts at the Earn reveal instead of asking them to find a lot again.
  */
 export default function FeasibilityStudio({ demoChosen = false, nativeShell = false, initialScenario }: { demoChosen?: boolean; nativeShell?: boolean; initialScenario?: SavedScenario } = {}) {
-  const initialPreset = parcelPresets[0];
+  const initialPreset = defaultParcelPreset;
   return (
     <ParcelProvider initialPreset={initialPreset}>
       <FeasibilityStudioInner demoChosen={demoChosen} nativeShell={nativeShell} initialScenario={initialScenario} />
@@ -184,7 +198,8 @@ export default function FeasibilityStudio({ demoChosen = false, nativeShell = fa
 }
 
 function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { demoChosen: boolean; nativeShell: boolean; initialScenario?: SavedScenario }) {
-  const { user, loading: authLoading } = useAuth();
+  const { user, checkoutUser, loading: authLoading } = useAuth();
+  const activeCheckoutUser = checkoutUser ?? user;
   const {
     parcel: liveParcel,
     parcelMode,
@@ -201,18 +216,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
     resetToPreset,
     restoreLiveParcel,
   } = useParcel();
-  const [parcelId, setParcelId] = useState(parcelPresets[0].id);
-  const [config, setConfig] = useState<ADUConfig>(defaultAduConfig);
-  const [poseState,setPoseState] = useState({key:parcelPresets[0].id,pose:defaultPose(parcelPresets[0],defaultAduConfig)});
-  const [assumptions, setAssumptions] = useState<FinancialAssumptions>(
-    defaultFinancialAssumptions,
-  );
-  const [planState, setPlanState] = useState<{ key: string; reference: PreapprovedPlanReference | null }>({ key: parcelPresets[0].id, reference: null });
-  // The size the model had before a plan resized it, offered back as an undo
-  // only while the model still holds exactly the size the plan gave it.
-  const [planSizing, setPlanSizing] = useState<{ key: string; previous: ADUConfig; previousPose: Pose2D; applied: ADUConfig; appliedPose: Pose2D } | null>(null);
-  // Where using a plan left the model: moved to a spot that fits, or no fit found.
-  const [planPlacement, setPlanPlacement] = useState<{ key: string; outcome: "moved" | "none"; pose: Pose2D; config: ADUConfig } | null>(null);
+  const [scenarioState, dispatchScenario] = useReducer(scenarioReducer, undefined, createScenarioState);
   const [hydratedFromUrl, setHydratedFromUrl] = useState(false);
   const [pendingAddressQuery, setPendingAddressQuery] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
@@ -224,9 +228,19 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
       if (p.has("cert") || p.get("step") === "certificate" || hasCertificatePurchaseIntent() || hasAgentPassRedeemIntent()) {
         return "certificate";
       }
+      const parsedStep = parseStepParam(p.get("step"));
+      if (parsedStep) return parsedStep;
     }
     return "feasibility";
   });
+  // Steps the visitor has opened, so the rail never shows a skipped step as
+  // done. A lot is always loaded on desktop, so "lot" starts complete.
+  const [visitedSteps, setVisitedSteps] = useState<ReadonlySet<StudioStep>>(
+    () => new Set<StudioStep>(["lot", activeStep]),
+  );
+  if (!visitedSteps.has(activeStep)) {
+    setVisitedSteps(new Set(Array.from(visitedSteps).concat(activeStep)));
+  }
   // Focus target for the active step body — moved to on step change so keyboard
   // and screen-reader users land on the new content, not back at the rail.
   const stepBodyRef = useRef<HTMLDivElement | null>(null);
@@ -356,7 +370,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
     return () => { cancelled = true; };
   }, [user]);
 
-  const presetParcel = getParcelById(parcelId);
+  const presetParcel = getParcelById(scenarioState.parcelId);
   // Context parcel covers both live (Regrid) and estimated (wizard) modes.
   const activeParcel = parcelMode === "preset" ? presetParcel : liveParcel;
   // The 3D scene renders the active parcel's rectangle, so a live address
@@ -364,20 +378,50 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
   // (Estimated wizard parcels borrow their base preset's dimensions, so they
   // render identically to before.)
   const sceneParcel = activeParcel;
-  const sceneKey = parcelMode === "preset" ? parcelId : `${activeParcel.address}|${activeParcel.city}`;
-  // Scope the reference to the lot, using the same synchronous reset as placement.
-  const preapprovedPlan = planState.key === sceneKey ? planState.reference : null;
-  if (planState.key !== sceneKey) setPlanState({ key: sceneKey, reference: null });
-  const pose = poseState.key===sceneKey ? poseState.pose : defaultPose(activeParcel,config);
-  if(poseState.key!==sceneKey) setPoseState({key:sceneKey,pose});
-  const commitPose=useCallback((next:Pose2D)=>{ if(isValidPose(next)) setPoseState({key:sceneKey,pose:next}); },[sceneKey]);
+  const sceneKey = parcelMode === "preset" ? scenarioState.parcelId : `${activeParcel.address}|${activeParcel.city}`;
+  const activeScenario = useMemo(
+    () => resolveScenarioForLot(scenarioState, sceneKey, activeParcel),
+    [scenarioState, sceneKey, activeParcel],
+  );
+  const { parcelId, config, pose, assumptions, preapprovedPlan } = activeScenario;
+
+  // Every preset pick goes through ParcelContext too: `select-preset` rewrites
+  // the scenario's sceneKey, so dispatching it while the context still holds an
+  // estimated or live lot would reset the pose and plan without switching lots.
+  const switchToPreset = useCallback(
+    (id: string) => {
+      const preset = getParcelById(id);
+      resetToPreset(preset);
+      dispatchScenario({ type: "select-preset", parcel: preset });
+    },
+    [resetToPreset],
+  );
+  const setConfig = useCallback(
+    (next: ADUConfig) =>
+      dispatchScenario({ type: "set-config", config: next }),
+    [],
+  );
+  const setAssumptions = useCallback(
+    (next: FinancialAssumptions) =>
+      dispatchScenario({ type: "set-assumptions", assumptions: next }),
+    [],
+  );
+  const commitPose = useCallback((next: Pose2D) => {
+    dispatchScenario({ type: "commit-pose", pose: next });
+  }, []);
   // Only a geocoded (Regrid/fallback) parcel has real lat/lng for AerialView's
   // satellite imagery — demo presets and wizard estimates never do.
   const aerialAvailable = parcelMode === "live" && "lat" in activeParcel;
   // User-controlled scene mode. Seeded once to the conceptual 3D model and
   // never auto-switched afterward —
   // this replaces the old data-driven auto-switch with an explicit toggle.
-  const [viewMode, setViewMode] = useState<SceneViewMode>("3d");
+  const [viewMode, setViewMode] = useState<SceneViewMode>(() => {
+    if (typeof window !== "undefined") {
+      const parsedView = parseViewModeParam(new URLSearchParams(window.location.search).get("view"));
+      if (parsedView) return parsedView;
+    }
+    return "3d";
+  });
   const parcelPresetId = parcelMode === "preset" && "id" in activeParcel ? activeParcel.id : undefined;
   const splatScene = useMemo(() => getSplatSceneForParcel(parcelPresetId), [parcelPresetId]);
   const [userCalibration, setUserCalibration] = useState<{ id: string; transform: SplatTransform } | null>(null);
@@ -470,59 +514,10 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
 
   const isDesktop = useMediaQuery("(min-width: 1024px)", true);
 
-  // A plan in use drives the model: its recorded footprint (or, without one, its
-  // floor area) sizes the ADU while roof and finish stay, so the scene, fit check
-  // and estimates answer "does this plan fit my lot?". The reference itself
-  // stays a separate saved field.
-  const samePose = (a: Pose2D, b: Pose2D) => a.x === b.x && a.z === b.z && a.rotationDeg === b.rotationDeg;
-  const sameSize = (a: ADUConfig, b: ADUConfig) => a.width === b.width && a.length === b.length;
-  // A plan replaces the model's size, so its old spot may no longer work. Keep a
-  // spot that still fits; otherwise search the lot as Snap to fit does. A plan that
-  // isn't rectangular is searched with its full outline first, so the real plan fits.
-  const placeForPlan = (plan: PreapprovedPlan, next: ADUConfig, from: Pose2D) => {
-    const outline = plan.footprint?.shape === "irregular" ? planOutline(plan, next) : undefined;
-    for (const candidate of outline ? [outline, next] : [next]) {
-      if (getScenePlacement(activeParcel, candidate, from).status === "fits") return { pose: from, outcome: "kept" as const };
-      const snapped = getSnapToFitPose(activeParcel, candidate, from);
-      if (snapped) return { pose: snapped, outcome: "moved" as const };
-    }
-    const status = getScenePlacement(activeParcel, next, from).status;
-    return { pose: from, outcome: status === "blocked" || status === "invalid" ? "none" as const : "kept" as const };
-  };
-  // A plan in use drives the model: its recorded footprint (or the usable
-  // rectangle of a plan that isn't one) sizes the ADU while roof and finish stay,
-  // and the ADU moves to a spot where it fits, so the scene, fit check and
-  // estimates answer "does this plan fit my lot?". The reference itself stays a
-  // separate saved field.
-  const sizeModelToPlan = (reference: PreapprovedPlanReference) => {
-    const plan = findPreapprovedPlan(reference);
-    if (!plan) return undefined;
-    const applied = configForPlan(plan, config);
-    const placed = placeForPlan(plan, applied, pose);
-    if (sameSize(applied, config) && placed.outcome === "kept") return placed.outcome;
-    setConfig(applied);
-    if (!samePose(placed.pose, pose)) commitPose(placed.pose);
-    setPlanSizing({ key: sceneKey, previous: config, previousPose: pose, applied, appliedPose: placed.pose });
-    setPlanPlacement(placed.outcome === "kept" ? null : { key: sceneKey, outcome: placed.outcome, pose: placed.pose, config: applied });
-    return placed.outcome;
-  };
-  // The Studio models rectangles. A plan that isn't one keeps its depth and floor
-  // area in the model, and its full outer rectangle is checked at the same pose,
-  // so "fits" there means the real plan fits too.
-  const planInUse = preapprovedPlan ? findPreapprovedPlan(preapprovedPlan) : undefined;
-  const planOutlineFit = useMemo(() => {
-    if (!planInUse || planInUse.footprint?.shape !== "irregular" || !modelMatchesPlan(planInUse, config)) return undefined;
-    const outline = planOutline(planInUse, config);
-    return outline && describePlacementWithEvidence(getScenePlacement(activeParcel, outline, pose), activeParcel);
-  }, [planInUse, config, activeParcel, pose]);
-  const planSizeUndo = planSizing && preapprovedPlan && planSizing.key === sceneKey
-    && sameSize(planSizing.applied, config) && samePose(planSizing.appliedPose, pose) ? planSizing : null;
-  const planPlacementNote = planPlacement && preapprovedPlan && planPlacement.key === sceneKey
-    && sameSize(planPlacement.config, config) && samePose(planPlacement.pose, pose)
-    ? planPlacement.outcome === "moved"
-      ? { tone: "info" as const, text: "Moved to a spot on this lot where it fits the modeled setbacks." }
-      : { tone: "review" as const, text: "It doesn't fit within the modeled setbacks anywhere we searched on this lot. Before ruling it out, confirm your property lines and setbacks with your local planning office: a survey, a corrected boundary or a setback exception can change the answer." }
-    : undefined;
+  const { planInUse, planOutlineFit, planSizeUndo, planPlacementNote } = useMemo(
+    () => describePlanControls(activeScenario, activeParcel),
+    [activeScenario, activeParcel],
+  );
   const planBrowser = (
     <PreapprovedPlansSection
       key={sceneKey}
@@ -530,34 +525,29 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
       layout={isDesktop ? "panel" : "inline"}
       selected={preapprovedPlan}
       onSelect={(reference) => {
-        setPlanState({ key: sceneKey, reference });
-        const outcome = sizeModelToPlan(reference);
+        // One placement search: evaluate on the resolved lot view, then apply
+        // that exact result, so analytics and state cannot disagree.
+        const { nextState, placementOutcome } = evaluatePlanSizing(activeParcel, activeScenario, reference);
+        dispatchScenario({ type: "apply-plan", nextState });
         trackPreapprovedPlanSelected({
           jurisdiction_id: reference.jurisdictionId,
           plan_id: reference.planId,
           parcel_mode: parcelMode,
-          placement_outcome: outcome ?? "unknown",
+          placement_outcome: placementOutcome,
           auth_state: user ? "signed_in" : "guest",
         });
       }}
-      onRemove={() => setPlanState({ key: sceneKey, reference: null })}
+      onRemove={() => dispatchScenario({ type: "remove-plan" })}
       model={{
         config,
-        fit: describePlacementWithEvidence(result.placement, activeParcel),
+        fit: describePlacement(result.placement, activeParcel),
         outlineFit: planOutlineFit,
         placementNote: planPlacementNote,
-        onSizeToPlan: () => { if (preapprovedPlan) sizeModelToPlan(preapprovedPlan); },
-        onSnapToFit: planInUse && result.placement.status !== "fits" && !planPlacementNote ? () => {
-          const placed = placeForPlan(planInUse, config, pose);
-          if (!samePose(placed.pose, pose)) commitPose(placed.pose);
-          setPlanPlacement(placed.outcome === "kept" ? null : { key: sceneKey, outcome: placed.outcome, pose: placed.pose, config });
-        } : undefined,
-        onUndoSize: planSizeUndo ? () => {
-          setConfig({ ...config, width: planSizeUndo.previous.width, length: planSizeUndo.previous.length, footprint: planSizeUndo.previous.footprint });
-          commitPose(planSizeUndo.previousPose);
-          setPlanSizing(null);
-          setPlanPlacement(null);
-        } : undefined,
+        onSizeToPlan: () => dispatchScenario({ type: "size-to-plan", parcel: activeParcel }),
+        onSnapToFit: planInUse && result.placement.status !== "fits" && !planPlacementNote
+          ? () => dispatchScenario({ type: "snap-plan-to-fit", parcel: activeParcel })
+          : undefined,
+        onUndoSize: planSizeUndo ? () => dispatchScenario({ type: "undo-plan-size" }) : undefined,
         onViewModel: () => document.getElementById(MODEL_STAGE_ID)?.scrollIntoView?.({
           block: "start",
           behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
@@ -577,18 +567,20 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
       : null,
   );
 
-  // ── Mobile five-reveal journey (find → earn → shape → check → act) ──────
-  // Separate from the desktop StudioStep spine by design (issue #130). An
-  // already-resolved parcel (signed-in handoff) starts at the Earn reveal.
+  // ── Mobile five-reveal journey (find → check → shape → act → builders) ──
+  // The phone's own screens, in the desktop spine's order and names
+  // (2026-11-27). An already-resolved parcel (signed-in handoff) starts at
+  // the Rules & fit reveal, where the rent range lands.
   const [journeyStep, setJourneyStep] = useState<MobileJourneyStep>(() => {
     if (typeof window !== "undefined") {
       const p = new URLSearchParams(window.location.search);
       if (p.has("cert") || p.get("step") === "certificate" || hasCertificatePurchaseIntent() || hasAgentPassRedeemIntent()) return "act";
     }
-    return parcelMode !== "preset" || demoChosen ? "earn" : "find";
+    return parcelMode !== "preset" || demoChosen ? "check" : "find";
   });
   // A demo lot counts as the find decision only once the user commits to it.
   const [demoCommitted, setDemoCommitted] = useState(demoChosen);
+  const [mobilePresetPicked, setMobilePresetPicked] = useState(false);
   // The URL named a demo lot (a landing or shared link), so the mobile Find
   // CTA keeps that lot rather than switching to the San Diego example.
   const [presetFromLink, setPresetFromLink] = useState(false);
@@ -603,7 +595,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
   // untouched — the hook observes the resulting state instead. Disabled on
   // desktop (`enabled: !isDesktop`): desktop never renders the journey and
   // must not observe any of this hook's side effects either — a live address
-  // search still flips `journeyStep` from "find" to "earn" behind the scenes
+  // search still flips `journeyStep` from "find" to "check" behind the scenes
   // (the render-phase adjustment below is not itself gated to mobile), and an
   // enabled hook would push a history entry desktop's own Back button would
   // then have to silently consume, with no visible change, before it could
@@ -620,12 +612,15 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
   // so nothing is "locked"), and "upcoming" is reachable going forward but
   // must never become reachable via Back. Do not relax this back to "not
   // locked" — that reopens exactly this hole.
+  //
+  // "viewed" counts as earlier too: it is a step behind the current one that
+  // was opened but not completed (a Certificate looked at but not bought).
   const handleJourneyRestore = useCallback(
     (restored: MobileJourneyStep) => {
       const restoredState = deriveJourneySteps(journeyStep, { found }).find(
         (candidate) => candidate.id === restored,
       )?.state;
-      if (restoredState !== "done") return;
+      if (restoredState !== "done" && restoredState !== "viewed") return;
       setJourneyStep(restored);
     },
     [journeyStep, found],
@@ -634,13 +629,15 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
 
   const [fineTuneOpen, setFineTuneOpen] = useState(false);
   // Render-phase adjustment (not an effect): the money reveal must appear
-  // immediately after address resolution, so a parcel-mode change while on
-  // Find advances the journey to Earn in the same pass.
-  const [prevParcelMode, setPrevParcelMode] = useState(parcelMode);
-  if (parcelMode !== prevParcelMode) {
-    setPrevParcelMode(parcelMode);
+  // immediately after address resolution, so a newly resolved non-demo parcel
+  // while on Find advances the journey to Rules & fit in the same pass. Keyed on the
+  // parcel itself, not parcelMode: a second lookup after Back stays "live", and
+  // keying on the mode left the guest on Find with the new lot already loaded.
+  const [prevParcel, setPrevParcel] = useState(liveParcel);
+  if (liveParcel !== prevParcel) {
+    setPrevParcel(liveParcel);
     if (parcelMode !== "preset" && journeyStep === "find") {
-      setJourneyStep("earn");
+      setJourneyStep("check");
     }
   }
 
@@ -657,29 +654,48 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
       pose: parsed.pose ?? initialScenario.pose,
       assumptions: parsed.assumptions ?? initialScenario.assumptions,
     } : mergeScenarioPartial(parsed);
-    setParcelId(merged.parcelId);
     if (parsed.parcelId) setPresetFromLink(true);
-    setConfig(merged.config);
     const hydrationParcel = parcelMode === "preset" ? getParcelById(merged.parcelId) : activeParcel;
     const queryPlanMatchesLot = parsed.preapprovedPlanScope
       ? parsed.preapprovedPlanScope === planScopeForLot(hydrationParcel, parcelMode)
       : parcelMode === "preset" && !initialScenario?.liveParcel;
     const restoredPlan = parsed.clearPreapprovedPlan ? undefined
       : queryPlanMatchesLot && parsed.preapprovedPlan ? parsed.preapprovedPlan : initialScenario?.preapprovedPlan;
-    setPlanState({ key: parcelMode === "preset" ? merged.parcelId : sceneKey, reference: normalizePlanReference(restoredPlan) ?? null });
+    // A URL pose holds coordinates for the lot that wrote it. Real lots carry this
+    // tab's opaque label (never the address); `parcel` already pins a preset's pose.
+    const queryPoseMatchesLot = parsed.poseScope
+      ? parcelMode !== "preset" && poseScopeMatchesLot(parsed.poseScope, hydrationParcel, parcelMode)
+      : parcelMode === "preset" && !initialScenario?.liveParcel;
     // Explicit placement from the URL or a restored layout takes precedence;
     // otherwise calculate placement from the active parcel (preset or live).
-    const explicitPose = parsed.pose ?? initialScenario?.pose ?? null;
-    const initialPose =
-      explicitPose ??
-      (parcelMode === "preset"
-        ? defaultPose(getParcelById(merged.parcelId), merged.config)
-        : defaultPose(activeParcel, merged.config));
-    setPoseState({
-      key: parcelMode === "preset" ? merged.parcelId : sceneKey,
-      pose: initialPose,
+    const explicitPose = (queryPoseMatchesLot ? parsed.pose : undefined) ?? initialScenario?.pose ?? null;
+    const certParam = incomingCertRef.current ?? params.get("cert");
+    const stepParam = params.get("step");
+    const parsedStep = parseStepParam(stepParam);
+    const parsedView = parseViewModeParam(params.get("view"));
+    const certMatchingPreset = certParam
+      ? parcelPresets.find((p) => certificateKey(p) === certParam || p.id === certParam)
+      : undefined;
+    const targetParcelId = certMatchingPreset?.id ?? merged.parcelId;
+    const targetParcel = certMatchingPreset ?? hydrationParcel;
+    const targetSceneKey = certMatchingPreset
+      ? certMatchingPreset.id
+      : parcelMode === "preset"
+        ? merged.parcelId
+        : sceneKey;
+    // Checkout can return to the same preset; only discard its plan and placement when recovery switches lots.
+    const recoveryChangesLot = Boolean(certMatchingPreset)
+      && planScopeForLot(certMatchingPreset!, "preset") !== planScopeForLot(hydrationParcel, parcelMode);
+    const targetPose = hydrationPose(explicitPose, recoveryChangesLot, targetParcel, merged.config);
+    dispatchScenario({
+      type: "hydrate",
+      sceneKey: targetSceneKey,
+      parcelId: targetParcelId,
+      config: merged.config,
+      pose: targetPose,
+      assumptions: merged.assumptions,
+      preapprovedPlan: recoveryChangesLot ? null : (normalizePlanReference(restoredPlan) ?? null),
     });
-    setAssumptions(merged.assumptions);
     // Landing-hero handoff: the hero stashes the typed address in session
     // storage (never the URL, to keep a guest's address out of history, the
     // Referer header, and analytics). Consume it once here; fall back to a
@@ -688,7 +704,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
     // per component instance: on a Strict Mode re-run the ref replays the
     // value that the first pass already removed from storage.
     if (incomingAddressRef.current === undefined) {
-      incomingAddressRef.current = consumeAddressQuery() ?? params.get("q")?.trim() ?? null;
+      incomingAddressRef.current = takeIncomingAddress(params);
     }
     const incomingAddress = incomingAddressRef.current;
     // Certificate Recovery owns its Address handoff after observing the Grant.
@@ -697,36 +713,41 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
       setPendingAddressQuery(incomingAddress);
     }
     // A restored or shared non-default scenario proves the find decision was
-    // already made — start the mobile journey at the Earn reveal instead of
-    // the onboarding plate. A pending address handoff owns its own advance
-    // (the parcel-mode render adjustment fires when the search resolves).
+    // already made — start the mobile journey at the Rules & fit reveal instead
+    // of the onboarding plate. A pending address handoff owns its own advance
+    // (the parcel render adjustment fires when the search resolves).
     if (!incomingAddress && isNonDefaultScenario(parsed)) {
       setDemoCommitted(true);
-      setJourneyStep((step) => (step === "find" ? "earn" : step));
+      setJourneyStep((step) => (step === "find" ? "check" : step));
     }
 
-    const certParam = incomingCertRef.current ?? params.get("cert");
-    const stepParam = params.get("step");
+    if (parsedView) {
+      setViewMode(parsedView);
+    }
+
     // A purchase or agent-code claim that went through sign-in reopens the
     // Certificate step, where the panel resumes it.
     if (certParam || stepParam === "certificate" || hasCertificatePurchaseIntent() || hasAgentPassRedeemIntent()) {
       setActiveStep("certificate");
       setDemoCommitted(true);
       setJourneyStep("act");
-      if (certParam) {
-        const matchingPreset = parcelPresets.find(
-          (p) => certificateKey(p) === certParam || p.id === certParam,
-        );
-        if (matchingPreset) {
-          setParcelId(matchingPreset.id);
-          resetToPreset(matchingPreset);
-        }
+      if (certMatchingPreset) {
+        resetToPreset(certMatchingPreset);
       }
+    } else if (parsedStep) {
+      setActiveStep(parsedStep);
     }
     setHydratedFromUrl(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
+
+  // Persist external ParcelContext changes into Scenario state once initial URL hydration finishes.
+  useEffect(() => {
+    if (hydratedFromUrl && scenarioState.sceneKey !== sceneKey) {
+      dispatchScenario({ type: "sync-lot", sceneKey, parcel: activeParcel });
+    }
+  }, [hydratedFromUrl, scenarioState.sceneKey, sceneKey, activeParcel]);
 
   // Run the handed-off address search only after Firebase auth resolves —
   // at mount `user` is still null even for signed-in users, so searching
@@ -741,11 +762,15 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
 
   const restoreCertificateParcel = useCallback(async (grant: CertificateGrant, expectedSelectionVersion: number) => {
     if (parcelMode !== "preset") return;
-    if (grant.parcelData) restoreLiveParcel(grant.parcelData, expectedSelectionVersion);
-    else if (grant.address) await searchByAddress(grant.address, expectedSelectionVersion);
+    if (grant.parcelData) {
+      restoreLiveParcel(grant.parcelData, expectedSelectionVersion);
+    } else {
+      const query = certificateSearchAddress(grant);
+      if (query) await searchByAddress(query, expectedSelectionVersion);
+    }
   }, [parcelMode, restoreLiveParcel, searchByAddress]);
   const certificateRecovery = useCertificateRecovery({
-    uid: user?.uid,
+    uid: activeCheckoutUser?.uid,
     certKey: certificateKey(activeParcel),
     ready: hydratedFromUrl && !authLoading,
     hydrated: hydratedFromUrl,
@@ -754,6 +779,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
   });
 
   const certificateUnlocked = certificateRecovery.access.purchased;
+  const desktopDisclosure = discloseFeasibility(result, certificateUnlocked);
 
   const emailScenario: SavedScenario | null = parcelMode === "live" && !parcelLoading && "source" in activeParcel && activeParcel.source !== "estimated"
     ? { version: 2, heightConvention: "wall", id: "email-layout", name: "My 3D lot layout", createdAt: new Date().toISOString(), parcelId, config, pose, assumptions, liveParcel: activeParcel, ...(preapprovedPlan ? { preapprovedPlan } : {}) }
@@ -773,7 +799,8 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
     if (!isValidAduConfig(config) || !isValidFinancialAssumptions(assumptions) || !isValidPose(pose)) {
       return;
     }
-    const serialized = serializeScenarioParams({ parcelId, config, assumptions, pose, version:2, heightConvention:"wall", ...(preapprovedPlan ? { preapprovedPlan, preapprovedPlanScope: planScopeForLot(activeParcel, parcelMode) } : initialScenario?.preapprovedPlan ? { clearPreapprovedPlan: true } : {}) });
+    const poseScope = parcelMode === "preset" ? undefined : poseScopeForLot(activeParcel, parcelMode);
+    const serialized = serializeScenarioParams({ parcelId, config, assumptions, pose, poseScope, version:2, heightConvention:"wall", ...(preapprovedPlan ? { preapprovedPlan, preapprovedPlanScope: planScopeForLot(activeParcel, parcelMode) } : initialScenario?.preapprovedPlan ? { clearPreapprovedPlan: true } : {}) });
     const currentParams = new URLSearchParams(window.location.search);
     const certParam = currentParams.get("cert");
     const layoutParam = initialScenario?.liveParcel && certificateKey(initialScenario.liveParcel) === certificateKey(activeParcel)
@@ -785,6 +812,8 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
     const checkoutCancelled = currentParams.get(CHECKOUT_RETURN_PARAM) === CHECKOUT_CANCELLED;
     const nextQuery = [
       serialized,
+      ...(activeStep !== "feasibility" && activeStep !== "certificate" ? [`step=${encodeURIComponent(activeStep)}`] : []),
+      ...(effectiveViewMode !== "3d" ? [`view=${encodeURIComponent(effectiveViewMode)}`] : []),
       ...(sameInitialParcel && initialScenario?.id === "builder-intake" && /^[A-Za-z0-9_-]{1,128}$/.test(currentParams.get("lead") ?? "") ? [`lead=${encodeURIComponent(currentParams.get("lead")!)}`] : []),
       ...(layoutParam ? [`layout=${encodeURIComponent(layoutParam)}`] : []),
       ...["utm_source", "utm_medium", "utm_campaign"].flatMap((name) => {
@@ -801,7 +830,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
     // Next.js's own router state on this entry, since replaceState's first
     // argument replaces the whole state object, not just the URL.
     window.history.replaceState(window.history.state, "", next);
-  }, [activeParcel, assumptions, config, hydratedFromUrl, initialScenario, parcelId, pose, preapprovedPlan, parcelMode]);
+  }, [activeParcel, activeStep, assumptions, config, effectiveViewMode, hydratedFromUrl, initialScenario, parcelId, pose, preapprovedPlan, parcelMode]);
 
   // Track feasibility result review once per parcel context when reached
   const reviewedParcelsRef = useRef<Set<string>>(new Set());
@@ -847,25 +876,21 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
     stepBodyRef.current?.focus();
   }, [activeStep]);
 
-  function resetScenario() {
-    if (!window.confirm("Reset this project? Unsaved changes to your lot, design and assumptions will be discarded.")) return;
-    resetToPreset(parcelPresets[0]);
-    setParcelId(parcelPresets[0].id);
-    setConfig(defaultAduConfig);
-    setPlanState({ key: parcelPresets[0].id, reference: null });
-    setPlanSizing(null);
-    setPlanPlacement(null);
-    setPoseState({key:parcelPresets[0].id,pose:defaultPose(parcelPresets[0],defaultAduConfig)});
-    setAssumptions(defaultFinancialAssumptions);
+  function resetScenario(): boolean {
+    if (!window.confirm("Reset this project? Unsaved changes to your lot, design and assumptions will be discarded.")) return false;
+    resetToPreset(defaultParcelPreset);
+    dispatchScenario({ type: "reset" });
     setReportOpen(false);
     setBuilderLeadOpen(false);
     setActiveStep("lot");
     setJourneyStep("find");
     journeyHistory.reset();
     setDemoCommitted(false);
+    setMobilePresetPicked(false);
     setFineTuneOpen(false);
     setReportAutoFocus(false);
     setProjectBriefState(null);
+    return true;
   }
 
   function handleStepSelect(id: StudioStep) {
@@ -882,9 +907,8 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
   }
 
   function handleMobilePresetSelect(presetId: string) {
-    const preset = getParcelById(presetId);
-    resetToPreset(preset);
-    setParcelId(preset.id);
+    setMobilePresetPicked(true);
+    switchToPreset(presetId);
   }
 
   // Route to the address search from anywhere: land on the "Your Lot" step
@@ -962,14 +986,14 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
   );
 
   const handleRetryProjectBrief = useCallback(async () => {
-    if (!user) return;
+    if (!activeCheckoutUser) return;
     try {
-      const idToken = await user.getIdToken();
+      const idToken = await activeCheckoutUser.getIdToken();
       await handleGenerateProjectBrief(idToken);
     } catch {
       // Error state is captured inside handleGenerateProjectBrief
     }
-  }, [handleGenerateProjectBrief, user]);
+  }, [activeCheckoutUser, handleGenerateProjectBrief]);
 
   const openSignup = useCallback(
     (source: AuthPromptSource, resumeSave = false) => {
@@ -1024,7 +1048,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
         feasibility_status: mapFeasibilityVerdict(summary.verdict),
       });
     } catch {
-      setSaveNotice("Save failed");
+      setSaveNotice("Could not save. Try again.");
     } finally {
       setSavingScenario(false);
       setTimeout(() => setSaveNotice(null), 2000);
@@ -1065,13 +1089,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
     projectBriefRequestRef.current = null;
     if (restored.liveParcel) restoreLiveParcel(restored.liveParcel);
     else resetToPreset(restored.preset);
-    setParcelId(restored.parcelId);
-    setConfig(restored.config);
-    setPlanState({ key: restored.poseKey, reference: restored.preapprovedPlan });
-    setPlanSizing(null);
-    setPlanPlacement(null);
-    setPoseState({ key: restored.poseKey, pose: restored.pose });
-    setAssumptions(restored.assumptions);
+    dispatchScenario({ type: "restore", restored });
     setProjectBriefState(restored.briefState);
     setGeneratedConcepts(restored.concept ? [restored.concept] : []);
     setActiveConcept(restored.concept);
@@ -1087,7 +1105,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
       await deleteSavedScenario(user.uid, id);
       setSavedScenarios((prev) => prev.filter((s) => s.id !== id));
     } catch {
-      setDeleteNotice("Delete failed");
+      setDeleteNotice("Could not delete. Try again.");
       setTimeout(() => setDeleteNotice(null), 2000);
     }
   }
@@ -1114,6 +1132,10 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
   });
   // Kept here, not in the form, so closing it or leaving the step loses nothing.
   const [builderLeadDraft, setBuilderLeadDraft] = useState<BuilderLeadDraft | null>(null);
+  // Builders counts as done only once a request is sent, never for a visit.
+  const [sentBuilderLeads, setSentBuilderLeads] = useState<ReadonlySet<string>>(() => new Set());
+  const activeLeadKey = JSON.stringify([user?.uid, certificateKey(activeParcel)]);
+  const builderLeadSent = sentBuilderLeads.has(activeLeadKey);
   const leadDraft = builderLeadDraft ?? { name: user?.displayName || "", email: user?.email || "", phone: "", message: "" };
   // The connect button remounts when the form closes; hand focus back to it.
   const connectTriggerRef = useRef<HTMLButtonElement>(null);
@@ -1179,6 +1201,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
       ownerVerified: Boolean(user.emailVerified),
     });
     setBuilderLeadDraft(null);
+    setSentBuilderLeads(previous => new Set(previous).add(activeLeadKey));
 
     const summary = summarizeFeasibility(activeParcel, result, config, result.placement);
     trackBuilderConnectionSubmitted({
@@ -1306,17 +1329,21 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
                 data-testid="property-lookup-error"
                 className="flex h-full min-h-[460px] flex-col items-center justify-center gap-3 bg-lot-ink p-8 text-center"
               >
-                <AlertCircle size={28} className="text-status-blocked" aria-hidden="true" />
+                <AlertCircle size={28} className="text-status-blocked-on-dark" aria-hidden="true" />
                 <p className="font-display text-sm font-semibold text-lot-chalk">Could not load property data</p>
                 <p className="max-w-[36ch] text-xs text-lot-stone-on-dark">{parcelError}</p>
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-                  <Button variant="primary" onClick={() => void retryLookup()}>Retry lookup</Button>
+                  <Button
+                    variant="primary"
+                    className="focus-visible:ring-lot-chalk focus-visible:ring-offset-lot-ink"
+                    onClick={() => void retryLookup()}
+                  >
+                    Retry lookup
+                  </Button>
                   <Button
                     variant="secondary"
-                    onClick={() => {
-                      resetToPreset(parcelPresets[0]);
-                      setParcelId(parcelPresets[0].id);
-                    }}
+                    className="focus-visible:ring-lot-chalk focus-visible:ring-offset-lot-ink"
+                    onClick={() => switchToPreset(DEFAULT_PARCEL_ID)}
                   >
                     Explore demo lot
                   </Button>
@@ -1328,7 +1355,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
                 data-testid="property-loading"
                 className="flex h-full min-h-[460px] flex-col items-center justify-center gap-3 bg-lot-ink p-8 text-center"
               >
-                <RefreshCw className="motion-safe:animate-spin text-lot-orange-ink" size={28} aria-hidden="true" />
+                <RefreshCw className="motion-safe:animate-spin text-lot-chalk" size={28} aria-hidden="true" />
                 <p className="font-display text-sm font-semibold text-lot-chalk">Looking up property data…</p>
                 <p className="text-xs text-lot-stone-on-dark">
                   {displayAddress !== "Looking up property…"
@@ -1392,7 +1419,12 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
   if (!isDesktop) {
     // The five-reveal journey (issue #130): one decision and one payoff per
     // screen, with the advanced inspector behind an optional fine-tune drawer.
-    const journeySteps = deriveJourneySteps(journeyStep, { found });
+    // Viewing a step is completing it, except the two that ask for something:
+    // the Certificate (bought) and Builders (a request sent).
+    const journeyCompleted = new Set<MobileJourneyStep>(["find", "check", "shape"]);
+    if (certificateUnlocked) journeyCompleted.add("act");
+    if (builderLeadSent) journeyCompleted.add("builders");
+    const journeySteps = deriveJourneySteps(journeyStep, { found, completed: journeyCompleted });
     const previousStep = prevJourneyStep(journeyStep);
     const mobileParcelName = isRealAddressActive
       ? displayAddress
@@ -1415,24 +1447,28 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
           onSubmitText={(query) => searchByAddress(query)}
           parcelLoading={parcelLoading}
           parcelError={parcelError}
-          selectedPresetId={parcelMode === "preset" ? parcelId : null}
+          selectedPresetId={parcelMode === "preset" && (presetFromLink || demoCommitted || mobilePresetPicked) ? parcelId : null}
           presetChosen={presetFromLink}
           onPresetSelect={handleMobilePresetSelect}
           onReveal={() => {
             setDemoCommitted(true);
-            setJourneyStep("earn");
+            setJourneyStep("check");
           }}
         />
       );
-    } else if (journeyStep === "earn") {
+    } else if (journeyStep === "check") {
       stepContent = (
-        <EarnStep
-          parcelNotice={<ParcelDataNotice parcel={activeParcel} />}
+        <CheckStep
+          certificateUnlocked={certificateUnlocked}
+          parcel={activeParcel}
           parcelName={mobileParcelName}
           result={result}
+          config={config}
           estimated={parcelMode !== "live"}
-          certificateUnlocked={certificateUnlocked}
+          onFineTune={() => setFineTuneOpen(true)}
           onContinue={() => setJourneyStep("shape")}
+          onCreateAccount={!user ? () => openSignup("post_result") : undefined}
+          emailLinkCard={emailLinkCard}
         />
       );
     } else if (journeyStep === "shape") {
@@ -1460,25 +1496,13 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
               finish: config.finish,
               feasibility_status: mapFeasibilityVerdict(summary.verdict),
             });
-            setJourneyStep("check");
+            setJourneyStep("act");
           }}
         />
       );
-    } else if (journeyStep === "check") {
-      stepContent = (
-        <CheckStep
-          certificateUnlocked={certificateUnlocked}
-          parcel={activeParcel}
-          result={result}
-          config={config}
-          onFineTune={() => setFineTuneOpen(true)}
-          onContinue={() => setJourneyStep("act")}
-          onCreateAccount={!user ? () => openSignup("post_result") : undefined}
-        />
-      );
-    } else {
-      // The connect form takes over the Act screen as a focused destination —
-      // never content appended below the journey.
+    } else if (journeyStep === "builders") {
+      // The connect form takes over the Builders screen as a focused
+      // destination — never content appended below the journey.
       stepContent = builderLeadOpen ? (
         <BuilderLeadPanel
           open
@@ -1496,6 +1520,17 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
           onRequestSignIn={() => openSignup("builder_connect")}
         />
       ) : (
+        <BuildersPanel
+          parcelCity={activeParcel.city}
+          parcelState={"state" in activeParcel ? String(activeParcel.state) : undefined}
+          parcelCounty={"county" in activeParcel ? String(activeParcel.county) : undefined}
+          feasibilityStatus={feasibilityStatus}
+          onConnect={() => setBuilderLeadOpen(true)}
+          connectRef={connectTriggerRef}
+        />
+      );
+    } else {
+      stepContent = (
         <ActStep
           parcelName={mobileParcelName}
           certificate={
@@ -1508,6 +1543,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
               parcelName={mobileParcelName}
               eyebrow="Certificate of Feasibility"
               onOpenCertificate={handleGenerateReport}
+              onSearchAddress={() => setJourneyStep("find")}
               projectBrief={projectBrief}
               projectBriefSavedAt={projectBriefSavedAt}
               projectBriefPreview={projectBriefPreview}
@@ -1521,8 +1557,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
           saveNotice={saveNotice}
           onShare={() => void handleShareLink()}
           shareNotice={shareNotice}
-          onConnectBuilders={() => setBuilderLeadOpen(true)}
-          connectRef={connectTriggerRef}
+          onContinue={() => setJourneyStep("builders")}
         />
       );
     }
@@ -1533,7 +1568,13 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
           pageScroll={!nativeShell}
           header={
             <MobileHeader
-              address={isRealAddressActive ? shellAddress.address : activeParcel.address}
+              address={
+                isRealAddressActive
+                  ? shellAddress.address
+                  : found || presetFromLink || mobilePresetPicked
+                    ? activeParcel.address
+                    : "Choose a lot or demo"
+              }
               estimated={parcelMode === "estimated"}
               onReset={resetScenario}
             />
@@ -1548,15 +1589,11 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
               className="flex flex-wrap items-center justify-between gap-2 border-b border-lot-line bg-lot-surface px-5 py-2.5 text-xs text-lot-ink"
             >
               <span className="font-semibold">
-                Demo Mode: {activeParcel.city.replace(/\s+\d{5}$/, "")}
+                Demo lot: {activeParcel.city.replace(/\s+\d{5}$/, "")}
               </span>
-              <button
-                type="button"
-                onClick={() => setJourneyStep("find")}
-                className="rounded-control font-semibold text-lot-orange-ink underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink"
-              >
-                Evaluate My Lot
-              </button>
+              <Button type="button" variant="primary" size="xs" onClick={() => setJourneyStep("find")}>
+                Check my lot
+              </Button>
             </div>
           )}
           {stepContent}
@@ -1570,7 +1607,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
             config={config}
             assumptions={assumptions}
             result={result}
-            onParcelChange={setParcelId}
+            onParcelChange={switchToPreset}
             onConfigChange={setConfig}
             onAssumptionsChange={setAssumptions}
             onReset={resetScenario}
@@ -1595,16 +1632,16 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
             projectBriefLoading={projectBriefLoading}
             projectBriefError={projectBriefError}
             styleMatchConcept={activeStyleMatchConcept}
-            onRetryProjectBrief={user ? handleRetryProjectBrief : undefined}
+            onRetryProjectBrief={activeCheckoutUser ? handleRetryProjectBrief : undefined}
             onClose={() => setReportOpen(false)}
             onDownload={downloadReport}
             onExportCsv={exportCsv}
             onShare={handleShareLink}
             onConnectBuilders={() => {
-              // The connect form lives on the Act screen — close the report
-              // and land there with the form open.
+              // The connect form lives on the Builders screen — close the
+              // report and land there with the form open.
               setReportOpen(false);
-              setJourneyStep("act");
+              setJourneyStep("builders");
               setBuilderLeadOpen(true);
             }}
             shareNotice={shareNotice}
@@ -1632,7 +1669,12 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
   // P1 keeps the whole journey explorable on any loaded lot (presets included);
   // the paid preconditions (certificate purchase, builder charge) are enforced
   // at those actions in later phases, not as navigation locks.
-  const steps = deriveStepStates(activeStep, { hasParcel: true });
+  // A visit completes the exploring steps; the Certificate needs a purchase and
+  // Builders a sent request before the rail shows them done.
+  const completedSteps = new Set<StudioStep>(["lot", "feasibility", "design"]);
+  if (certificateUnlocked) completedSteps.add("certificate");
+  if (builderLeadSent) completedSteps.add("builders");
+  const steps = deriveStepStates(activeStep, { hasParcel: true, visited: visitedSteps, completed: completedSteps });
   const currentStepMeta = STUDIO_STEPS.find((s) => s.id === activeStep)!;
   // Project context follows the lot step; detailed figures open on demand.
   const showsVerdictBand = activeStep !== "lot";
@@ -1665,15 +1707,14 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
             className="flex flex-wrap items-center justify-between gap-2 border-b border-lot-line bg-lot-surface px-6 py-2.5 text-xs text-lot-ink"
           >
             <span className="font-semibold">
-              Demo Mode: {activeParcel.city.replace(/\s+\d{5}$/, "")}
+              Demo lot: {activeParcel.city.replace(/\s+\d{5}$/, "")}
             </span>
-            <button
-              type="button"
-              onClick={handleChangeAddress}
-              className="rounded-control font-semibold text-lot-orange-ink underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink"
-            >
-              Evaluate My Lot
-            </button>
+            {(activeStep !== "feasibility" || certificateUnlocked) && (
+              // The one action that matters on a demo is a real button, not a small text link.
+              <Button type="button" variant="primary" size="xs" onClick={handleChangeAddress}>
+                Check my lot
+              </Button>
+            )}
           </div>
         )}
         {showsVerdictBand && certificateUnlocked && !isRealAddressActive && (
@@ -1696,16 +1737,13 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
           <LotStep
             parcelNotice={!isRealAddressActive && <ParcelDataNotice parcel={activeParcel} />}
             parcelId={parcelId}
-            onPresetChange={(id) => {
-              setParcelId(id);
-              resetToPreset(parcelPresets.find((preset) => preset.id === id) ?? parcelPresets[0]);
-            }}
+            onPresetChange={switchToPreset}
             sceneNode={sceneNode}
             viewMode={effectiveViewMode}
             onViewModeChange={changeViewMode}
             hasScan={Boolean(splatScene)}
             hasParcel={parcelResolved}
-            monthlyRent={certificateUnlocked ? formatCurrency(result.monthlyRent) : rentRangeLabel(result)}
+            monthlyRent={desktopDisclosure.rentLabel}
             addressFocusSignal={addressFocusSignal}
             parcelLoading={parcelLoading}
             parcelError={parcelError}
@@ -1724,7 +1762,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
               />
               {certificateUnlocked && <PermitGuidePanel address={parcelName} />}
             </div>
-            {certificateUnlocked ? <ConstraintsPanel
+            {desktopDisclosure.unlocked ? <ConstraintsPanel
               parcel={activeParcel}
               result={result}
               config={config}
@@ -1741,13 +1779,15 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
                 onSelect={(found) => searchParcel(found.lat, found.lng, found.formattedAddress)}
                 onSubmitText={searchByAddress}
                 autoFocusSignal={addressFocusSignal}
+                showPrivacyNote
               />
               {parcelLoading && <p role="status" className="text-xs text-lot-stone">Looking up property data…</p>}
               {parcelError && <p role="alert" className="text-xs text-status-blocked">{parcelError}</p>}
               <ParcelDataNotice parcel={activeParcel} />
               <StudioPreview result={result} onUnlock={() => setActiveStep("certificate")} stickyCta />
-              <Button fullWidth variant="secondary" onClick={() => setActiveStep("design")}>Explore the 3D concept</Button>
+              <Button fullWidth variant="secondary" rightIcon={<ArrowRight size={16} />} onClick={() => setActiveStep("design")}>Next: design your backyard home</Button>
               {!user && <Button fullWidth variant="secondary" onClick={() => openSignup("post_result")}>Save this property — free account</Button>}
+              {emailLinkCard}
             </div>}
           </div>
         ) : activeStep === "design" ? (
@@ -1761,7 +1801,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
               />
               {planBrowser}
               <details className="group border-t border-lot-line bg-lot-chalk">
-                <summary className="flex min-h-14 cursor-pointer items-center justify-between px-6 text-sm font-semibold text-lot-ink focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-lot-orange-ink">
+                <summary className="flex min-h-14 cursor-pointer items-center justify-between px-6 text-sm font-semibold text-lot-ink motion-safe:transition-colors hover:bg-lot-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-lot-orange-ink">
                   Browse designs
                   <span aria-hidden="true" className="group-open:rotate-45">+</span>
                 </summary>
@@ -1783,7 +1823,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
               config={config}
               assumptions={assumptions}
               result={result}
-              onParcelChange={setParcelId}
+              onParcelChange={switchToPreset}
               onConfigChange={setConfig}
               onAssumptionsChange={setAssumptions}
               onReset={resetScenario}
@@ -1803,6 +1843,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
               feasibilityStatus={feasibilityStatus}
               parcelName={parcelName}
               onOpenCertificate={handleGenerateReport}
+              onSearchAddress={handleChangeAddress}
               projectBrief={projectBrief}
               projectBriefSavedAt={projectBriefSavedAt}
               projectBriefPreview={projectBriefPreview}
@@ -1859,7 +1900,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
           projectBriefLoading={projectBriefLoading}
           projectBriefError={projectBriefError}
           styleMatchConcept={activeStyleMatchConcept}
-          onRetryProjectBrief={user ? handleRetryProjectBrief : undefined}
+          onRetryProjectBrief={activeCheckoutUser ? handleRetryProjectBrief : undefined}
           onClose={() => setReportOpen(false)}
           onDownload={downloadReport}
           onExportCsv={exportCsv}
@@ -1884,7 +1925,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
           styleName={activeConcept.style}
           matchPercentage={activeConcept.matchPercentage || 91}
           styleTraits={activeConcept.traits || []}
-          lotSizeInfo={`${activeParcel.lotArea ? activeParcel.lotArea.toLocaleString() : "5,200"} sf lot`}
+          lotSizeInfo={`${formatNumber(activeParcel.lotArea || 5200)} sf lot`}
           isAttached={!!activeConcept.isAttached}
           onToggleAttach={() => handleToggleAttach(activeConcept.id)}
           onRecast={handleRecast}
@@ -1920,7 +1961,7 @@ function SceneViewport({
   return (
     <div data-testid="scene-viewport" className={`relative flex flex-1 flex-col ${flowLayout ? (viewMode === "3d" || viewMode === "scan" ? "h-auto min-h-0" : "h-[58dvh] min-h-[500px]") : (viewMode === "3d" || viewMode === "scan" ? "h-auto min-h-0" : "min-h-[clamp(460px,65dvh,700px)]")}`}>
       <SceneViewToggle mode={viewMode} onChange={onViewModeChange} hasScan={hasScan} />
-      <div className="min-h-0 flex-1">{sceneNode}</div>
+      <div className="flex min-h-0 flex-1 flex-col">{sceneNode}</div>
     </div>
   );
 }
@@ -2006,7 +2047,7 @@ function SceneViewToggle({
           }`}
         >
           Scan{" "}
-          <span className="ml-1 rounded-control bg-lot-ink px-1 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-lot-chalk">
+          <span className="ml-1 rounded-control bg-lot-ink px-1 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-lot-chalk">
             Beta
           </span>
         </Button>
@@ -2090,13 +2131,10 @@ function LotStep({
           We&rsquo;ll check available parcel records and market rents. Local zoning and setbacks may need confirmation.
         </p>
         <div className="mt-5 max-w-xl">
-          <AddressSearch onSelect={onSelect} onSubmitText={onSubmitText} autoFocusSignal={addressFocusSignal} />
-          <p className="mt-2 text-xs leading-5 text-lot-stone">
-            We only use your address to fetch lot geometry and zoning rules. We don&apos;t save your address or contact you unless you create an account.
-          </p>
+          <AddressSearch onSelect={onSelect} onSubmitText={onSubmitText} autoFocusSignal={addressFocusSignal} showPrivacyNote />
           {parcelLoading && (
-            <div className="mt-2 flex items-center gap-2 rounded-none border border-lot-line bg-lot-surface px-3 py-2 text-xs text-lot-stone">
-              <span className="block h-3.5 w-3.5 motion-safe:animate-spin rounded-full border-2 border-lot-line border-t-lot-orange" />
+            <div role="status" aria-live="polite" className="mt-2 flex items-center gap-2 rounded-none border border-lot-line bg-lot-surface px-3 py-2 text-xs text-lot-stone">
+              <span aria-hidden="true" className="block h-3.5 w-3.5 motion-safe:animate-spin rounded-full border-2 border-lot-line border-t-lot-orange" />
               Looking up property data…
             </div>
           )}
@@ -2105,17 +2143,17 @@ function LotStep({
               role="alert"
               className="mt-2 flex items-start gap-2 rounded-none border border-status-blocked/40 bg-status-blocked-soft p-3 text-xs text-status-blocked"
             >
-              <Search size={14} className="mt-0.5 shrink-0" />
+              <Search size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
               {parcelError}
             </div>
           )}
         </div>
         <details className="mt-4 max-w-xl border-y border-lot-line">
-          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-lot-ink focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-lot-orange-ink">Try a sample property</summary>
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-lot-ink motion-safe:transition-colors hover:text-lot-orange-ink focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-lot-orange-ink">Try a sample property</summary>
           <label className="block pb-4 text-sm text-lot-stone">
             Sample Property
-            <Select value={parcelId} onChange={(event) => onPresetChange(event.target.value)} className="mt-2 block">
-              {parcelPresets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name} ({preset.lotArea.toLocaleString()} sf)</option>)}
+            <Select name="parcelPreset" autoComplete="off" value={parcelId} onChange={(event) => onPresetChange(event.target.value)} className="mt-2 block">
+              {demoPresets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name} ({formatNumber(preset.lotArea)} sf)</option>)}
             </Select>
           </label>
         </details>
@@ -2126,7 +2164,7 @@ function LotStep({
               <p className="mt-0.5 font-display text-xl font-semibold tabular-nums text-lot-ink">{monthlyRent}<span className="ml-2 text-sm font-normal">/mo</span></p>
             </div>}
             <Button variant="commit" rightIcon={<ArrowRight size={16} />} onClick={onContinue}>
-              Continue to Rules &amp; Fit
+              Continue to rules &amp; fit
             </Button>
           </div>
       </div>

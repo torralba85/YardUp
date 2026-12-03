@@ -1,4 +1,4 @@
-import { US_STATE_NAMES } from "@/lib/us-states";
+import { US_STATE_NAMES } from "../us-states";
 /**
  * Structured US street-address parsing and comparison, used to reconcile a
  * searched address against the situs (property) address a public parcel layer
@@ -15,7 +15,7 @@ import { US_STATE_NAMES } from "@/lib/us-states";
  * values is never guessed: each layer names them explicitly (see
  * {@link SitusFieldNames}).
  */
-import { stripUnitDesignators } from "@/lib/server/geocode-query";
+import { stripUnitDesignators } from "./geocode-query";
 
 /** A searched or published street address reduced to comparable parts. */
 export interface StreetAddress {
@@ -79,7 +79,7 @@ export interface SitusComparison {
   localityConfirmed: boolean;
 }
 
-export { US_STATE_NAMES } from "@/lib/us-states";
+export { US_STATE_NAMES } from "../us-states";
 
 const STATE_CODES = new Set(Object.keys(US_STATE_NAMES));
 const STATE_NAMES_LONGEST_FIRST = Object.entries(US_STATE_NAMES).sort(

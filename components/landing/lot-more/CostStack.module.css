@@ -1,0 +1,328 @@
+/* The exploded cost stack inside the carbon numbers section. Without the pin
+   (reduced motion, short or narrow screens, no script) the model stands
+   exploded and the ledger picks the layer. Pinned, --stack-sep (0 assembled,
+   1 exploded) and --stack-progress come from scroll; the 3D model reads the
+   same values from the stack's motion store. */
+.stack {
+  --stack-sep: 1;
+  position: relative;
+  margin-top: 64px;
+  border-bottom: 1px solid var(--color-lot-line-dark);
+}
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 6%;
+  padding-bottom: 56px;
+}
+.stack[data-pinned="true"] {
+  height: 260svh;
+}
+.stack[data-pinned="true"] .stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  padding: 40px 0;
+}
+
+/* Model */
+.figure {
+  position: relative;
+  margin: 0;
+  min-width: 0;
+}
+/* The canvas keeps the old drawing's 772 × 950 frame so the stage and
+   ledger hold their layout. Until WebGL draws (or without it) the poster, a
+   still of the exploded model, stands in. */
+.model {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 772 / 950;
+  margin-inline: auto;
+}
+.stack[data-pinned="true"] .model {
+  width: auto;
+  max-width: 100%;
+  height: calc(100svh - 110px);
+}
+.poster,
+.canvas {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+}
+.poster {
+  object-fit: contain;
+}
+.model[data-ready="true"] .poster {
+  opacity: 0;
+}
+.figure figcaption {
+  margin-top: 10px;
+  color: var(--color-lot-stone-on-dark);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.readout {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  display: grid;
+  gap: 2px;
+}
+.readout span {
+  color: var(--color-lot-stone-on-dark);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.readout strong {
+  font-family: var(--font-lot-display), sans-serif;
+  font-size: clamp(28px, 2.6vw, 38px);
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* Numbered callouts ride on the model and match the ledger rows; the
+   scene moves each one to its anchor every frame it draws. */
+.callout {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.model:not([data-ready="true"]) .callout {
+  visibility: hidden;
+}
+.calloutDot {
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-lot-chalk);
+}
+.calloutLine {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 1px;
+  background: var(--color-lot-stone-on-dark);
+  transform-origin: 0 50%;
+}
+.calloutBadge {
+  position: absolute;
+  top: -15px;
+  left: -15px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1.5px solid var(--color-lot-chalk);
+  border-radius: 50%;
+  background: var(--color-lot-ink);
+  color: var(--color-lot-chalk);
+  font-family: var(--font-lot-body), sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.callout[data-active="true"] .calloutBadge {
+  border-color: var(--color-lot-orange);
+  background: var(--color-lot-orange);
+  color: var(--color-lot-ink);
+}
+
+/* Ledger */
+.ledger {
+  min-width: 0;
+}
+.ledger h3 {
+  font-size: clamp(26px, 2.4vw, 34px);
+  letter-spacing: -0.045em;
+}
+.lead {
+  margin-top: 12px;
+  color: var(--color-lot-stone-on-dark);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.rows {
+  display: grid;
+  margin-top: 26px;
+  border-top: 1px solid var(--color-lot-line-dark);
+}
+/* A ui/Button laid out as a ledger row; the landing's chalk focus outline on
+   carbon replaces the button's ring. */
+.row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  justify-content: stretch;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 13px 9px 13px 0;
+  border-bottom: 1px solid var(--color-lot-line-dark);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-lot-chalk);
+  font-weight: 400;
+  text-align: left;
+}
+.row:hover {
+  background: var(--color-lot-surface-dark);
+}
+.row:focus-visible {
+  box-shadow: none;
+}
+.row[aria-checked="true"] {
+  background: var(--color-lot-surface-dark);
+  box-shadow: inset 3px 0 0 var(--color-lot-orange);
+}
+.rowIndex {
+  justify-self: center;
+  color: var(--color-lot-stone-on-dark);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.row[aria-checked="true"] .rowIndex {
+  color: var(--color-lot-orange);
+}
+.rowText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.rowTitle {
+  font-size: 15px;
+  font-weight: 700;
+}
+.rowDetail {
+  color: var(--color-lot-stone-on-dark);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.rowAmount {
+  font-family: var(--font-lot-display), sans-serif;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.total {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 22px 0 0;
+}
+.total dt {
+  color: var(--color-lot-stone-on-dark);
+  font-size: 13px;
+}
+.total dd {
+  margin: 4px 0 0;
+  font-family: var(--font-lot-display), sans-serif;
+  font-size: clamp(25px, 2.2vw, 31px);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.note {
+  margin-top: 18px;
+  color: var(--color-lot-stone-on-dark);
+  font-size: 13px;
+}
+.rail {
+  position: relative;
+  height: 2px;
+  margin-top: 22px;
+  background: var(--color-lot-line-dark);
+}
+.rail > span {
+  position: absolute;
+  inset: 0;
+  background: var(--color-lot-orange);
+  transform: scaleX(var(--stack-progress, 0));
+  transform-origin: left;
+}
+.stack:not([data-pinned="true"]) .rail {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .calloutBadge,
+  .rowIndex {
+    transition:
+      background-color 180ms,
+      border-color 180ms,
+      color 180ms;
+  }
+  .poster {
+    transition: opacity 400ms;
+  }
+  .row {
+    transition: background-color 180ms;
+  }
+}
+
+@media (max-width: 1150px) {
+  .stage {
+    gap: 4%;
+  }
+}
+
+@media (max-width: 800px) {
+  .stack {
+    margin-top: 44px;
+  }
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    padding-bottom: 40px;
+  }
+  /* One column: the exploded model is wider than tall, so the frame squares
+     up, and the readout no longer floats over it. */
+  .model {
+    aspect-ratio: 1 / 0.92;
+  }
+  .readout {
+    position: static;
+    margin-bottom: 10px;
+  }
+  .readout strong {
+    font-size: 26px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* On a phone the badges would crowd the model; the dots and the ledger
+     carry the index. */
+  .calloutLine,
+  .calloutBadge {
+    display: none;
+  }
+  .row {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+  .rowAmount {
+    font-size: 17px;
+  }
+}

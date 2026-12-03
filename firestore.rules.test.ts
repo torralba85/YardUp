@@ -16,8 +16,13 @@ import {
   Timestamp,
   updateDoc,
 } from "firebase/firestore";
-import { afterAll, afterEach, beforeAll, describe, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { CURRENT_LEGAL_CONSENT } from "./lib/legal-consent";
+import {
+  ensureProfile,
+  recordCurrentLegalConsent,
+  type ProfileDocs,
+} from "./mobile/lib/auth/profile";
 import { SAMPLE_LIVE_PARCEL, SAMPLE_LIVE_PARCEL_MAX } from "./test/fixtures/live-parcel";
 
 const PROJECT_ID = "demo-lotfoundry-rules";
@@ -90,20 +95,6 @@ describe.skipIf(!hasFirestoreEmulator)("agent passes", () => {
       await assertFails(updateDoc(pass, { maxRedemptions: 1000 }));
       await assertFails(getDoc(redemption));
       await assertFails(deleteDoc(redemption));
-    }
-  });
-});
-
-describe.skipIf(!hasFirestoreEmulator)("partner referral ledger", () => {
-  it("denies guest and signed-in reads and writes, including the referral owner", async () => {
-    await rulesEnv().withSecurityRulesDisabled(async (context) => {
-      await setDoc(doc(context.firestore(), "partnerReferrals", "referral-1"), { ownerUid: OWNER_ID, referralId: "LFR-TEST0001", status: "sent" });
-    });
-    for (const context of [rulesEnv().unauthenticatedContext(), rulesEnv().authenticatedContext(OWNER_ID)]) {
-      const ref = doc(context.firestore(), "partnerReferrals", "referral-1");
-      await assertFails(getDoc(ref));
-      await assertFails(setDoc(ref, { ownerUid: OWNER_ID, status: "contracted" }));
-      await assertFails(deleteDoc(ref));
     }
   });
 });
@@ -266,30 +257,6 @@ describe.skipIf(!hasFirestoreEmulator)("users/{uid} legal consent receipts", () 
     );
   });
 
-  it("allows upgrading from the 2026-11-06 receipt to the current versions", async () => {
-    const acceptedAt = Timestamp.fromDate(new Date("2026-11-06T00:00:00Z"));
-    await seedProfile({
-      ...ownerProfile({
-        createdAt: acceptedAt,
-        updatedAt: acceptedAt,
-      }),
-      legalConsent: {
-        termsVersion: "2026-11-06",
-        privacyVersion: "2026-11-06",
-        adultConfirmed: true,
-        acceptedAt,
-      },
-    });
-    const db = rulesEnv().authenticatedContext(OWNER_ID).firestore();
-
-    await assertSucceeds(
-      updateDoc(doc(db, "users", OWNER_ID), {
-        legalConsent: currentConsent(),
-        updatedAt: serverTimestamp(),
-      }),
-    );
-  });
-
   it("allows upgrading from the 2026-10-30 receipt to the current versions", async () => {
     const acceptedAt = Timestamp.fromDate(new Date("2026-10-30T00:00:00Z"));
     await seedProfile({
@@ -338,7 +305,7 @@ describe.skipIf(!hasFirestoreEmulator)("users/{uid} legal consent receipts", () 
     );
   });
 
-  it("accepts the 2026-11-06 versions on a new profile while stale pages roll over", async () => {
+  it.each(["2026-11-25", "2026-11-19", "2026-11-06"])("accepts the %s versions on a new profile while stale pages roll over", async version => {
     const db = rulesEnv().authenticatedContext(OWNER_ID).firestore();
 
     await assertSucceeds(
@@ -347,42 +314,25 @@ describe.skipIf(!hasFirestoreEmulator)("users/{uid} legal consent receipts", () 
         ownerProfile({
           legalConsent: {
             ...currentConsent(),
-            termsVersion: "2026-11-06",
-            privacyVersion: "2026-11-06",
+            termsVersion: version,
+            privacyVersion: version,
           },
         }),
       ),
     );
   });
 
-  it("accepts the 2026-10-30 versions on a new profile while stale pages roll over", async () => {
+  it.each(["2026-10-30", "2026-08-26"])("rejects the retired %s versions on a new profile", async version => {
     const db = rulesEnv().authenticatedContext(OWNER_ID).firestore();
 
-    await assertSucceeds(
+    await assertFails(
       setDoc(
         doc(db, "users", OWNER_ID),
         ownerProfile({
           legalConsent: {
             ...currentConsent(),
-            termsVersion: "2026-10-30",
-            privacyVersion: "2026-10-30",
-          },
-        }),
-      ),
-    );
-  });
-
-  it("accepts the 2026-08-26 versions on a new profile while stale pages roll over", async () => {
-    const db = rulesEnv().authenticatedContext(OWNER_ID).firestore();
-
-    await assertSucceeds(
-      setDoc(
-        doc(db, "users", OWNER_ID),
-        ownerProfile({
-          legalConsent: {
-            ...currentConsent(),
-            termsVersion: "2026-08-26",
-            privacyVersion: "2026-08-26",
+            termsVersion: version,
+            privacyVersion: version,
           },
         }),
       ),
@@ -390,7 +340,7 @@ describe.skipIf(!hasFirestoreEmulator)("users/{uid} legal consent receipts", () 
   });
 
   it("never lets an existing receipt be rewritten to the previous versions", async () => {
-    const acceptedAt = Timestamp.fromDate(new Date("2026-11-10T00:00:00Z"));
+    const acceptedAt = Timestamp.fromDate(new Date("2026-11-06T00:00:00Z"));
     await seedProfile({
       ...ownerProfile({
         createdAt: acceptedAt,
@@ -421,17 +371,6 @@ describe.skipIf(!hasFirestoreEmulator)("users/{uid} legal consent receipts", () 
         updatedAt: serverTimestamp(),
       }),
     );
-
-    await assertFails(
-      updateDoc(doc(db, "users", OWNER_ID), {
-        legalConsent: {
-          ...currentConsent(),
-          termsVersion: "2026-11-06",
-          privacyVersion: "2026-11-06",
-        },
-        updatedAt: serverTimestamp(),
-      }),
-    );
   });
 
   it("allows an older receipt to be upgraded to the current versions", async () => {
@@ -456,6 +395,126 @@ describe.skipIf(!hasFirestoreEmulator)("users/{uid} legal consent receipts", () 
         updatedAt: serverTimestamp(),
       }),
     );
+  });
+});
+
+describe.skipIf(!hasFirestoreEmulator)("users/{uid} native Android profile payloads", () => {
+  const identity = { uid: OWNER_ID, email: "native.tester@example.com", displayName: "Native Tester" };
+  const profileFields = { email: identity.email, displayName: identity.displayName, role: "user" };
+  const originalTimestamp = Timestamp.fromDate(new Date("2026-11-19T00:00:00Z"));
+  const staleReceipt = {
+    ...currentConsent(originalTimestamp),
+    termsVersion: "2026-11-19",
+    privacyVersion: "2026-11-19",
+  };
+
+  function googleProfileDocs(uid: string = identity.uid, email: string = identity.email): ProfileDocs {
+    const db = rulesEnv().authenticatedContext(uid, {
+      email,
+      firebase: { sign_in_provider: "google.com" },
+    }).firestore();
+
+    return {
+      async read(profileUid) {
+        return (await getDoc(doc(db, "users", profileUid))).data() ?? null;
+      },
+      write(profileUid, data) {
+        return setDoc(doc(db, "users", profileUid), data, { merge: true });
+      },
+      serverTimestamp,
+    };
+  }
+
+  function seedNativeProfile(legalConsent: Record<string, unknown>) {
+    return seedProfile({
+      ...profileFields,
+      createdAt: originalTimestamp,
+      updatedAt: originalTimestamp,
+      legalConsent,
+    });
+  }
+
+  async function expectStoredProfile(expected: Record<string, unknown>) {
+    await rulesEnv().withSecurityRulesDisabled(async (context) => {
+      const snapshot = await getDoc(doc(context.firestore(), "users", identity.uid));
+      expect(snapshot.data()).toEqual({ ...profileFields, ...expected });
+    });
+  }
+
+  it("creates a Google profile with the current receipt and server timestamps", async () => {
+    const result = await assertSucceeds(ensureProfile(googleProfileDocs(), identity, {
+      role: "user",
+      legalConsent: CURRENT_LEGAL_CONSENT,
+    }));
+
+    expect(result.created).toBe(true);
+    await expectStoredProfile({
+      legalConsent: currentConsent(expect.any(Timestamp)),
+      createdAt: expect.any(Timestamp),
+      updatedAt: expect.any(Timestamp),
+    });
+  });
+
+  it("upgrades a returning Google user's stale receipt and preserves createdAt", async () => {
+    await seedNativeProfile(staleReceipt);
+
+    const result = await assertSucceeds(ensureProfile(googleProfileDocs(), identity, {
+      role: "user",
+      legalConsent: CURRENT_LEGAL_CONSENT,
+    }));
+
+    expect(result.created).toBe(false);
+    expect(result.profile.legalConsentCurrent).toBe(true);
+    await expectStoredProfile({
+      legalConsent: currentConsent(expect.any(Timestamp)),
+      createdAt: originalTimestamp,
+      updatedAt: expect.any(Timestamp),
+    });
+  });
+
+  it("records the current receipt on a stale profile without changing its identity or createdAt", async () => {
+    await seedNativeProfile(staleReceipt);
+
+    await assertSucceeds(recordCurrentLegalConsent(googleProfileDocs(), identity.uid));
+
+    await expectStoredProfile({
+      legalConsent: currentConsent(expect.any(Timestamp)),
+      createdAt: originalTimestamp,
+      updatedAt: expect.any(Timestamp),
+    });
+  });
+
+  it("rejects refreshing the timestamp on an already-current receipt", async () => {
+    const legalConsent = currentConsent(originalTimestamp);
+    await seedNativeProfile(legalConsent);
+
+    // The rules preserve an identical receipt and only allow a new acceptance
+    // timestamp when consent is missing or at least one stored version is stale.
+    await assertFails(recordCurrentLegalConsent(googleProfileDocs(), identity.uid));
+    await expectStoredProfile({
+      legalConsent,
+      createdAt: originalTimestamp,
+      updatedAt: originalTimestamp,
+    });
+  });
+
+  it("denies a different Google user writing the owner's receipt", async () => {
+    await seedNativeProfile(staleReceipt);
+    const otherDocs = googleProfileDocs("other-user", "other.user@example.com");
+
+    await assertFails(recordCurrentLegalConsent(otherDocs, identity.uid));
+  });
+
+  it("allows the auth listener to create a first profile without consent", async () => {
+    // This mirrors the web auth listener: when neither document has a
+    // receipt, the rules allow profile creation without one.
+    const result = await assertSucceeds(ensureProfile(googleProfileDocs(), identity));
+
+    expect(result.created).toBe(true);
+    await expectStoredProfile({
+      createdAt: expect.any(Timestamp),
+      updatedAt: expect.any(Timestamp),
+    });
   });
 });
 
@@ -880,6 +939,35 @@ describe.skipIf(!hasFirestoreEmulator)("users/{userId}/savedScenarios/{scenarioI
     );
   });
 
+  it("rejects a malformed permitting jurisdiction", async () => {
+    const db = rulesEnv().authenticatedContext(OWNER_ID).firestore();
+    const scenarioRef = doc(db, "users", OWNER_ID, "savedScenarios", SCENARIO_ID);
+    const valid = SAMPLE_LIVE_PARCEL_MAX.permitAuthority;
+
+    // The rule checks only what the expression budget allows; the other
+    // fields are checked on read (pickPermitAuthority, saved-scenarios tests).
+    for (const permitAuthority of [
+      "county",
+      { ...valid, kind: "town" },
+      { ...valid, name: 7 },
+      { ...valid, name: "n".repeat(101) },
+      { ...valid, code: "CN" },
+    ]) {
+      await assertFails(
+        setDoc(scenarioRef, sampleScenario({ liveParcel: sampleLiveParcel({ permitAuthority }) })),
+      );
+    }
+    // Scenarios are create-only, so each accepted record gets its own document.
+    const city = { kind: "city", name: "Poway", basis: "parcel-record", checkedAt: valid.checkedAt };
+    await assertSucceeds(
+      setDoc(doc(db, "users", OWNER_ID, "savedScenarios", "city-authority"),
+        sampleScenario({ liveParcel: sampleLiveParcel({ permitAuthority: city }) })),
+    );
+    await assertSucceeds(
+      setDoc(scenarioRef, sampleScenario({ liveParcel: sampleLiveParcel({ permitAuthority: valid }) })),
+    );
+  });
+
   it("rejects update on existing scenarios", async () => {
     await rulesEnv().withSecurityRulesDisabled(async (context) => {
       await setDoc(
@@ -971,6 +1059,66 @@ describe.skipIf(!hasFirestoreEmulator)("connectionRequests/{requestId} ownerVeri
         ),
       );
     }
+  });
+});
+
+describe.skipIf(!hasFirestoreEmulator)("anonymous checkout isolation rules", () => {
+  it("keeps payment transfer markers inaccessible to all client sessions", async () => {
+    await rulesEnv().withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "certificateTransfers", "anon-1_lot-1"), { targetUid: "member-1" });
+    });
+    for (const provider of ["anonymous", "password"] as const) {
+      const db = rulesEnv().authenticatedContext("anon-1", { firebase: { sign_in_provider: provider } }).firestore();
+      await assertFails(getDoc(doc(db, "certificateTransfers", "anon-1_lot-1")));
+      await assertFails(deleteDoc(doc(db, "certificateTransfers", "anon-1_lot-1")));
+      await assertFails(setDoc(doc(db, "certificateTransfers", "anon-1_lot-2"), { targetUid: "anon-1" }));
+    }
+  });
+
+  it("allows an anonymous checkout uid to read only its own certificatePurchases grant and blocks member writes", async () => {
+    await rulesEnv().withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "certificatePurchases", "anon-1_lot-1"), {
+        uid: "anon-1",
+        certKey: "lot-1",
+        status: "granted",
+      });
+      await setDoc(doc(context.firestore(), "certificatePurchases", "other-1_lot-1"), {
+        uid: "other-1",
+        certKey: "lot-1",
+        status: "granted",
+      });
+    });
+
+    const anonDb = rulesEnv()
+      .authenticatedContext("anon-1", { firebase: { sign_in_provider: "anonymous" } })
+      .firestore();
+
+    await assertSucceeds(getDoc(doc(anonDb, "certificatePurchases", "anon-1_lot-1")));
+    await assertFails(getDoc(doc(anonDb, "certificatePurchases", "other-1_lot-1")));
+    await assertFails(
+      setDoc(doc(anonDb, "certificatePurchases", "anon-1_lot-2"), {
+        uid: "anon-1",
+        certKey: "lot-2",
+      }),
+    );
+    await assertFails(
+      setDoc(
+        doc(anonDb, "users", "anon-1"),
+        ownerProfile({ legalConsent: currentConsent() }),
+      ),
+    );
+    await assertFails(
+      setDoc(doc(anonDb, "builders", "anon-1"), {
+        ownerUid: "anon-1",
+        companyName: "Anon Builder",
+        contactEmail: "anon@example.com",
+        serviceAreas: ["San Diego, CA"],
+        active: true,
+        credits: 0,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    );
   });
 });
 

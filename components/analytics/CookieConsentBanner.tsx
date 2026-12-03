@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { CONSENT_STORAGE_KEY, CONSENT_VERSION, writeConsent } from "@/lib/analytics/consent";
@@ -45,6 +46,21 @@ const CONSENT_PREPAINT_SCRIPT = `(function(){var unset=true;try{var r=JSON.parse
 export function CookieConsentBanner() {
   const consent = useConsent();
 
+  const bannerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const banner = bannerRef.current;
+    if (!banner || typeof ResizeObserver === "undefined") return;
+    const style = document.documentElement.style;
+    const measure = () => style.setProperty("--lf-consent-height", banner.getBoundingClientRect().height + "px");
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(banner);
+    return () => {
+      observer.disconnect();
+      style.removeProperty("--lf-consent-height");
+    };
+  }, [consent]);
+
   if (!isAnalyticsConfigured()) return null;
   const pending = consent === "pending";
   if (!pending && consent !== "unset") return null;
@@ -55,21 +71,21 @@ export function CookieConsentBanner() {
         // The script must precede the banner so it runs before the banner paints.
         <script dangerouslySetInnerHTML={{ __html: CONSENT_PREPAINT_SCRIPT }} />
       ) : null}
-      <div
-        role="region"
+      <section
+        ref={bannerRef}
         aria-label="Cookie consent"
         data-consent-banner=""
         data-pending={pending ? "" : undefined}
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-(--z-index-toast) sm:px-4 sm:pt-4 sm:pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-(--z-index-toast) pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] sm:px-[max(1rem,env(safe-area-inset-left))] sm:pt-2 sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]"
       >
-        <div className="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col gap-2 rounded-none border-t border-lot-line bg-lot-chalk px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-none sm:flex-row sm:items-center sm:gap-6 sm:border sm:p-5">
-          <p className="lf-caption flex-1 text-lot-stone">
-            Allow Google Analytics and Google Ads cookies to measure how people find and use LotFoundry? Personalized ads stay off, and Google never gets your address, email, phone, or results.
+        <div className="pointer-events-auto mx-auto flex w-full max-w-5xl flex-col gap-1.5 rounded-none border-t border-lot-line bg-lot-chalk px-3 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-none sm:flex-row sm:items-center sm:gap-4 sm:border sm:px-4 sm:py-2">
+          <p className="lf-caption flex-1 text-lot-ink">
+            Allow Google Analytics and Google Ads cookies? Google Analytics also measures visits without cookies.
           </p>
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
             <Link
               href="/privacy"
-              className="inline-flex min-h-11 shrink-0 items-center lf-caption font-medium text-lot-orange-ink underline"
+              className="inline-flex min-h-11 shrink-0 items-center lf-caption font-medium text-lot-orange-ink underline underline-offset-2 motion-safe:transition-colors hover:text-lot-ink"
             >
               Privacy Policy
             </Link>
@@ -94,7 +110,7 @@ export function CookieConsentBanner() {
             </Button>
           </div>
         </div>
-      </div>
+      </section>
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { AduCostCalculator } from "./AduCostCalculator";
+import type { StorePriceDisplay } from "@/lib/commerce/store-price";
 
 const pushMock = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -17,27 +18,47 @@ vi.mock("@/lib/address-handoff", () => ({
   stashAddressQuery: (addr: string) => stashAddressQueryMock(addr),
 }));
 
+/** Forces a store-channel quote; `null` keeps the real web catalog price. */
+const storePrice = vi.hoisted(() => ({ override: null as StorePriceDisplay | null }));
+vi.mock("@/lib/commerce/store-price", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/commerce/store-price")>();
+  return {
+    ...actual,
+    useStorePrice: (...args: Parameters<typeof actual.useStorePrice>) => {
+      const real = actual.useStorePrice(...args);
+      return storePrice.override ?? real;
+    },
+  };
+});
+
 describe("AduCostCalculator", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    storePrice.override = null;
+    window.history.replaceState(null, "", "/");
   });
 
-  it("renders the Los Angeles 600 sq ft estimate by default", () => {
+  it("renders the San Diego County 600 sq ft estimate by default", () => {
     render(<AduCostCalculator />);
+    expect(screen.getByLabelText("County")).toHaveValue("san-diego");
+  });
+
+  it("renders the Los Angeles 600 sq ft estimate", () => {
+    render(<AduCostCalculator initialCounty="los-angeles" />);
     expect(screen.getByText("$231K–$289K")).toBeInTheDocument();
     expect(screen.getByText("$2,402")).toBeInTheDocument();
     expect(screen.getByText("12.9 years")).toBeInTheDocument();
   });
 
   it("keeps loan changes out of the budget and updates the comparison when quotes change", () => {
-    render(<AduCostCalculator />);
+    render(<AduCostCalculator initialCounty="los-angeles" />);
     fireEvent.change(screen.getByLabelText("Loan amount ($)"), { target: { value: "100000" } });
     expect(screen.getByText("$251,340")).toBeInTheDocument();
     expect(screen.getByText("12.9 years")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Replace allowance with a real quote"));
     fireEvent.change(screen.getByLabelText("Construction quote ($)"), { target: { value: "200000" } });
     expect(screen.getByText("$236,000")).toBeInTheDocument();
-    expect(screen.getByLabelText("Loan amount ($)")).toHaveValue(100000);
+    expect(screen.getByLabelText("Loan amount ($)")).toHaveValue("100,000");
   });
 
   it("can start on another county, e.g. on a county cost page", () => {
@@ -57,7 +78,7 @@ describe("AduCostCalculator", () => {
   });
 
   it("recomputes when the size changes", () => {
-    render(<AduCostCalculator />);
+    render(<AduCostCalculator initialCounty="los-angeles" />);
     fireEvent.change(screen.getByLabelText("Unit size"), {
       target: { value: "400" },
     });
@@ -115,18 +136,37 @@ describe("AduCostCalculator", () => {
   });
 
   it("submits the free address check beside the result, stashing query and tracking event", () => {
-    render(<AduCostCalculator />);
+    render(<AduCostCalculator initialCounty="los-angeles" />);
 
     expect(screen.getByText("Free address check")).toBeInTheDocument();
     const addressInput = screen.getByLabelText("Your California street address");
     fireEvent.change(addressInput, { target: { value: "456 Ocean Blvd, San Diego, CA" } });
 
-    fireEvent.click(screen.getByRole("button", { name: "Check my address free" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check my lot" }));
 
     expect(trackEventMock).toHaveBeenCalledWith("adu_cta_calculator", {
       city_slug: "los-angeles",
     });
     expect(stashAddressQueryMock).toHaveBeenCalledWith("456 Ocean Blvd, San Diego, CA");
     expect(pushMock).toHaveBeenCalledWith("/studio");
+  });
+
+  it("quotes the Google Play certificate price inside the Android app", () => {
+    storePrice.override = {
+      channel: "google-play", amount: "€47.99", amountCompact: "€47.99", unitAmount: "€47.99",
+      exact: true, loading: false, error: null,
+    };
+    render(<AduCostCalculator />);
+    expect(screen.getByText("Certificate of Feasibility · €47.99 one-time")).toBeInTheDocument();
+  });
+
+  it("names no certificate figure while the store price is unknown", () => {
+    storePrice.override = {
+      channel: "google-play", amount: "…", amountCompact: "…", unitAmount: "…",
+      exact: false, loading: true, error: null,
+    };
+    render(<AduCostCalculator />);
+    expect(screen.getByText("Certificate of Feasibility")).toBeInTheDocument();
+    expect(screen.queryByText(/one-time/)).not.toBeInTheDocument();
   });
 });

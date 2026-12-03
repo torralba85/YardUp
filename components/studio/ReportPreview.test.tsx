@@ -206,15 +206,15 @@ describe("ReportPreview certificate packet", () => {
       expect(within(table).getByRole("rowheader", { name })).toBeInTheDocument();
     }
     // The stronger option leads the summary and the first column.
-    expect(within(table).getByText(/^Best option: 20% down construction-to-perm/)).toBeInTheDocument();
+    expect(within(table).getByText(/^Higher modeled monthly cash flow in this example: 20% down construction-to-perm/)).toBeInTheDocument();
     expect(within(table).getAllByRole("columnheader")[1]).toHaveTextContent("20% down construction-to-perm");
   });
 
   it("audits the 750 sq ft threshold, fees, submittals and modeled height for a California lot", () => {
     renderPacket();
     const audit = screen.getByRole("heading", { name: "750 sq ft impact-fee & permit audit" }).closest("section")!;
-    expect(within(audit).getByText("50 sq ft over 750")).toBeInTheDocument();
-    expect(within(audit).getByText("Impact fees: 50 sq ft over the exemption")).toBeInTheDocument();
+    expect(within(audit).getByText("Footprint 50 sq ft above 750")).toBeInTheDocument();
+    expect(within(audit).getByText("Impact fees: modeled footprint above 750 sq ft")).toBeInTheDocument();
     expect(within(audit).getByText(/^Height:/)).toBeInTheDocument();
     expect(within(audit).getByText("Counter submittal checklist")).toBeInTheDocument();
     expect(within(audit).getByRole("link", { name: /HCD ADU Handbook/ })).toHaveAttribute("target", "_blank");
@@ -226,12 +226,38 @@ describe("ReportPreview certificate packet", () => {
     expect(screen.queryByText(/SB 13/)).not.toBeInTheDocument();
   });
 
-  it("prints a 12-line RFQ sheet with a checkbox per builder", () => {
+  it("prints a 12-line scope sheet with a checkbox per builder", () => {
     renderPacket();
+    expect(screen.getByText("3-builder scope checklist")).toBeInTheDocument();
+    expect(screen.getByText(/Scope sheet ·/)).toBeInTheDocument();
     const sheet = screen.getByRole("heading", { name: "Scope Checklist" }).closest("section")!;
     expect(sheet.className).toMatch(/print:break-before-page/);
     expect(within(sheet).getAllByRole("rowheader")).toHaveLength(12);
     expect(within(sheet).getAllByRole("checkbox")).toHaveLength(36);
     expect(within(sheet).getByRole("checkbox", { name: /^Builder C includes Final inspection/ })).toBeInTheDocument();
+  });
+
+  it("keeps one primary orange toolbar action and styles the Concept stamp neutrally", () => {
+    const parcel = parcelPresets[0];
+    const result = calculateFeasibility(parcel, defaultAduConfig, defaultFinancialAssumptions);
+    render(
+      <ReportPreview
+        parcelName={`${parcel.address}, ${parcel.city}`}
+        result={result}
+        feasibilityStatus="eligible"
+        onClose={vi.fn()}
+        onDownload={vi.fn()}
+        onConnectBuilders={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: /print \/ save/i })).toHaveClass("bg-lot-orange");
+    const connect = screen.getByRole("button", { name: /connect with builders/i });
+    expect(connect).toHaveClass("bg-lot-ink");
+    expect(connect).not.toHaveClass("bg-lot-orange");
+
+    const stamp = screen.getByText("Concept");
+    expect(stamp).toHaveClass("text-lot-ink", "border-lot-ink");
+    expect(stamp).not.toHaveClass("text-status-blocked", "border-status-blocked");
   });
 });

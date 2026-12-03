@@ -4,11 +4,11 @@ test("Studio previews locked detail while keeping the free rent range available"
   await page.goto("/studio?parcel=oak-street&step=certificate", { waitUntil: "domcontentloaded" });
   const preview = page.getByRole("region", { name: "Free property preview" });
   await expect(preview).toBeVisible();
-  // Since the 2026-11-01 funnel change only financed cash flow stays locked;
-  // build cost, net income and payback are free.
-  await expect(preview.locator('[data-locked-metric="true"]')).toHaveCount(1);
+  // Build cost, net income, payback and financed cash flow stay locked; the
+  // rent range is free.
+  await expect(preview.locator('[data-locked-metric="true"]')).toHaveCount(4);
   await expect(preview).toContainText("Estimated monthly rent");
-  await expect(page.getByRole("button", { name: "Continue to secure checkout — $29" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Search your address" }).filter({ visible: true }).first()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("studio-cost-preview.png") });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -18,12 +18,12 @@ test("market demo, full sample, and keyboard dismissal agree", async ({ page }, 
   const rent = page.getByRole("radiogroup", { name: "Demo rent assumption" });
   await expect(rent.getByRole("radio", { name: "market", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.getByText("What’s behind these numbers?").click();
-  await expect(page.locator("#numbers details")).toContainText("$19,035");
+  await expect(page.locator("#numbers details")).toContainText("$21,182");
   await rent.getByRole("radio", { name: "conservative", exact: true }).click();
-  await expect(page.locator("#numbers details")).toContainText("$16,605");
+  await expect(page.locator("#numbers details")).toContainText("$18,914");
   const preview = page.getByRole("button", { name: "View full sample / save PDF" });
   await preview.click();
-  const dialog = page.getByRole("dialog", { name: "Oak Street sample Certificate" });
+  const dialog = page.getByRole("dialog", { name: "Coyote Brush Court sample Certificate" });
   await expect(dialog).toBeVisible();
   // The shared ui/Dialog title: Space Grotesk 500, the same on every dialog.
   await expect(dialog.getByRole("heading", { level: 2 })).toHaveCSS("font-family", /space.*grotesk/i);
@@ -87,7 +87,7 @@ test("sample remains usable at 320px", async ({ page }, testInfo) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("button", { name: "View full sample / save PDF" }).click();
-  const dialog = page.getByRole("dialog", { name: "Oak Street sample Certificate" });
+  const dialog = page.getByRole("dialog", { name: "Coyote Brush Court sample Certificate" });
   await expect(dialog).toBeVisible();
   expect(await dialog.evaluate((node) => node.getBoundingClientRect().width <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("sample-dialog-320.png") });

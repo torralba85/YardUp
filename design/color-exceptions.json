@@ -56,6 +56,75 @@
         "#8f6239": 1
       }
     },
+    "components/landing/lot-more/cost-stack-finishes.ts": {
+      "reason": "Physical finishes of the landing's 3D exploded backyard home (cedar, bronze, metal, fir, oak, concrete, furnishings, paper permit set) and its studio light colours. Approved by Andrew 2026-11-21: real-life colouring for the build of the ADU instead of the palette; carried over from the retired SVG drawing's CostStack.module.css when the drawing became a 3D model (2026-11-25). Every finish is defined once in this file; the callouts, ledger and rail stay on palette roles.",
+      "colors": {
+        "#b97c49": 1,
+        "#ad713f": 1,
+        "#c48856": 1,
+        "#d09a69": 1,
+        "#5b3a20": 1,
+        "#7f512e": 1,
+        "#d8b07c": 1,
+        "#a27745": 1,
+        "#3a332d": 1,
+        "#403830": 1,
+        "#ffd9a0": 1,
+        "#8db3c7": 1,
+        "#4a4f55": 1,
+        "#737a82": 1,
+        "#33373c": 1,
+        "#5b6168": 1,
+        "#f0ede7": 1,
+        "#cfa678": 1,
+        "#c39868": 1,
+        "#d9b588": 1,
+        "#a57b4e": 1,
+        "#dfdcd5": 1,
+        "#b9b4aa": 1,
+        "#bca78e": 1,
+        "#8f7b64": 1,
+        "#d9cbb8": 1,
+        "#855b3a": 1,
+        "#e6e6e1": 1,
+        "#f6f4ee": 1,
+        "#647a8f": 1,
+        "#c9a36b": 1,
+        "#8f9aa0": 1,
+        "#c98d3c": 1,
+        "#8a9784": 1,
+        "#66725f": 1,
+        "#3e4439": 1,
+        "#ece9e3": 1,
+        "#b8bdc2": 1,
+        "#232528": 1,
+        "#b8955a": 1,
+        "#efe6d4": 1,
+        "#8c3b2e": 1,
+        "#2f4b5e": 1,
+        "#c99a4a": 2,
+        "#4e7f7a": 1,
+        "#a9c3cf": 1,
+        "#31414d": 1,
+        "#5d7e4c": 1,
+        "#78985f": 1,
+        "#47673b": 1,
+        "#b86a42": 1,
+        "#4b3a2b": 1,
+        "#bab6ad": 1,
+        "#858178": 1,
+        "#ece9e1": 1,
+        "#dcd8ce": 1,
+        "#3a3a37": 1,
+        "#8e8b84": 1,
+        "#1b1410": 1,
+        "#fff4e6": 1,
+        "#ffe2c0": 1,
+        "#d7e4ff": 1,
+        "#e9eef5": 1,
+        "#3b3026": 1
+      }
+    },
     "lib/adu-materials.ts": {
       "reason": "Owner-selectable physical ADU finish; not a UI status or brand accent.",
       "colors": {
@@ -275,14 +344,14 @@
       "colors": {
         "#f5f5f0": 2,
         "#161616": 1,
-        "#ff5b24": 1
+        "#e56330": 1
       }
     },
     "public/icon-transparent.svg": {
       "reason": "Standalone asset/platform format cannot import app CSS; palette copies are guarded and require separate release.",
       "colors": {
         "#161616": 1,
-        "#ff5b24": 1
+        "#e56330": 1
       }
     },
     "public/landing/a-lot-more/mark.svg": {
@@ -290,7 +359,7 @@
       "colors": {
         "#f5f5f0": 1,
         "#161616": 1,
-        "#ff5b24": 1
+        "#e56330": 1
       }
     },
     "public/landing/google-play-badge.svg": {
@@ -308,28 +377,28 @@
       "reason": "Standalone asset/platform format cannot import app CSS; palette copies are guarded and require separate release.",
       "colors": {
         "#161616": 1,
-        "#ff5b24": 1
+        "#e56330": 1
       }
     },
     "public/lotfoundry-lockup-horizontal-inverse.svg": {
       "reason": "Standalone asset/platform format cannot import app CSS; palette copies are guarded and require separate release.",
       "colors": {
         "#f5f5f0": 2,
-        "#ff5b24": 2
+        "#e56330": 2
       }
     },
     "public/lotfoundry-lockup-horizontal.svg": {
       "reason": "Standalone asset/platform format cannot import app CSS; palette copies are guarded and require separate release.",
       "colors": {
         "#161616": 2,
-        "#ff5b24": 2
+        "#e56330": 2
       }
     },
     "public/lotfoundry-lockup-stacked.svg": {
       "reason": "Standalone asset/platform format cannot import app CSS; palette copies are guarded and require separate release.",
       "colors": {
         "#161616": 2,
-        "#ff5b24": 2
+        "#e56330": 2
       }
     },
     "public/lotfoundry-mark-dark.svg": {
@@ -337,7 +406,7 @@
       "colors": {
         "#161616": 1,
         "#f5f5f0": 1,
-        "#ff5b24": 1
+        "#e56330": 1
       }
     },
     "public/lotfoundry-mark-mono.svg": {
@@ -351,7 +420,7 @@
       "colors": {
         "#f5f5f0": 1,
         "#161616": 1,
-        "#ff5b24": 1
+        "#e56330": 1
       }
     },
     "public/manifest.json": {
@@ -397,8 +466,8 @@
         "#fdfdf9": 2,
         "#ebebe6": 2,
         "#dadad3": 3,
-        "#ff5b24": 3,
-        "#c43708": 5,
+        "#e56330": 3,
+        "#b34316": 5,
         "#161616": 2,
         "#65655f": 3
       }
@@ -415,7 +484,7 @@
       "colors": {
         "#f5f5f0": 2,
         "#161616": 1,
-        "#ff5b24": 1,
+        "#e56330": 1,
         "#65655f": 1
       }
     }

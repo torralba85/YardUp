@@ -1,9 +1,11 @@
+import { PERMIT_AREAS, permitAreaUrl } from "@/lib/adu/permit-areas";
 import {
   ADU_CITIES,
   ADU_COST_PAGES,
   calculatorUrl,
   cityUrl,
   costPageUrl,
+  eligibilityUrl,
   hubUrl,
   jaduUrl,
   methodologyUrl,
@@ -82,12 +84,13 @@ export function buildLlmsTxt(): string {
   return `# LotFoundry
 
 > ADU (accessory dwelling unit) feasibility tool for homeowners. Enter a US
-> address to see the lot, place a backyard home on it in 3D, and get estimated
-> build cost, rent, and payback. Exploring is free. A Certificate of
-> Feasibility for one property is a one-time ${price} purchase.
+> address to see the lot, place a backyard home on it in 3D, and get an
+> estimated rent range. Exploring is free. A Certificate of Feasibility for one
+> property is a one-time ${price} purchase that adds build cost, net income and
+> payback.
 
 LotFoundry answers "can I build an ADU on my lot, and is it worth it?" before
-you pay for plans or a feasibility study. The first address lookup requires no
+you pay for plans or a feasibility study. Up to 3 address lookups require no
 account.
 
 It is a planning aid, not a permit, a quote, or an appraisal. Ordinance facts on
@@ -115,12 +118,12 @@ licensed builder.
 
 ## Pricing
 
-- Free: 3D layout exploration, estimated monthly rent range, build cost range,
-  monthly net cash flow, and simple payback. The first address needs no
-  account; a free account looks up more.
+- Free: 3D layout exploration and the estimated monthly rent range. Up to 3
+  addresses need no account; a free account looks up more.
 - Certificate of Feasibility: ${price} one-time on the web, for one property.
-  Itemized hard and soft cost allowances, debt-service financing scenarios, a
-  fee and permit audit for its size, an AI Project Brief, and a bid-leveling
+  Build cost range, annual net income and simple payback, itemized hard and
+  soft cost allowances, debt-service financing scenarios,
+  fee and permit checks to confirm locally, an AI Project Brief, and a bid-leveling
   checklist for three builders. In the Android app it is bought through Google
   Play.
 - [Sample certificate](${baseUrl}/sample-certificate/san-diego): a complete example for a fictional San Diego lot.
@@ -130,14 +133,17 @@ licensed builder.
 State law baseline verified ${STATE_BASELINE_AS_OF}.
 
 - [California ADU rules](${hubUrl()}): the state floor every California city builds on, and how San Diego County cities, the unincorporated county, Sacramento and San José differ from it.
+- [Can I build an ADU in California](${eligibilityUrl()}): 5-point property eligibility checklist covering zoning, fire hazard zones, Coastal Zone permits, utilities/septic, and HOA protections (checked 2026-11-13).
 - [California junior ADU (JADU) rules](${jaduUrl()}): what a JADU is under state law (up to 500 sq ft inside a single-family home or attached garage), how it differs from an ADU, owner-occupancy and rental rules (checked ${JADU_AS_OF}).
 - [California ADU cost guide](${stateCostUrl()}): modeled build cost by unit size, cost-per-square-foot context, permit-fee rules, scope exclusions, and contractor quote guidance.
 - [California ADU rent by county](${rentUrl()}): HUD ${HUD_FMR_YEAR} Fair Market Rents for 12 counties by bedroom count, the change from FY2026, and a planning rent range (figures verified ${CA_RENT_VERIFIED}; CSV at ${rentCsvUrl()}, free to reuse under CC BY 4.0 with a link).
 - [San Diego ADU permits by neighborhood](${permitStudyUrl()}): City of San Diego building permits that add ADUs and junior ADUs, ${SAN_DIEGO_PERMIT_STUDY.coverage.from} to ${SAN_DIEGO_PERMIT_STUDY.coverage.to}, by year and community planning area (CSV at ${permitStudyCsvUrl()}, free to reuse under CC BY 4.0 with a link).
+${PERMIT_AREAS.map((area) => `  - [${area.name} ADU permits](${permitAreaUrl(area)}): ${area.approvals} permits, ${area.units} ADU/JADU units in the study period; not completed homes.`).join("\n")}
 ${cities}
 
 ## Tools
 
+- [Can I build a backyard home? (CA & San Diego ADU quiz)](${baseUrl}/can-i-build-a-backyard-home): 5-question yes/no eligibility check plus San Diego ADU rules (SDMC §141.0302) and California ADU build cost ranges, feeding straight into the 3D studio.
 - [Feasibility studio](${baseUrl}/studio): place an ADU against modeled setbacks in 3D and see cost, rent, and payback.
 - [California ADU cost calculator](${calculatorUrl()}): estimated build cost, monthly rent, and payback by unit size for Los Angeles, San Diego, and Santa Clara counties.
 - Demo lots (illustrative sample parcels), open with no address and no account:
@@ -150,6 +156,7 @@ ${demoLines()}
 - [Instagram](${SOCIAL_LINKS.instagram})
 - [Facebook](${SOCIAL_LINKS.facebook})
 - [X](${SOCIAL_LINKS.x})
+- [LinkedIn](${SOCIAL_LINKS.linkedin})
 - [Crunchbase](${DIRECTORY_LINKS.crunchbase})
 
 ## Reference

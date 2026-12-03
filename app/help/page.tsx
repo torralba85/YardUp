@@ -2,11 +2,35 @@ import type { Metadata } from "next";
 import { WebBuilderOnly } from "@/components/builder/WebBuilderOnly";
 import Link from "next/link";
 import { LegalPageShell, LegalSection } from "@/components/legal/LegalPageShell";
+import { CANONICAL_ORIGIN } from "@/lib/canonical-origin";
 import { pageOpenGraph } from "@/lib/og-images";
+import { ORGANIZATION_JSON_LD } from "@/lib/site-identity";
 
 const title = "Help Center: Studio, Account & Payments | LotFoundry";
 const description =
   "How to use the LotFoundry studio: explore demo lots, save concepts, buy a Certificate of Feasibility, manage your account, and delete your data.";
+const helpUrl = `${CANONICAL_ORIGIN}/help`;
+const helpJsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": `${helpUrl}#webpage`,
+      url: helpUrl,
+      name: "Help center",
+      description,
+      isPartOf: { "@id": `${CANONICAL_ORIGIN}/#website` },
+      about: { "@id": ORGANIZATION_JSON_LD["@id"] },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: `${CANONICAL_ORIGIN}/` },
+        { "@type": "ListItem", position: 2, name: "Help center", item: helpUrl },
+      ],
+    },
+  ],
+};
 
 export const metadata: Metadata = {
   title,
@@ -17,25 +41,29 @@ export const metadata: Metadata = {
 
 export default function HelpPage() {
   return (
-    <LegalPageShell title="Help center" kicker="Support for owners and builders">
+    <LegalPageShell title="Help center" kicker="Support for owners and builders" layout="editorial" showGuideIndex={false}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(helpJsonLd).replace(/</g, "\\u003c") }}
+      />
       <LegalSection title="Getting started">
         <p>
           From the{" "}
-          <Link href="/" className="font-medium text-lot-orange-ink underline">
+          <Link href="/" className="font-medium text-lot-orange-ink underline motion-safe:transition-colors hover:text-lot-ink">
             landing page
           </Link>
           , enter your address to open the{" "}
-          <Link href="/studio" className="font-medium text-lot-orange-ink underline">
+          <Link href="/studio" prefetch={false} className="font-medium text-lot-orange-ink underline motion-safe:transition-colors hover:text-lot-ink">
             studio
           </Link>
-          . You can explore demo lots without an account; sign in to save concepts and purchase a
+          . You can explore demo lots without an account; sign in to save concepts. You can also check out as a guest for a
           Certificate of Feasibility.
         </p>
       </LegalSection>
       <LegalSection title="Account & settings">
         <p>
           Manage your profile, security, data export, and deletion from{" "}
-          <Link href="/settings" className="font-medium text-lot-orange-ink underline">
+          <Link href="/settings" prefetch={false} className="font-medium text-lot-orange-ink underline motion-safe:transition-colors hover:text-lot-ink">
             Settings
           </Link>
           . The account menu on studio and builder surfaces links here too.
@@ -49,15 +77,15 @@ export default function HelpPage() {
       </LegalSection>
       <LegalSection title="Payments">
         <p>
-          On the web, certificates and builder lead credits use Stripe Checkout. In the iOS and
-          Android apps, certificates use App Store and Google Play billing with server-side
-          verification. Demo environments may unlock without payment.
+          On the web, certificates and builder lead credits use Stripe Checkout. In the Android app,
+          certificates use Google Play billing with server-side verification. Demo environments may
+          unlock without payment.
         </p>
       </LegalSection>
       <WebBuilderOnly><LegalSection title="Builder leads">
         <p>
           Builders complete a profile on{" "}
-          <Link href="/builder" className="font-medium text-lot-orange-ink underline">
+          <Link href="/builder" prefetch={false} className="font-medium text-lot-orange-ink underline motion-safe:transition-colors hover:text-lot-ink">
             /builder
           </Link>
           , review redacted lead previews, and unlock contact details with credits. Homeowners
@@ -74,7 +102,7 @@ export default function HelpPage() {
       <LegalSection title="Delete your account">
         <p>
           You can delete in-app from Settings or the account menu, or use the public{" "}
-          <Link href="/delete-account" className="font-medium text-lot-orange-ink underline">
+          <Link href="/delete-account" prefetch={false} className="font-medium text-lot-orange-ink underline motion-safe:transition-colors hover:text-lot-ink">
             delete-account
           </Link>{" "}
           page (required for store users who have uninstalled the app).
@@ -83,11 +111,11 @@ export default function HelpPage() {
       <LegalSection title="Contact support">
         <p>
           Email{" "}
-          <a href="mailto:support@lotfoundry.net" className="font-medium text-lot-orange-ink underline">
+          <a href="mailto:support@lotfoundry.net" translate="no" className="font-medium text-lot-orange-ink underline motion-safe:transition-colors hover:text-lot-ink">
             support@lotfoundry.net
           </a>{" "}
           or use{" "}
-          <Link href="/feedback" className="font-medium text-lot-orange-ink underline">
+          <Link href="/feedback" prefetch={false} className="font-medium text-lot-orange-ink underline motion-safe:transition-colors hover:text-lot-ink">
             Feedback
           </Link>{" "}
           to open a ticket.

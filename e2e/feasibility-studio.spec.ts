@@ -4,7 +4,7 @@ test.describe("Public LotFoundry flows", () => {
   test("loads the landing page with the lot survey hero", async ({ page }, testInfo) => {
     await page.goto("/");
 
-    await expect(page).toHaveTitle("ADU Feasibility Check: Rent, Cost & Payback | LotFoundry");
+    await expect(page).toHaveTitle("California ADU Feasibility Check: Cost & Rent | LotFoundry");
     await expect(
       page.getByRole("heading", { level: 1, name: "Explore an ADU on your lot in 3D." }),
     ).toBeVisible();
@@ -17,7 +17,7 @@ test.describe("Public LotFoundry flows", () => {
       page.getByRole("heading", { name: /It starts with your address/i }),
     ).toBeVisible();
     // Survey-instrument search is the hero CTA.
-    await expect(page.getByRole("button", { name: /Explore my lot/i }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /Check my lot/i }).first()).toBeVisible();
 
     await page.screenshot({
       path: testInfo.outputPath("landing-page.png"),
@@ -55,7 +55,7 @@ test.describe("Public LotFoundry flows", () => {
     await page.goto("/builder");
 
     await expect(page).toHaveURL(/\/login\?next=\/builder$/);
-    await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Builder sign in" })).toBeVisible();
   });
 
   test("guest sees a locked planning preview instead of the permit breakdown", async ({ page, viewport }) => {
@@ -75,7 +75,7 @@ test.describe("Public LotFoundry flows", () => {
     test.skip(!viewport || viewport.width < 1024, "desktop-only");
     await page.goto("/studio");
     // Navigating via sidebar navigation button
-    await page.getByRole("button", { name: /Design/i }).click();
+    await page.getByRole("navigation", { name: "Studio steps" }).getByRole("button", { name: /Design/ }).click();
     await page.getByText("Browse designs").click();
     await expect(page.getByRole("heading", { name: /A small home, considered/i })).toBeVisible({ timeout: 10000 });
     await expect(page.getByRole("heading", { name: "Courtyard Studio" })).toBeVisible();
@@ -123,11 +123,10 @@ test.describe("Public LotFoundry flows", () => {
     test.skip(!isMobile, "The five-reveal journey is the mobile layout only");
 
     await page.goto("/studio");
-    await page.getByRole("radio", { name: /Seattle/i }).click();
-    await page.getByRole("button", { name: "See the Seattle example" }).click();
-    await expect(page.getByRole("heading", { name: /could earn/i })).toBeVisible();
+    await page.getByRole("button", { name: /See (?:a|the) San Diego example/i }).click();
+    await expect(page.getByRole("heading", { name: /could rent for/i })).toBeVisible();
 
-    await page.getByRole("button", { name: /Shape your ADU/i }).click();
+    await page.getByRole("button", { name: /Design your backyard home/i }).click();
     // ShapeStep's own <h2> is "Pick a direction." — the word "Shape" only
     // appears in the section's aria-label and the rail's step chip, neither
     // of which is heading-role, so assert on the actual heading text.
@@ -136,6 +135,6 @@ test.describe("Public LotFoundry flows", () => {
     await page.goBack();
 
     // The study survives: we land on the previous reveal, still inside the app.
-    await expect(page.getByRole("heading", { name: /could earn/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /could rent for/i })).toBeVisible();
   });
 });

@@ -10,7 +10,10 @@ test.describe("A lot more landing", () => {
     });
     let guestGeocode = false;
     let guestParcel = false;
+    let geocodeCount = 0;
+    let parcelCount = 0;
     await page.route("**/api/geocode?**", (route) => {
+      geocodeCount += 1;
       guestGeocode = !route.request().headers().authorization;
       return route.fulfill({ json: {
         lat: SAMPLE_LIVE_PARCEL.lat,
@@ -19,19 +22,28 @@ test.describe("A lot more landing", () => {
       } });
     });
     await page.route("**/api/parcel?**", (route) => {
+      parcelCount += 1;
       guestParcel = !route.request().headers().authorization;
       return route.fulfill({ json: { ...SAMPLE_LIVE_PARCEL, source: "county-gis" } });
     });
     await page.goto("/");
     await page.locator("#hero-address").fill(`${SAMPLE_LIVE_PARCEL.address}, ${SAMPLE_LIVE_PARCEL.city}`);
     await page.getByRole("region", { name: "Explore your lot", exact: true })
-      .getByRole("button", { name: "Explore my lot" }).click();
+      .getByRole("button", { name: "Check my lot" }).click();
 
+    const answer = page.getByRole("region", { name: "Inline lot feasibility answer" });
+    await expect(answer).toBeVisible();
+    await expect(answer).toContainText(SAMPLE_LIVE_PARCEL.address);
+    await expect.poll(() => guestGeocode).toBe(true);
+    await expect.poll(() => guestParcel).toBe(true);
+
+    await answer.getByRole("link", { name: "Open in 3D" }).click();
     await expect(page).toHaveURL(/\/studio/);
     await expect(page.getByText(SAMPLE_LIVE_PARCEL.address, { exact: true }).first()).toBeVisible();
     await expect(page.getByRole("dialog")).not.toBeVisible();
-    await expect.poll(() => guestGeocode).toBe(true);
-    await expect.poll(() => guestParcel).toBe(true);
+    // Studio consumes the stashed parcel without re-fetching geocode or parcel.
+    expect(geocodeCount).toBe(1);
+    expect(parcelCount).toBe(1);
     const search = new URL(page.url()).searchParams;
     expect(Array.from(search.values()).join(" ")).not.toContain(SAMPLE_LIVE_PARCEL.address);
     expect(search.has("q")).toBe(false);
@@ -40,7 +52,7 @@ test.describe("A lot more landing", () => {
       // banner across this handoff. Resolve it before using the Studio footer.
       const consent = page.getByRole("region", { name: "Cookie consent" });
       if (await consent.isVisible()) await consent.getByRole("button", { name: "Decline" }).click();
-      await page.getByRole("button", { name: "Shape your ADU" }).click();
+      await page.getByRole("button", { name: "Design your backyard home" }).click();
     }
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
   });
@@ -57,7 +69,7 @@ test.describe("A lot more landing", () => {
       name: "Explore your lot",
       exact: true,
     });
-    await hero.getByRole("button", { name: "Explore my lot" }).click();
+    await hero.getByRole("button", { name: "Check my lot" }).click();
     await expect(hero.getByRole("alert")).toHaveText(
       "Enter an address to explore your lot.",
     );
@@ -70,7 +82,10 @@ test.describe("A lot more landing", () => {
     await expect(page.locator("#closing-address")).toHaveValue(
       "456 Pine St, Denver, CO",
     );
-    await hero.getByRole("button", { name: "Explore my lot" }).click();
+    await page
+      .locator('[aria-labelledby="closing-title"]')
+      .getByRole("button", { name: "Check my lot" })
+      .click();
 
     // A first-time visitor reaches the studio without an account prompt; the
     // address rides session storage, never the URL, so it stays out of
@@ -81,12 +96,12 @@ test.describe("A lot more landing", () => {
     expect(suggestRequests).toEqual([]);
   });
 
-  test("asks a visitor who already used their free lookup to sign in", async ({
+  test("asks a visitor who already used their free lookups to sign in", async ({
     page,
   }) => {
     await page.goto("/");
-    // Spend the anonymous allowance, as a return visit would have.
-    await page.evaluate(() => window.localStorage.setItem("lf:guest-lookups", "1"));
+    // Spend the 3-lookup anonymous allowance, as a return visit would have.
+    await page.evaluate(() => window.localStorage.setItem("lf:guest-lookups", "3"));
     await page.reload();
 
     const hero = page.getByRole("region", {
@@ -96,7 +111,7 @@ test.describe("A lot more landing", () => {
     await hero
       .getByLabel("Property address", { exact: true })
       .fill("456 Pine St, Denver, CO");
-    await hero.getByRole("button", { name: "Explore my lot" }).click();
+    await hero.getByRole("button", { name: "Check my lot" }).click();
 
     const dialog = page
       .getByRole("dialog")
@@ -106,7 +121,7 @@ test.describe("A lot more landing", () => {
     await page.keyboard.press("Escape");
     await expect(dialog).not.toBeVisible();
     await expect(
-      hero.getByRole("button", { name: "Explore my lot" }),
+      hero.getByRole("button", { name: "Check my lot" }),
     ).toBeFocused();
     await expect(
       hero.getByLabel("Property address", { exact: true }),
@@ -145,21 +160,21 @@ test.describe("A lot more landing", () => {
     await page.goto("/");
     const numbers = page.locator("#numbers");
     // The landing opens on the market case, matching the hero and the Studio sample link.
-    await expect(numbers.getByText("$2,350", { exact: false })).toBeVisible();
-    await expect(numbers.getByText("13.2", { exact: false })).toBeVisible();
-    await expect(numbers.getByText(/OAK STREET DEMO, SEATTLE/)).toBeVisible();
+    await expect(numbers.getByText("$2,615/mo", { exact: true })).toBeVisible();
+    await expect(numbers.getByText("11.9", { exact: false })).toBeVisible();
+    await expect(numbers.getByText(/COYOTE BRUSH COURT DEMO, SAN DIEGO/)).toBeVisible();
     await numbers.locator("summary").click();
     await expect(
       numbers.getByText(
-        /curated Oak Street demo in Seattle, calculated by the studio engine/,
+        /curated Coyote Brush Court demo in San Diego, calculated by the Studio engine/i,
       ),
     ).toBeVisible();
     await expect(
-      numbers.getByText(/annual net operating income is \$19,035/),
+      numbers.getByText(/annual net operating income is \$21,182/),
     ).toBeVisible();
     await numbers.getByRole("radio", { name: "conservative", exact: true }).click();
-    await expect(numbers.getByText("$2,050", { exact: false })).toBeVisible();
-    await expect(numbers.getByText("15.1", { exact: false })).toBeVisible();
+    await expect(numbers.getByText("$2,335/mo", { exact: true })).toBeVisible();
+    await expect(numbers.getByText("13.3", { exact: false })).toBeVisible();
   });
 
   test("supports intent selection, report inspection, and honest purchase copy", async ({
@@ -177,11 +192,11 @@ test.describe("A lot more landing", () => {
       name: "Sample feasibility report",
     });
     // The sample report follows the selected rent case, which starts on market.
-    await expect(report.getByText("$2,350", { exact: true })).toBeVisible();
+    await expect(report.getByText("$2,615", { exact: true })).toBeVisible();
     await page.getByRole("radio", { name: "Next steps", exact: true }).click();
     await expect(report.getByText(/Confirm property boundaries/)).toBeVisible();
     await expect(
-      page.getByText("The complete certificate is an optional one-time purchase. Review it in the studio before checkout."),
+      page.getByText("The complete Certificate is an optional one-time purchase. Review it in the Studio before checkout."),
     ).toBeVisible();
     await page
       .getByText("Does this mean I can build?", { exact: true })
@@ -221,7 +236,7 @@ test.describe("A lot more landing", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Open menu" }).click();
     const menu = page.getByRole("navigation", { name: "Mobile navigation" });
-    await menu.getByRole("link", { name: "What’s included", exact: true }).focus();
+    await menu.getByRole("link", { name: "ADU guides", exact: true }).focus();
     await page.keyboard.press("Escape");
     await expect(menu).not.toBeVisible();
     await expect(page.getByRole("button", { name: "Open menu" })).toBeFocused();

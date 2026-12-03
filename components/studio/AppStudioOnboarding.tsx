@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import FeasibilityStudio from "@/components/FeasibilityStudio";
 import { AuthModal, type AuthModalCloseReason } from "@/components/auth/AuthModal";
 import { BrandLockup } from "@/components/ui/BrandLockup";
-import { parcelPresets } from "@/lib/feasibility";
+import { demoPresets, parcelPresets } from "@/lib/feasibility";
 import { parseScenarioParams } from "@/lib/scenario-url";
 import SignedInStudioGate from "./SignedInStudioGate";
 
@@ -68,7 +68,7 @@ function cityLabel(city: string) {
 /**
  * Native-app entry to the Studio (Android TWA and iOS shell only; the web keeps
  * its direct Studio). Welcome → quick guide → address-first workspace uses
- * the same one-lookup guest allowance as the web. Demo cities need no account.
+ * the same three-lookup guest allowance as the web. Demo cities need no account.
  * Each screen gets a history entry so the Android back
  * gesture steps back through onboarding instead of leaving the app.
  */
@@ -191,7 +191,7 @@ export default function AppStudioOnboarding({ user }: { user: User | null }) {
           Explore my property <ArrowRight size={20} strokeWidth={1.5} aria-hidden="true" />
         </button>
         <p className="mt-2 text-xs leading-relaxed text-lot-stone">
-          {user ? "Signed in. Your studies save to your account." : "Your first address lookup is free. Create an account to save studies or explore another address."}
+          {user ? "Signed in. Your studies save to your account." : "Up to 3 address lookups are free. Create an account to save studies or explore more addresses."}
         </p>
 
         <section aria-labelledby="app-demo-heading" className="mt-8 border-t border-lot-line pt-6">
@@ -200,12 +200,12 @@ export default function AppStudioOnboarding({ user }: { user: User | null }) {
           </h2>
           <p className="mt-1 text-sm text-lot-stone">No account needed. Sample lots with typical local rules.</p>
           <ul className="mt-4 space-y-2">
-            {parcelPresets.map((preset) => (
+            {demoPresets.map((preset) => (
               <li key={preset.id}>
                 <button
                   type="button"
                   onClick={() => chooseDemo(preset.id)}
-                  className={`flex min-h-14 w-full items-center justify-between gap-4 rounded-control border-[1.5px] border-lot-ink px-4 py-2 text-left hover:bg-lot-line motion-safe:transition-colors motion-safe:duration-(--duration-hover) ${focusRing}`}
+                  className={`flex min-h-14 w-full items-center justify-between gap-4 rounded-control border-[1.5px] border-lot-ink px-4 py-2 text-left hover:bg-lot-surface motion-safe:transition-colors motion-safe:duration-(--duration-hover) ${focusRing}`}
                 >
                   <span>
                     <span className="block text-sm font-bold">{cityLabel(preset.city)}</span>
@@ -227,7 +227,7 @@ export default function AppStudioOnboarding({ user }: { user: User | null }) {
         <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.08em] text-lot-stone">Your property</p>
         <Heading headingRef={headingRef}>Keep exploring your property.</Heading>
         <p className="mt-3 text-[15px] leading-relaxed text-lot-stone">
-          Your first address lookup is free. Sign in to save studies and explore more addresses.
+          Up to 3 address lookups are free. Sign in to save studies and explore more addresses.
         </p>
         <ul className="mt-6 space-y-3 text-sm leading-relaxed">
           <li className="border-l-2 border-lot-ink pl-3">Explore another address with available parcel and market data.</li>
@@ -239,7 +239,7 @@ export default function AppStudioOnboarding({ user }: { user: User | null }) {
         <button
           type="button"
           onClick={() => go("welcome")}
-          className={`mt-3 min-h-11 w-full rounded-control text-sm font-semibold underline underline-offset-4 ${focusRing}`}
+          className={`mt-3 min-h-11 w-full rounded-control text-sm font-semibold underline underline-offset-4 hover:bg-lot-surface hover:text-lot-orange-ink motion-safe:transition-colors ${focusRing}`}
         >
           Try a demo city instead
         </button>
@@ -268,7 +268,7 @@ export default function AppStudioOnboarding({ user }: { user: User | null }) {
               {index + 1}
             </span>
             <div>
-              <h2 className="text-[15px] font-semibold leading-6">{item.title}</h2>
+              <h3 className="text-[15px] font-semibold leading-6">{item.title}</h3>
               <p className="mt-1 text-sm leading-relaxed text-lot-stone">{item.copy}</p>
             </div>
           </li>
@@ -303,7 +303,7 @@ function Screen({ testId, onBack, children }: { testId: string; onBack?: () => v
           <button
             type="button"
             onClick={onBack}
-            className={`-ml-2 inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-semibold ${focusRing}`}
+            className={`-ml-2 inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-semibold hover:bg-lot-surface hover:text-lot-orange-ink motion-safe:transition-colors ${focusRing}`}
           >
             <ArrowLeft size={18} strokeWidth={1.5} aria-hidden="true" /> Back
           </button>

@@ -6,7 +6,7 @@ import { haptic } from "@/lib/haptics";
 
 /**
  * Visual intent in A LOT MORE:
- * - `primary` — Signal Orange (#FF5B24) fill with carbon label (#161616); hover #EE4B17.
+ * - `primary` — Signal Orange (#E56330) fill with carbon label (#161616); hover #DA5A28.
  * - `commit` — Carbon (#161616) fill with chalk label (#F5F5F0); hover #33332F.
  * - `selected` — Carbon fill with chalk label in toggle sets.
  * - `secondary` — Stone control boundary on chalk ground (#F5F5F0).
@@ -26,10 +26,10 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary: "bg-lot-orange text-lot-ink hover:bg-lot-orange-hover",
   commit: "bg-lot-ink text-lot-chalk hover:bg-lot-ink-hover",
   selected:
-    "border border-lot-ink bg-lot-ink text-lot-chalk ring-1 ring-lot-ink/20",
+    "border border-lot-ink bg-lot-ink text-lot-chalk ring-1 ring-lot-ink/20 hover:bg-lot-ink-hover",
   secondary:
     "border border-lot-stone bg-lot-chalk text-lot-ink hover:border-lot-ink hover:bg-lot-surface",
-  ghost: "text-lot-ink hover:bg-lot-line/30",
+  ghost: "text-lot-ink hover:bg-lot-surface",
   destructive:
     "bg-status-blocked text-lot-chalk hover:bg-status-blocked-hover focus-visible:ring-status-blocked",
 };
@@ -115,10 +115,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         {...props}
       >
         {loading ? (
-          <span
-            aria-hidden
-            className="h-4 w-4 shrink-0 motion-safe:animate-spin rounded-full border-2 border-current border-t-transparent"
-          />
+          // The spinner settles in rather than popping into the icon's slot.
+          <span aria-hidden className="shrink-0 motion-safe:animate-[lf-fade-in_150ms_ease-out]">
+            <span className="block h-4 w-4 motion-safe:animate-spin rounded-full border-2 border-current border-t-transparent" />
+          </span>
         ) : leftIcon ? (
           <span aria-hidden className="shrink-0">
             {leftIcon}

@@ -4,7 +4,7 @@ test.describe("account and support surfaces", () => {
   test("settings page renders guest sign-in CTA", async ({ page }) => {
     await page.goto("/settings");
     await expect(page.getByRole("heading", { name: /account settings|settings/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: /sign in/i })).toBeVisible();
+    await expect(page.locator("#main-content").getByRole("link", { name: /sign in/i })).toBeVisible();
   });
 
   test("help and feedback are linked and usable", async ({ page }) => {
@@ -20,7 +20,7 @@ test.describe("account and support surfaces", () => {
     await page.goto("/delete-account");
     await expect(page.getByRole("heading", { name: /delete your account/i })).toBeVisible();
     await expect(page.getByText(/what lotfoundry deletes/i)).toBeVisible();
-    await expect(page.getByRole("link", { name: /sign in/i })).toBeVisible();
+    await expect(page.locator("#main-content").getByRole("link", { name: /sign in/i })).toBeVisible();
   });
 
   test("legal pages use Terms & Conditions labeling", async ({ page }) => {

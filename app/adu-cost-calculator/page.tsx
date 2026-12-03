@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AduPlanningLinks } from "@/components/adu/AduPlanningLinks";
 import { AduCostCalculator } from "@/components/adu/AduCostCalculator";
-import { AduStudioCta } from "@/components/adu/AduStudioCta";
 import { LegalPageShell } from "@/components/legal/LegalPageShell";
 import { calculatorUrl, hubUrl } from "@/lib/adu/content";
 import {
@@ -11,17 +10,21 @@ import {
   countyMarketAggregate,
   type CityMarketAggregate,
 } from "@/lib/adu/market-aggregate";
+import { defaultFinancialAssumptions } from "@/lib/feasibility";
 import {
-  defaultFinancialAssumptions,
-  formatCurrency,
-} from "@/lib/feasibility";
+  formatCompactDollars,
+  formatDecimal,
+  formatDollars,
+  formatNumber,
+  formatPercent,
+} from "@/lib/intl-format";
 import { marketProvenanceLine } from "@/lib/market/market-basis";
 import { SITE_NAME } from "@/lib/site-identity";
 
 // Kept to 60 characters or fewer so Google shows the whole title.
 const TITLE = "California ADU Cost Calculator (2026) | LotFoundry";
 const DESCRIPTION =
-  "Free California ADU cost calculator: compare build cost, rent, payback, loan payments and cash flow in Los Angeles, San Diego or Santa Clara County.";
+  "Compare ADU sizes, finishes, rent assumptions and loan payments in a free California calculator for Los Angeles, San Diego and Santa Clara counties.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -53,7 +56,7 @@ const aggregates = CALCULATOR_COUNTIES.flatMap((county) => {
 });
 
 function k(value: number): string {
-  return `$${Math.round(value / 1000)}K`;
+  return formatCompactDollars(value, 0);
 }
 
 function row600(aggregate: CityMarketAggregate) {
@@ -63,20 +66,22 @@ function row600(aggregate: CityMarketAggregate) {
 const costPerSqft = defaultFinancialAssumptions.costPerSqft;
 const lowFinish = Math.min(...Object.values(costPerSqft));
 const highFinish = Math.max(...Object.values(costPerSqft));
-const opexPercent = Math.round(defaultFinancialAssumptions.operatingExpenseRatio * 1000) / 10;
-const softPercent = Math.round((defaultFinancialAssumptions.softCostMultiplier - 1) * 100);
+const opexPercentLabel = formatPercent(defaultFinancialAssumptions.operatingExpenseRatio, {
+  digits: 1,
+  trimTrailingZero: true,
+});
+const softPercentLabel = formatPercent(defaultFinancialAssumptions.softCostMultiplier - 1, {
+  digits: 0,
+});
 
 // The 600 sq ft build cost is the same in every county (national cost base).
 const sample600 = aggregates[0] ? row600(aggregates[0].aggregate) : undefined;
-const paybacks600 = aggregates
-  .map(({ aggregate }) => row600(aggregate)?.paybackYears)
-  .filter((value): value is number => value !== undefined);
 
 const breadcrumbJsonLd = {
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
-    { "@type": "ListItem", position: 1, name: "LotFoundry", item: "https://lotfoundry.net/" },
+    { "@type": "ListItem", position: 1, name: "Home", item: "https://lotfoundry.net/" },
     { "@type": "ListItem", position: 2, name: "California ADU rules", item: hubUrl() },
     { "@type": "ListItem", position: 3, name: "ADU cost calculator", item: calculatorUrl() },
   ],
@@ -85,6 +90,7 @@ const breadcrumbJsonLd = {
 const appJsonLd = {
   "@context": "https://schema.org",
   "@type": "WebApplication",
+  "@id": `${calculatorUrl()}#app`,
   name: "California ADU Cost Calculator",
   url: calculatorUrl(),
   applicationCategory: "FinanceApplication",
@@ -95,7 +101,8 @@ const appJsonLd = {
 
 const tableClass = "w-full border-collapse text-left text-sm";
 const thClass = "py-3 pr-4 font-semibold text-lot-ink";
-const tdClass = "py-3 pr-4 tabular-nums text-lot-stone";
+const thNumClass = "py-3 pl-4 text-right font-semibold text-lot-ink";
+const tdNumClass = "py-3 pl-4 text-right tabular-nums text-lot-ink";
 
 /**
  * California ADU cost calculator (`/adu-cost-calculator`): an interactive
@@ -108,6 +115,10 @@ export default function AduCostCalculatorPage() {
     <LegalPageShell
       title="ADU Cost Calculator for California"
       kicker="Build cost · Rental income · Payback"
+      layout="editorial"
+      lotHref="#calculator-address-input"
+      facts={[["County markets", aggregates.length], ["Base build / sq ft", "$" + lowFinish], ["High finish / sq ft", "$" + highFinish]]}
+      currentPath="/adu-cost-calculator"
     >
       <script
         type="application/ld+json"
@@ -118,58 +129,43 @@ export default function AduCostCalculatorPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(appJsonLd) }}
       />
 
-      <div className="lf-body space-y-4 text-lg leading-relaxed">
-        {sample600 ? (
-          <p>
-            For a 600 sq ft detached ADU, this planning model estimates{" "}
-            {formatCurrency(sample600.costLow)} to {formatCurrency(sample600.costHigh)}{" "}
-            in build cost, including an allowance for design and permit soft
-            costs. Using county HUD rent assumptions, modeled simple payback
-            spans about {Math.min(...paybacks600).toFixed(0)} to{" "}
-            {Math.max(...paybacks600).toFixed(0)} years across the three counties.
-            These are estimates, not local contractor quotes or guaranteed returns.
-          </p>
-        ) : null}
+      <div className="lf-body space-y-3 text-lg leading-relaxed">
         <p>
-          Use the calculator free, without an account. Change the county, size,
-          finish and rent assumption to compare scenarios. Los Angeles, San Diego
-          and Santa Clara have separate rent anchors; construction uses the same
-          national cost base. The build range excludes financing and unusual site work.
-          Use the optional loan calculator below to compare monthly payments and rental cash flow.
+          Compare two ADU scenarios by changing the county, size, exterior finish or rent
+          assumption. See how each choice affects estimated build cost, monthly rent and simple
+          payback. Add a loan to see how the payment changes monthly cash flow.
         </p>
       </div>
 
       <AduCostCalculator />
 
       <section aria-labelledby="adu-compare-scenarios">
-        <h2 id="adu-compare-scenarios" className="lf-card-heading text-lot-ink">
-          Compare two sizes before you commit
+        <h2 id="adu-compare-scenarios" className="lf-card-heading scroll-mt-20 text-lot-ink">
+          How should you compare two ADU sizes before committing?
         </h2>
-        <p className="lf-body mt-3 text-lot-stone">
+        <p className="lf-body mt-3 text-lot-ink">
           Start with 600 sq ft and Conservative (HUD rent), then try 800 sq ft
           in the same county. Both use a one-bedroom rent anchor, so a larger
           footprint can raise cost without raising the modeled rent. Next,
           change the rent assumption to see how much your payback depends on it.
           Check current comparable rentals before relying on the higher scenarios.
         </p>
-        <p className="lf-body mt-3 text-lot-stone">
+        <p className="lf-body mt-3 text-lot-ink">
           Simple payback divides the modeled construction midpoint by annual
           rent after operating expenses. It is not a mortgage cash-flow forecast:
-          use the <Link href="#financing" className="underline underline-offset-2 hover:text-lot-ink">loan and cash-flow calculator</Link>{" "}
+          use the <Link href="#financing" className="underline underline-offset-2 hover:text-lot-orange-ink">loan and cash-flow calculator</Link>{" "}
           to subtract loan payments. Taxes on income and future rent changes need a separate review.
           The formulas and data sources are set out in{" "}
-          <Link href="/adu/how-we-estimate" className="underline underline-offset-2 hover:text-lot-ink">
-            how we estimate cost, rent and payback
+          <Link href="/adu/how-we-estimate" className="underline underline-offset-2 hover:text-lot-orange-ink">
+            how LotFoundry estimates cost, rent and payback
           </Link>
           .
         </p>
       </section>
 
-      <AduPlanningLinks current="/adu-cost-calculator" />
-
       <section aria-labelledby="adu-cost-by-size">
-        <h2 id="adu-cost-by-size" className="lf-card-heading text-lot-ink">
-          Modeled build cost by unit size
+        <h2 id="adu-cost-by-size" className="lf-card-heading scroll-mt-20 text-lot-ink">
+          What does a California ADU cost to build by size?
         </h2>
         <p className="lf-body mt-3 text-lot-stone">
           Build cost by size, cedar finish and shed roof. Build cost uses the
@@ -187,21 +183,21 @@ export default function AduCostCalculatorPage() {
               <thead>
                 <tr className="border-b border-lot-line">
                   <th scope="col" className={thClass}>Unit size</th>
-                  <th scope="col" className={thClass}>Estimated build cost</th>
-                  <th scope="col" className={thClass}>Per sq ft</th>
+                  <th scope="col" className={thNumClass}>Estimated build cost</th>
+                  <th scope="col" className={thNumClass}>Per sq ft</th>
                 </tr>
               </thead>
               <tbody>
                 {aggregates[0].aggregate.rows.map((row) => (
                   <tr key={row.size} className="border-t border-lot-line">
                     <th scope="row" className={thClass}>
-                      {row.size.toLocaleString("en-US")} sq ft
+                      {formatNumber(row.size)}&nbsp;sq&nbsp;ft
                     </th>
-                    <td className={tdClass}>
+                    <td className={tdNumClass}>
                       {k(row.costLow)}–{k(row.costHigh)}
                     </td>
-                    <td className={tdClass}>
-                      ${Math.round(row.costLow / row.size)}–${Math.round(row.costHigh / row.size)}
+                    <td className={tdNumClass}>
+                      {formatDollars(Math.round(row.costLow / row.size))}–{formatDollars(Math.round(row.costHigh / row.size))}
                     </td>
                   </tr>
                 ))}
@@ -212,8 +208,8 @@ export default function AduCostCalculatorPage() {
       </section>
 
       <section aria-labelledby="adu-rental-income">
-        <h2 id="adu-rental-income" className="lf-card-heading text-lot-ink">
-          ADU rental income by county
+        <h2 id="adu-rental-income" className="lf-card-heading scroll-mt-20 text-lot-ink">
+          What does an ADU rent for by California county?
         </h2>
         <p className="lf-body mt-3 text-lot-stone">
           Monthly rent at the county&apos;s HUD Fair Market Rent: studio rent
@@ -227,8 +223,8 @@ export default function AduCostCalculatorPage() {
               <tr className="border-b border-lot-line">
                 <th scope="col" className={thClass}>County</th>
                 {CITY_MARKET_SIZES.map((size) => (
-                  <th key={size} scope="col" className={thClass}>
-                    {size.toLocaleString("en-US")} sq ft
+                  <th key={size} scope="col" className={thNumClass}>
+                    {formatNumber(size)}&nbsp;sq&nbsp;ft
                   </th>
                 ))}
               </tr>
@@ -238,8 +234,8 @@ export default function AduCostCalculatorPage() {
                 <tr key={county.slug} className="border-t border-lot-line">
                   <th scope="row" className={thClass}>{county.name}</th>
                   {aggregate.rows.map((row) => (
-                    <td key={row.size} className={tdClass}>
-                      {formatCurrency(row.monthlyRent)}
+                    <td key={row.size} className={tdNumClass}>
+                      {formatDollars(row.monthlyRent)}
                     </td>
                   ))}
                 </tr>
@@ -250,10 +246,10 @@ export default function AduCostCalculatorPage() {
       </section>
 
       <section aria-labelledby="adu-payback">
-        <h2 id="adu-payback" className="lf-card-heading text-lot-ink">
-          ADU payback and ROI
+        <h2 id="adu-payback" className="lf-card-heading scroll-mt-20 text-lot-ink">
+          What is modeled ADU payback and ROI?
         </h2>
-        <p className="lf-body mt-3 text-lot-stone">
+        <p className="lf-body mt-3 text-lot-ink">
           Simple payback is the midpoint build cost divided by a year of rent
           after operating costs. It ignores financing, appreciation, and tax
           effects, so treat it as a comparison between options, not a forecast.
@@ -265,8 +261,8 @@ export default function AduCostCalculatorPage() {
               <tr className="border-b border-lot-line">
                 <th scope="col" className={thClass}>County</th>
                 {CITY_MARKET_SIZES.map((size) => (
-                  <th key={size} scope="col" className={thClass}>
-                    {size.toLocaleString("en-US")} sq ft
+                  <th key={size} scope="col" className={thNumClass}>
+                    {formatNumber(size)}&nbsp;sq&nbsp;ft
                   </th>
                 ))}
               </tr>
@@ -276,8 +272,8 @@ export default function AduCostCalculatorPage() {
                 <tr key={county.slug} className="border-t border-lot-line">
                   <th scope="row" className={thClass}>{county.name}</th>
                   {aggregate.rows.map((row) => (
-                    <td key={row.size} className={tdClass}>
-                      {row.paybackYears.toFixed(1)} yrs
+                    <td key={row.size} className={tdNumClass}>
+                      {formatDecimal(row.paybackYears, 1)}&nbsp;yrs
                     </td>
                   ))}
                 </tr>
@@ -291,25 +287,23 @@ export default function AduCostCalculatorPage() {
         </p>
       </section>
 
-      <AduStudioCta city="California" slug="adu-cost-calculator" placement="mid" />
-
       <section aria-labelledby="adu-estimate-method">
-        <h2 id="adu-estimate-method" className="lf-card-heading text-lot-ink">
-          What the estimate includes
+        <h2 id="adu-estimate-method" className="lf-card-heading scroll-mt-20 text-lot-ink">
+          What does the calculator estimate include?
         </h2>
         <ul className="lf-body mt-4 list-disc space-y-2 pl-6 text-lot-stone">
           <li>
-            Hard construction cost of ${lowFinish}–${highFinish} per sq ft
-            depending on the exterior finish, plus a roof-style premium and
-            $9,000 for windows and doors.
+            Hard construction cost of {formatDollars(lowFinish)}–{formatDollars(highFinish)} per sq ft
+            depending on the exterior finish, plus a roof-style premium and{" "}
+            {formatDollars(9000)} for windows and doors.
           </li>
           <li>
-            A {softPercent}% allowance on top for soft costs such as design,
+            A {softPercentLabel} allowance on top for soft costs such as design,
             engineering, and permits. The range runs from 8% below to 15% above
             that midpoint.
           </li>
           <li>
-            Rent from the county&apos;s HUD Fair Market Rent, with {opexPercent}% of
+            Rent from the county&apos;s HUD Fair Market Rent, with {opexPercentLabel} of
             it set aside for vacancy, management, maintenance, insurance,
             utilities, and property tax.
           </li>
@@ -328,8 +322,8 @@ export default function AduCostCalculatorPage() {
       </section>
 
       <section aria-labelledby="adu-cost-rules">
-        <h2 id="adu-cost-rules" className="lf-card-heading text-lot-ink">
-          State rules that change your budget
+        <h2 id="adu-cost-rules" className="lf-card-heading scroll-mt-20 text-lot-ink">
+          Which California rules change your ADU budget?
         </h2>
         <p className="lf-body mt-3 text-lot-stone">
           California caps what a city can charge and require. ADUs of 750 sq ft
@@ -355,7 +349,21 @@ export default function AduCostCalculatorPage() {
         </p>
       </section>
 
-      <AduStudioCta city="California" slug="adu-cost-calculator" placement="end" />
+      <section aria-labelledby="adu-builders" className="border-t border-lot-line pt-8">
+        <h2 id="adu-builders" className="lf-card-heading scroll-mt-20 text-lot-ink">
+          For builders and designers
+        </h2>
+        <p className="lf-body mt-3 text-lot-stone">
+          Compare project scopes with homeowner feasibility briefs via{" "}
+          <Link href="/builder" prefetch={false} className="underline underline-offset-2 hover:text-lot-ink">
+            the LotFoundry builder portal
+          </Link>
+          .
+        </p>
+      </section>
+
+      <AduPlanningLinks current="/adu-cost-calculator" />
+
     </LegalPageShell>
   );
 }

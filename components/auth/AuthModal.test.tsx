@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { useEffect, useState } from "react";
 import { AuthModal } from "./AuthModal";
 import { useAuth } from "@/lib/auth-context";
+import { GUEST_LOOKUP_LIMIT } from "@/lib/guest-lookup";
 import { rememberCapturedEmail } from "@/lib/certificate-purchase-intent";
 
 const mocks = vi.hoisted(() => ({
@@ -96,7 +97,7 @@ describe("AuthModal focus restore", () => {
   });
 
   it.each([
-    ["guest_limit", /That was your free address lookup/],
+    ["guest_limit", new RegExp(`You've used your ${GUEST_LOOKUP_LIMIT} free address lookups`)],
     ["post_result", /save this lot and come back/],
     ["save_scenario", /save this lot and come back/],
     ["certificate_purchase", /continue to checkout/],
@@ -174,7 +175,7 @@ describe("AuthModal focus restore", () => {
     expect(checkbox).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Continue with Google" })).toHaveAccessibleDescription(/confirmation above to enable/);
     expect(screen.getByRole("button", { name: "Continue with Apple" })).toHaveAccessibleDescription(/confirmation above to enable/);
-    expect(screen.getByRole("button", { name: "Sign In" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Continue with Google" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Continue with Apple" })).toBeDisabled();
 
@@ -265,7 +266,7 @@ describe("AuthModal focus restore", () => {
 
     // Email/password flow: the modal closes as soon as signIn resolves,
     // while the trigger is still mounted — focus is restored to it.
-    fireEvent.click(within(dialog).getByRole("button", { name: "Sign In" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(trigger));
 
@@ -392,7 +393,7 @@ describe("AuthModal focus restore", () => {
     fireEvent.change(within(dialog).getByPlaceholderText("••••••••"), {
       target: { value: "hunter2" },
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Sign In" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(trigger.isConnected).toBe(true);
 

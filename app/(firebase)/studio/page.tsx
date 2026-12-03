@@ -9,13 +9,10 @@ import { useAuth } from "@/lib/auth-context";
 import { useWebBuilderAccess } from "@/lib/commerce/use-web-builder-access";
 import { isNativeAppShell } from "@/lib/commerce/purchase-channel";
 import { TYPICAL_MARKET } from "@/lib/typical-market";
-import { parseScenarioParams } from "@/lib/scenario-url";
-import { peekAddressQuery } from "@/lib/address-handoff";
-import { peekInitialParcel } from "@/lib/parcel-handoff";
-import { trackStudioOpened } from "@/lib/analytics/events";
+import { parseScenarioParams, validLayoutToken } from "@/lib/scenario-url";
+import { hasPendingStudioHandoff } from "@/lib/studio-handoff";import { trackStudioOpened } from "@/lib/analytics/events";
 import LeadScenarioEntry from "@/components/studio/LeadScenarioEntry";
 import EmailedScenarioEntry from "@/components/studio/EmailedScenarioEntry";
-import { validLayoutToken } from "@/lib/scenario-share-url";
 import { consumeEntrySource } from "@/lib/analytics/entry-source";
 import { AGENT_PASS_PARAM, rememberAgentPass } from "@/lib/agent-pass";
 
@@ -58,7 +55,7 @@ export default function StudioPage() {
       if (hasLayout && token) setLayoutToken(token);
       const scenario = parseScenarioParams(search);
       initialDemoEntry.current = Boolean(
-        !hasLayout && (isCert || (scenario.parcelId && !peekAddressQuery() && !peekInitialParcel())),
+        !hasLayout && (isCert || (scenario.parcelId && !hasPendingStudioHandoff())),
       );
     }
     setDemoEntry(initialDemoEntry.current);
@@ -119,7 +116,7 @@ export default function StudioPage() {
       <div role="status" className="flex h-[100dvh] items-center justify-center bg-lot-chalk">
         <div className="px-6 text-center">
           <p className="lf-kicker-dense text-lot-stone">
-            Opening studio · typical supported markets
+            Opening studio… · typical supported markets
           </p>
           <p data-money className="lf-money-lg mt-3 text-lot-ink">
             {TYPICAL_MARKET.rentBand}

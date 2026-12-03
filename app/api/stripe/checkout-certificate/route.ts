@@ -1,15 +1,24 @@
 import { type NextRequest, NextResponse } from "next/server";
+import {
+  CURRENT_LEGAL_CONSENT,
+  isValidCurrentLegalConsent,
+} from "@/lib/legal-consent";
 import { requireApiAuth } from "@/lib/server/api-auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
+import { parseOptionalCoordinate } from "@/lib/server/request-validation";
 import {
   replaceExpiredActiveCheckout,
   reserveActiveCheckout,
   saveActiveCheckoutSession,
 } from "@/lib/server/active-checkout-sessions";
 import {
+  fulfillPaidCertificateSession,
   grantCertificate,
   hasCertificate,
+  wasCertificateTransferredFrom,
 } from "@/lib/server/certificate-purchases";
 import { CERTIFICATE_PRICE_CENTS } from "@/lib/certificate-pricing";
+import { isPresetCertificateKey } from "@/lib/certificate-key";
 import { CHECKOUT_CANCELLED, CHECKOUT_RETURNED, CHECKOUT_RETURN_PARAM } from "@/lib/checkout-return";
 import { getStripe } from "@/lib/stripe";
 import { resolveCheckoutOrigin } from "@/lib/server/checkout-origin";
@@ -26,6 +35,12 @@ const MAX_CERT_KEY_LEN = 200;
 
 /** Cap on the client-supplied return query echoed into Stripe redirect URLs. */
 const MAX_RETURN_SEARCH_LEN = 500;
+
+/** Address and city ride into the Grant via Session metadata, and
+ * /api/certificates/property-records accepts each up to 200 chars and rebuilds
+ * certKey from them, so a shorter cap would break paid records for that lot.
+ * Stripe allows 500-char metadata values. */
+const MAX_LOT_IDENTITY_METADATA_LEN = 200;
 
 /** What the buyer receives, shown under the line item on the Checkout page. */
 const CERTIFICATE_PRODUCT_DESCRIPTION =
@@ -61,20 +76,54 @@ function cancelReturnQuery(returnQuery: string): string {
 /**
  * POST /api/stripe/checkout-certificate  { certKey, parcelName, checkoutAttemptId? }
  *
- * Starts a certificate purchase for the authenticated user. With a Stripe key:
+ * Starts a certificate purchase for the authenticated user (including silent
+ * Firebase anonymous sessions on web after legal consent). With a Stripe key:
  * creates a Checkout session and returns its URL. Without one (demo): grants
  * immediately and stamps the purchase `demo` — gated so a production deploy
  * (which always carries a key) can never reach the demo branch.
  */
 export async function POST(request: NextRequest) {
-  const auth = await requireApiAuth(request);
+  const auth = await requireApiAuth(request, { allowAnonymous: true });
   if (auth instanceof NextResponse) return auth;
   const uid = auth.uid;
+  const limited = checkRateLimit(
+    request,
+    auth.isAnonymous
+      ? {
+          limit: 20,
+          namespace: "checkout-certificate-guest",
+          windowMs: 60_000,
+        }
+      : {
+          limit: 20,
+          namespace: "checkout-certificate",
+          windowMs: 60_000,
+          clientKey: uid,
+        },
+  );
+  if (limited) return limited;
   // Checkout locks a customer_email prefill, so only a verified address from
   // the ID token is used; the request body can never supply one.
   const verifiedEmail = auth.emailVerified && auth.email ? auth.email : undefined;
 
   const body = await request.json().catch(() => null);
+  const hasValidConsent = isValidCurrentLegalConsent(body?.legalConsent);
+  if (auth.isAnonymous && !hasValidConsent) {
+    return NextResponse.json(
+      {
+        error:
+          "Confirm that you are 18 or older and accept the Terms and Privacy Policy before continuing to checkout.",
+      },
+      { status: 400 },
+    );
+  }
+  const consentFields = hasValidConsent
+    ? {
+        consentVersion: CURRENT_LEGAL_CONSENT.termsVersion,
+        privacyVersion: CURRENT_LEGAL_CONSENT.privacyVersion,
+        consentAcceptedAt: new Date().toISOString(),
+      }
+    : undefined;
   const certKey = typeof body?.certKey === "string" ? body.certKey.trim() : "";
   const parcelName =
     typeof body?.parcelName === "string" ? body.parcelName.trim() : "";
@@ -86,8 +135,16 @@ export async function POST(request: NextRequest) {
   const city = typeof body?.city === "string" ? body.city.trim() : "";
   const state = typeof body?.state === "string" ? body.state.trim() : "";
   const zip = typeof body?.zip === "string" ? body.zip.trim() : "";
-  const lat = typeof body?.lat === "number" ? body.lat : undefined;
-  const lng = typeof body?.lng === "number" ? body.lng : undefined;
+  const latParsed = parseOptionalCoordinate(body?.lat, -90, 90);
+  const lngParsed = parseOptionalCoordinate(body?.lng, -180, 180);
+  if (latParsed === null || lngParsed === null) {
+    return NextResponse.json(
+      { error: "lat or lng is out of valid range" },
+      { status: 400 },
+    );
+  }
+  const lat = latParsed;
+  const lng = lngParsed;
   const parcelData =
     body?.parcelData && typeof body.parcelData === "object"
       ? (body.parcelData as Record<string, unknown>)
@@ -109,9 +166,51 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  let alreadyOwned = false;
+  let wasTransferred = false;
+  try {
+    alreadyOwned = await hasCertificate(uid, certKey);
+    if (!alreadyOwned) {
+      wasTransferred = await wasCertificateTransferredFrom(uid, certKey);
+    }
+  } catch (err) {
+    console.error("[stripe/checkout-certificate] Failed to check certificate status:", err);
+    return NextResponse.json(
+      { error: "Payments are temporarily unavailable." },
+      { status: 503 },
+    );
+  }
+
   // Already purchased — idempotent success, never a second charge.
-  if (await hasCertificate(uid, certKey)) {
+  if (alreadyOwned) {
     return NextResponse.json({ status: "granted", alreadyPurchased: true });
+  }
+
+  // Recovered to another account — block a second payment from the original session.
+  if (wasTransferred) {
+    return NextResponse.json(
+      { error: "This certificate was recovered to another account. Sign in to that account to open it." },
+      { status: 409 },
+    );
+  }
+
+  // Demo lots are fictional or illustrative, so a certificate for one would sell a
+  // record for a property nobody owns. Grants made before this guard still resolve above.
+  if (isPresetCertificateKey(certKey)) {
+    return NextResponse.json(
+      { error: "Demo lots can't be purchased. Search your own address to get its certificate." },
+      { status: 400 },
+    );
+  }
+
+  // An address the parcel lookup could not match carries a demo preset's lot
+  // size, setbacks and zoning. The Studio offers "search again" instead; this
+  // also stops a page loaded before that change from selling a placeholder lot.
+  if (parcelData?.source === "fallback") {
+    return NextResponse.json(
+      { error: "We couldn't match this address to a parcel record. Search the full address with its ZIP code, then try again." },
+      { status: 409 },
+    );
   }
 
   const stripe = await getStripe();
@@ -142,6 +241,9 @@ export async function POST(request: NextRequest) {
       lat,
       lng,
       parcelData,
+      ...(verifiedEmail ? { buyerEmail: verifiedEmail } : {}),
+      ...(auth.isAnonymous ? { anonymousCheckout: true } : {}),
+      ...(consentFields ?? {}),
     });
     return NextResponse.json({ status: "granted", demo: true });
   }
@@ -183,6 +285,14 @@ export async function POST(request: NextRequest) {
       zip: zip ?? "",
       ...(lat !== undefined ? { lat: String(lat) } : {}),
       ...(lng !== undefined ? { lng: String(lng) } : {}),
+      ...(auth.isAnonymous ? { anonymousCheckout: "true" } : {}),
+      ...(consentFields
+        ? {
+            consentVersion: consentFields.consentVersion,
+            privacyVersion: consentFields.privacyVersion,
+            consentAcceptedAt: consentFields.consentAcceptedAt,
+          }
+        : {}),
     },
   };
 
@@ -214,19 +324,14 @@ export async function POST(request: NextRequest) {
               "stripe/checkout-certificate",
             )
           ) {
-            await grantCertificate({
-              uid,
-              certKey,
-              stripeSessionId: existing.id,
-              amount: CERTIFICATE_PRICE_CENTS,
-              parcelName: reservation.parameters.parcelName || undefined,
-              address: reservation.parameters.address || undefined,
-              city: reservation.parameters.city || undefined,
-              state: reservation.parameters.state || undefined,
-              zip: reservation.parameters.zip || undefined,
-              lat: reservation.parameters.lat ? Number(reservation.parameters.lat) : undefined,
-              lng: reservation.parameters.lng ? Number(reservation.parameters.lng) : undefined,
-            });
+            // Same Session-derived Grant the webhook writes.
+            const created = await fulfillPaidCertificateSession(existing);
+            if (created === false && !(await hasCertificate(uid, certKey))) {
+              return NextResponse.json(
+                { error: "This certificate was recovered to another account. Sign in to that account to open it." },
+                { status: 409 },
+              );
+            }
             return NextResponse.json({ status: "granted", reconciled: true });
           }
 
@@ -319,12 +424,26 @@ export async function POST(request: NextRequest) {
             uid,
             certKey,
             ...(reservedParcelName ? { parcelName: reservedParcelName.slice(0, 100) } : {}),
-            ...(reservedAddress ? { address: reservedAddress.slice(0, 100) } : {}),
-            ...(reservedCity ? { city: reservedCity.slice(0, 50) } : {}),
+            ...(reservedAddress
+              ? { address: reservedAddress.slice(0, MAX_LOT_IDENTITY_METADATA_LEN) }
+              : {}),
+            ...(reservedCity
+              ? { city: reservedCity.slice(0, MAX_LOT_IDENTITY_METADATA_LEN) }
+              : {}),
             ...(reservedState ? { state: reservedState.slice(0, 50) } : {}),
             ...(reservedZip ? { zip: reservedZip.slice(0, 20) } : {}),
             ...(reservedLat ? { lat: reservedLat } : {}),
             ...(reservedLng ? { lng: reservedLng } : {}),
+            ...(reservation.parameters.anonymousCheckout === "true" || auth.isAnonymous
+              ? { anonymousCheckout: "true" }
+              : {}),
+            ...(reservation.parameters.consentVersion
+              ? {
+                  consentVersion: reservation.parameters.consentVersion,
+                  privacyVersion: reservation.parameters.privacyVersion,
+                  consentAcceptedAt: reservation.parameters.consentAcceptedAt,
+                }
+              : {}),
           },
           // Stamp which certificate was bought so the return only unlocks the
           // panel whose key matches (the studio may rehydrate a different parcel).

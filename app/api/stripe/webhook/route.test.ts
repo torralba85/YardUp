@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import Stripe from "stripe";
 
 const mocks = vi.hoisted(() => ({
   stripe: null as null | {
@@ -8,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   grant: vi.fn(),
   grantCertificate: vi.fn(),
   rotate: vi.fn(),
+  reconcile: vi.fn(),
   adminDb: {
     runTransaction: vi.fn(),
     collection: vi.fn(),
@@ -31,8 +33,22 @@ vi.mock("@/lib/server/lead-unlocks", () => ({
   grantLeadUnlock: (...args: unknown[]) => mocks.grant(...args),
 }));
 
-vi.mock("@/lib/server/certificate-purchases", () => ({
-  grantCertificate: (...args: unknown[]) => mocks.grantCertificate(...args),
+vi.mock("@/lib/server/certificate-purchases", async () => {
+  const actual = await vi.importActual<
+    typeof import("@/lib/server/certificate-purchases")
+  >("@/lib/server/certificate-purchases");
+  return {
+    fulfillPaidCertificateSession: async (
+      session: Parameters<typeof actual.certificateGrantInputFromSession>[0],
+    ) => {
+      const input = actual.certificateGrantInputFromSession(session);
+      return input ? mocks.grantCertificate(input) : null;
+    },
+  };
+});
+
+vi.mock("@/lib/server/stripe-reversals", () => ({
+  reconcileStripeReversal: (...args: unknown[]) => mocks.reconcile(...args),
 }));
 
 vi.mock("@/lib/server/active-checkout-sessions", () => ({
@@ -70,9 +86,22 @@ function installEvent(
 ) {
   mocks.stripe = {
     webhooks: {
-      constructEvent: vi.fn(() => ({ type, data: { object } })),
+      constructEvent: vi.fn(() => ({ type, livemode: false, data: { object } })),
     },
   };
+}
+
+const stripeWebhooks = new Stripe("sk_test_fixture").webhooks;
+
+function installSignatureVerifier() {
+  mocks.stripe = {
+    webhooks: { constructEvent: vi.fn(stripeWebhooks.constructEvent.bind(stripeWebhooks)) },
+  };
+}
+
+function signedRequest(payload: string) {
+  const signature = stripeWebhooks.generateTestHeaderString({ payload, secret: "whsec_x" });
+  return webhookRequest(payload, signature);
 }
 
 function paidSession(overrides: Record<string, unknown> = {}) {
@@ -92,13 +121,15 @@ function paidSession(overrides: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_fixture");
   vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_x");
   mocks.stripe = null;
-  mocks.grant.mockClear();
+  mocks.grant.mockReset().mockResolvedValue({ status: "granted" });
+  mocks.reconcile.mockReset();
   mocks.grantCertificate.mockClear();
   mocks.rotate.mockClear();
   mocks.adminDb.runTransaction.mockClear();
-  mocks.transaction.get.mockReset();
+  mocks.transaction.get.mockReset().mockResolvedValue({ exists: false, data: () => undefined });
   mocks.transaction.update.mockClear();
   mocks.transaction.set.mockClear();
   mocks.adminDb.collection.mockReturnValue({ doc: () => mocks.docRef });
@@ -129,6 +160,45 @@ describe("POST /api/stripe/webhook", () => {
     const res = await POST(webhookRequest());
     expect(res.status).toBe(400);
     expect(mocks.grant).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["sk_live_fixture", false],
+    ["rk_test_fixture", true],
+    ["rkcs_test_fixture", true],
+  ])("rejects a correctly signed event in the wrong mode for %s", async (key, livemode) => {
+    vi.stubEnv("STRIPE_SECRET_KEY", key);
+    installSignatureVerifier();
+    const payload = JSON.stringify({
+      id: "evt_wrong_mode", type: "checkout.session.completed", livemode,
+      data: { object: paidSession() },
+    });
+
+    expect((await POST(signedRequest(payload))).status).toBe(400);
+    expect(mocks.grant).not.toHaveBeenCalled();
+  });
+
+  it("rejects a missing, mismatched, or stale signature and a modified body", async () => {
+    installSignatureVerifier();
+    const payload = JSON.stringify({
+      id: "evt_signature_test", type: "refund.created", livemode: false,
+      data: { object: { id: "re_fixture" } },
+    });
+    const valid = stripeWebhooks.generateTestHeaderString({ payload, secret: "whsec_x" });
+    const wrong = stripeWebhooks.generateTestHeaderString({ payload, secret: "whsec_wrong" });
+    const stale = stripeWebhooks.generateTestHeaderString({
+      payload, secret: "whsec_x", timestamp: Math.floor(Date.now() / 1000) - 600,
+    });
+
+    for (const request of [
+      webhookRequest(payload, ""), webhookRequest(payload, wrong),
+      webhookRequest(payload, stale), webhookRequest(`${payload}\n`, valid),
+    ]) {
+      expect((await POST(request)).status).toBe(400);
+    }
+    expect(mocks.reconcile).not.toHaveBeenCalled();
+    expect((await POST(webhookRequest(payload, valid))).status).toBe(200);
+    expect(mocks.reconcile).toHaveBeenCalledOnce();
   });
 
   it("grants an explicitly typed, correctly priced lead unlock", async () => {
@@ -202,6 +272,66 @@ describe("POST /api/stripe/webhook", () => {
     expect(mocks.grant).not.toHaveBeenCalled();
   });
 
+  it.each(["refund.created", "refund.updated", "refund.failed", "charge.dispute.created", "charge.dispute.closed"])(
+    "routes %s to reconciliation after signature verification",
+    async (type) => {
+      vi.stubEnv("STRIPE_SECRET_KEY", "rkcs_test_fixture");
+      installSignatureVerifier();
+      const payload = JSON.stringify({
+        id: "evt_reversal", type, livemode: false,
+        data: { object: { id: "processor-object" } },
+      });
+
+      expect((await POST(signedRequest(payload))).status).toBe(200);
+      expect(mocks.reconcile).toHaveBeenCalledWith(mocks.stripe, expect.objectContaining({ type }));
+      expect(mocks.grant).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["checkout.session.completed", "paid"],
+    ["checkout.session.async_payment_succeeded", "paid"],
+    ["checkout.session.async_payment_failed", "unpaid"],
+  ])("accepts correctly signed %s in live mode", async (type, paymentStatus) => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "rk_live_fixture");
+    installSignatureVerifier();
+    const payload = JSON.stringify({
+      id: "evt_checkout", type, livemode: true,
+      data: { object: paidSession({ payment_status: paymentStatus }) },
+    });
+
+    expect((await POST(signedRequest(payload))).status).toBe(200);
+  });
+
+  it("returns a retryable response until reconciliation can write the event", async () => {
+    installEvent({ id: "re_fixture" }, "refund.updated");
+    mocks.reconcile.mockRejectedValueOnce(new Error("Firestore unavailable"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect((await POST(webhookRequest())).status).toBe(500);
+      expect((await POST(webhookRequest())).status).toBe(200);
+      expect(mocks.reconcile).toHaveBeenCalledTimes(2);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("does not grant a credit pack after its payment was reversed", async () => {
+    installEvent(paidSession({
+      amount_total: 17_500,
+      metadata: { purchaseType: "credit_pack", builderId: "b2", creditsToGrant: "5" },
+    }));
+    mocks.adminDb.runTransaction.mockImplementationOnce(
+      async (cb: (tx: typeof mocks.transaction) => Promise<unknown>) => {
+        mocks.transaction.get
+          .mockResolvedValueOnce({ data: () => ({ reversedAt: "timestamp" }) });
+        await cb(mocks.transaction);
+      },
+    );
+    expect((await POST(webhookRequest())).status).toBe(200);
+    expect(mocks.transaction.update).not.toHaveBeenCalled();
+  });
+
   it("ignores unrelated event types", async () => {
     installEvent({}, "payment_intent.created");
 
@@ -250,6 +380,7 @@ describe("POST /api/stripe/webhook", () => {
     mocks.adminDb.runTransaction.mockImplementation(
       async (cb: (tx: typeof mocks.transaction) => Promise<unknown>) => {
         mocks.transaction.get
+          .mockResolvedValueOnce({ data: () => undefined })
           .mockResolvedValueOnce({ exists: false })
           .mockResolvedValueOnce(mocks.builderDoc);
         await cb(mocks.transaction);
@@ -307,7 +438,9 @@ describe("POST /api/stripe/webhook", () => {
     );
     mocks.adminDb.runTransaction.mockImplementation(
       async (cb: (tx: typeof mocks.transaction) => Promise<unknown>) => {
-        mocks.transaction.get.mockResolvedValueOnce({ exists: true });
+        mocks.transaction.get
+          .mockResolvedValueOnce({ data: () => undefined })
+          .mockResolvedValueOnce({ exists: true });
         await cb(mocks.transaction);
       },
     );
@@ -380,5 +513,49 @@ describe("POST /api/stripe/webhook", () => {
 
     expect((await POST(webhookRequest())).status).toBe(200);
     expect(mocks.grantCertificate).not.toHaveBeenCalled();
+  });
+
+  it("stores Stripe-collected customer_details email and anonymous consent receipt on certificate grants", async () => {
+    installEvent(
+      paidSession({
+        id: "sess_guest_cert",
+        amount_total: 2900,
+        customer_details: { email: "Buyer@Example.COM" },
+        metadata: {
+          purchaseType: "certificate",
+          uid: "anon_1",
+          certKey: "1234-oak-street-seattle",
+          anonymousCheckout: "true",
+          consentVersion: "2026-11-06",
+          privacyVersion: "2026-11-06",
+          consentAcceptedAt: "2026-11-16T20:00:00.000Z",
+        },
+      }),
+    );
+
+    expect((await POST(webhookRequest())).status).toBe(200);
+    expect(mocks.grantCertificate).toHaveBeenCalledWith({
+      uid: "anon_1",
+      certKey: "1234-oak-street-seattle",
+      stripeSessionId: "sess_guest_cert",
+      amount: 2900,
+      buyerEmail: "buyer@example.com",
+      anonymousCheckout: true,
+      consentVersion: "2026-11-06",
+      privacyVersion: "2026-11-06",
+      consentAcceptedAt: "2026-11-16T20:00:00.000Z",
+    });
+  });
+
+  it("returns structured 500 JSON when fulfilment fails so Stripe retries cleanly", async () => {
+    installEvent(paidSession());
+    mocks.grant.mockRejectedValueOnce(new Error("transient firestore timeout"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await POST(webhookRequest());
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "Webhook processing failed." });
+    spy.mockRestore();
   });
 });

@@ -1,8 +1,6 @@
 "use client";
 
-import { BrandLockup } from "@/components/ui/BrandLockup";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import {
   fetchBuilderInbox,
@@ -23,9 +21,11 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Segmented } from "@/components/ui/Field";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { AccountMenu } from "@/components/account/AccountMenu";
+import { SiteHeader } from "@/components/legal/SiteHeader";
 import { reconcilePendingLeadUnlock } from "@/lib/analytics/lead-unlock-tracking";
 import {
   type BuilderCheckoutReturn,
+  getLeadCheckoutRefund,
   hasBuilderCheckoutReturnMarkers,
   isBuilderCheckoutConfirmed,
   readBuilderCheckoutReturn,
@@ -40,8 +40,30 @@ const CHECKOUT_CONFIRM_ATTEMPTS = 6;
 
 type CheckoutReturnState = {
   target: BuilderCheckoutReturn;
-  status: "confirming" | "confirmed" | "delayed";
+  status: "confirming" | "confirmed" | "delayed" | "refund_requested" | "refund_needs_review";
 };
+
+type BuilderDashboardView = "inbox" | "billing";
+
+function readViewParam(search: string): BuilderDashboardView {
+  return new URLSearchParams(search).get("view") === "billing" ? "billing" : "inbox";
+}
+
+function syncViewParam(nextView: BuilderDashboardView) {
+  if (typeof window === "undefined") return;
+  const params = new URLSearchParams(window.location.search);
+  if (nextView === "billing") {
+    params.set("view", "billing");
+  } else {
+    params.delete("view");
+  }
+  const query = params.toString();
+  const nextUrl = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
+  const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (nextUrl !== currentUrl) {
+    window.history.replaceState(window.history.state, "", nextUrl);
+  }
+}
 
 const MAIN_CLASS = "px-4 pb-16 pt-8 lg:px-8 lg:pt-12";
 
@@ -79,10 +101,20 @@ export default function BuilderDashboard({
   const [profile, setProfile] = useState<BuilderProfile | null>(null);
   const [items, setItems] = useState<BuilderInboxItem[]>([]);
   const [ledger, setLedger] = useState<BuilderLedgerEntry[]>([]);
-  const [activeView, setActiveView] = useState<"inbox" | "billing">("inbox");
+  const [activeView, setActiveView] = useState<BuilderDashboardView>(() =>
+    typeof window !== "undefined" ? readViewParam(window.location.search) : "inbox",
+  );
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [checkoutReturn, setCheckoutReturn] = useState<CheckoutReturnState | null>(null);
+
+  useEffect(() => {
+    function handlePopState() {
+      setActiveView(readViewParam(window.location.search));
+    }
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -103,7 +135,9 @@ export default function BuilderDashboard({
         }
       } catch {
         if (!cancelled) {
-          setLoadError("Could not load the builder dashboard.");
+          setLoadError(
+            "Could not load the builder dashboard. Check your connection and refresh the page to try again.",
+          );
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -132,9 +166,8 @@ export default function BuilderDashboard({
       if (!target) return;
       setCheckoutReturn({
         target,
-        status: isBuilderCheckoutConfirmed(target, loadedItems, loadedLedger)
-          ? "confirmed"
-          : "confirming",
+        status: getLeadCheckoutRefund(target, loadedLedger) ??
+          (isBuilderCheckoutConfirmed(target, loadedItems, loadedLedger) ? "confirmed" : "confirming"),
       });
     }
 
@@ -163,6 +196,11 @@ export default function BuilderDashboard({
         if (loadedProfile) setProfile(loadedProfile);
         setItems(loadedItems);
         setLedger(loadedLedger);
+        const refund = getLeadCheckoutRefund(target, loadedLedger);
+        if (refund) {
+          setCheckoutReturn({ target, status: refund });
+          return;
+        }
         if (isBuilderCheckoutConfirmed(target, loadedItems, loadedLedger)) {
           reconcilePendingLeadUnlock(loadedItems);
           setCheckoutReturn({ target, status: "confirmed" });
@@ -243,6 +281,11 @@ export default function BuilderDashboard({
     );
   }
 
+  function handleViewChange(nextView: BuilderDashboardView) {
+    setActiveView(nextView);
+    syncViewParam(nextView);
+  }
+
   return (
     <div className="min-h-dvh bg-lot-chalk text-lot-ink">
       <BuilderHeader
@@ -289,7 +332,7 @@ export default function BuilderDashboard({
               <Segmented
                 aria-label="Dashboard views"
                 value={activeView}
-                onChange={setActiveView}
+                onChange={handleViewChange}
                 options={[
                   { value: "inbox", label: `Leads · ${items.length}` },
                   { value: "billing", label: "Billing & credits" },
@@ -308,6 +351,7 @@ export default function BuilderDashboard({
                 <BillingLedger
                   ledger={ledger}
                   credits={profile.credits}
+                  onViewLeads={() => handleViewChange("inbox")}
                 />
               )}
             </div>
@@ -333,32 +377,26 @@ function BuilderHeader({
   onSignOut: () => void;
 }) {
   return (
-    <header className="border-b border-lot-line bg-lot-chalk">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 lg:px-8">
-        <Link
-          href="/"
-          aria-label="LotFoundry home"
-          className="shrink-0 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink"
-        >
-          <BrandLockup className="h-7 w-auto" />
-        </Link>
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="hidden min-w-0 truncate text-sm text-lot-stone sm:block">{identity}</span>
+    <SiteHeader
+      width="max-w-6xl"
+      actions={
+        <>
+          <span className="hidden min-w-0 max-w-48 truncate text-sm text-lot-stone xl:block">{identity}</span>
           <AccountMenu
             displayName={displayName}
             roleLabel="Builder"
             onSignOut={onSignOut}
             tone="light"
           />
-        </div>
-      </div>
-    </header>
+        </>
+      }
+    />
   );
 }
 
 const CHECKOUT_RETURN_COPY: Record<
   BuilderCheckoutReturn["kind"],
-  Record<CheckoutReturnState["status"], string>
+  Record<"confirming" | "confirmed" | "delayed", string>
 > = {
   lead_unlock: {
     confirming: "Payment received. Confirming your unlock with Stripe…",
@@ -380,11 +418,16 @@ const CHECKOUT_RETURN_COPY: Record<
  * colour alone.
  */
 function CheckoutReturnNotice({ state }: { state: CheckoutReturnState }) {
-  const message = CHECKOUT_RETURN_COPY[state.target.kind][state.status];
+  const { status } = state;
+  const message = status === "refund_requested"
+    ? "The lead was unavailable. Stripe has accepted your refund. Check your payment method for the credit."
+    : status === "refund_needs_review"
+      ? "The lead was unavailable and your refund needs review. Contact support for help."
+      : CHECKOUT_RETURN_COPY[state.target.kind][status];
   const tone =
     state.status === "confirmed"
       ? "border-status-eligible/30 bg-status-eligible-soft text-status-eligible"
-      : state.status === "delayed"
+      : state.status === "delayed" || state.status === "refund_needs_review"
         ? "border-status-review/30 bg-status-review-soft text-status-review"
         : "border-lot-line bg-lot-surface text-lot-ink";
   const Icon = state.status === "confirmed" ? CheckCircle2 : Clock;

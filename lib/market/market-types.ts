@@ -116,4 +116,4 @@ export interface MarketLocation {
   /** Two-letter state, e.g. "WA". */
   state?: string;
 }
-import type { DataEvidence } from "@/lib/data-evidence";
+import type { DataEvidence } from "../data-evidence";

@@ -1,7 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { parcelPresets } from "@/lib/feasibility";
 import FindStep from "./FindStep";
 
 vi.mock("@/lib/auth-context", () => ({
@@ -24,58 +23,13 @@ describe("FindStep", () => {
     onReveal: vi.fn(),
   };
 
-  it("renders demo lots within a group and allows clicking to select", async () => {
-    const user = userEvent.setup();
-    const onPresetSelect = vi.fn();
-    render(<FindStep {...defaultProps} onPresetSelect={onPresetSelect} />);
-
-    const group = screen.getByRole("radiogroup", { name: "Demo lots" });
-    expect(group).toBeInTheDocument();
-
-    const seattleButton = screen.getByRole("radio", { name: parcelPresets[0].city.split(",")[0] });
-    expect(seattleButton).toHaveAttribute("aria-checked", "false");
-    expect(seattleButton).toHaveAttribute("tabindex", "0");
-
-    await user.click(seattleButton);
-    expect(onPresetSelect).toHaveBeenCalledWith(parcelPresets[0].id);
-  });
-
-  it("supports roving tabindex and arrow-key navigation across demo lots", async () => {
-    const user = userEvent.setup();
-    const onPresetSelect = vi.fn();
-    const { rerender } = render(
-      <FindStep
-        {...defaultProps}
-        selectedPresetId={parcelPresets[0].id}
-        onPresetSelect={onPresetSelect}
-      />,
-    );
-
-    const firstButton = screen.getByRole("radio", { name: parcelPresets[0].city.split(",")[0] });
-    const secondButton = screen.getByRole("radio", { name: parcelPresets[1].city.split(",")[0] });
-
-    expect(firstButton).toHaveAttribute("aria-checked", "true");
-    expect(firstButton).toHaveAttribute("tabindex", "0");
-    expect(secondButton).toHaveAttribute("aria-checked", "false");
-    expect(secondButton).toHaveAttribute("tabindex", "-1");
-
-    firstButton.focus();
-    expect(firstButton).toHaveFocus();
-
-    await user.keyboard("{ArrowRight}");
-    expect(onPresetSelect).toHaveBeenCalledWith(parcelPresets[1].id);
-
-    // Simulate state update
-    rerender(
-      <FindStep
-        {...defaultProps}
-        selectedPresetId={parcelPresets[1].id}
-        onPresetSelect={onPresetSelect}
-      />,
-    );
-    expect(secondButton).toHaveAttribute("aria-checked", "true");
-    expect(secondButton).toHaveAttribute("tabindex", "0");
-    expect(firstButton).toHaveAttribute("tabindex", "-1");
+  it("offers only the San Diego example, not out-of-market demo lots", () => {
+    render(<FindStep {...defaultProps} />);
+    expect(screen.queryByRole("radiogroup", { name: "Demo lots" })).not.toBeInTheDocument();
+    for (const city of ["Seattle", "Portland", "Austin"]) {
+      expect(screen.queryByRole("button", { name: new RegExp(city) })).not.toBeInTheDocument();
+    }
+    expect(screen.getByRole("button", { name: "See a San Diego example" })).toBeInTheDocument();
   });
 
   it("shows 'See a San Diego example' when the input is empty, selects coyote-brush, and calls onReveal", async () => {
@@ -94,7 +48,7 @@ describe("FindStep", () => {
 
     expect(
       screen.getByText(
-        /We only use your address to fetch lot geometry and zoning rules\. We don't save your address or contact you unless you create an account\./i,
+        /Enter an address to look up available parcel and zoning information/i,
       ),
     ).toBeInTheDocument();
 
@@ -124,24 +78,7 @@ describe("FindStep", () => {
     expect(onReveal).toHaveBeenCalledTimes(1);
   });
 
-  it("names a demo lot picked from the list instead of promising San Diego", async () => {
-    const user = userEvent.setup();
-    const onReveal = vi.fn();
-    const onPresetSelect = vi.fn();
-    const { rerender } = render(
-      <FindStep {...defaultProps} selectedPresetId="oak-street" onPresetSelect={onPresetSelect} onReveal={onReveal} />,
-    );
-    await user.click(screen.getByRole("radio", { name: "Portland" }));
-    rerender(
-      <FindStep {...defaultProps} selectedPresetId={onPresetSelect.mock.calls[0][0]} onPresetSelect={onPresetSelect} onReveal={onReveal} />,
-    );
-
-    await user.click(screen.getByRole("button", { name: "See the Portland example" }));
-    expect(onPresetSelect).toHaveBeenCalledTimes(1);
-    expect(onReveal).toHaveBeenCalledTimes(1);
-  });
-
-  it("changes CTA to 'Check my address' when text is typed and submits the typed query", async () => {
+  it("changes CTA to 'Check my lot' when text is typed and submits the typed query", async () => {
     const user = userEvent.setup();
     const onReveal = vi.fn();
     const onSubmitText = vi.fn();
@@ -150,9 +87,23 @@ describe("FindStep", () => {
     const input = screen.getByRole("searchbox", { name: /search property address/i });
     await user.type(input, "5124 35th St, San Diego, CA");
 
-    const cta = screen.getByRole("button", { name: "Check my address" });
+    const cta = screen.getByRole("button", { name: "Check my lot" });
     await user.click(cta);
     expect(onSubmitText).toHaveBeenCalledWith("5124 35th St, San Diego, CA");
     expect(onReveal).not.toHaveBeenCalled();
+  });
+
+  it("disables typed address submission while parcelLoading is true", async () => {
+    const user = userEvent.setup();
+    render(<FindStep {...defaultProps} parcelLoading />);
+
+    const demoCta = screen.getByRole("button", { name: "See a San Diego example" });
+    expect(demoCta).toBeEnabled();
+
+    await user.type(
+      screen.getByRole("searchbox", { name: /search property address/i }),
+      "5124 35th St, San Diego, CA",
+    );
+    expect(screen.getByRole("button", { name: "Check my lot" })).toBeDisabled();
   });
 });

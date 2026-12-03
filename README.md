@@ -176,7 +176,7 @@ and does not grant redistribution or commercial use.
 
 ## Global Invariants
 - Deterministic feasibility calculation: zoning, setbacks, and financial formulas must remain purely mathematical and deterministic; AI outputs cannot override arithmetic calculations.
-- Design system strictness: ground is Chalk (#F5F5F0), primary ink is Carbon (#161616), signal is Orange (#FF5B24). Never use orange text on chalk.
+- Design system strictness: ground is Chalk (#F5F5F0), primary ink is Carbon (#161616), signal is Orange (#E56330). Never use orange text on chalk.
 - Auth & Consent invariants: photo uploads and marketing leads require explicit opt-in consent receipts versioned per legal consent standards.
 
 ## Global Side Effects

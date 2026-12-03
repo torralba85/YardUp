@@ -56,6 +56,7 @@ export default function BuildersPanel({
   const { user } = useAuth();
   const [builders, setBuilders] = useState<BuilderDirectoryProfile[] | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [authOpen, setAuthOpen] = useState(false);
   const hasTrackedParcelRef = useRef<string | null>(null);
 
@@ -80,6 +81,7 @@ export default function BuildersPanel({
     // branch renders or a re-fetch begins (mirrors the URL-hydration pattern).
     /* eslint-disable-next-line react-hooks/set-state-in-effect */
     setBuilders(null);
+    setLoadError(false);
     if (!user) return;
     fetchActiveBuilders()
       .then((all) => {
@@ -94,7 +96,7 @@ export default function BuildersPanel({
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, reloadNonce]);
 
   const loading = Boolean(user) && builders === null;
   const matched = builders ? getMatchedBuilders(builders, { city: parcelCity, state: parcelState, county: parcelCounty }) : [];
@@ -112,11 +114,14 @@ export default function BuildersPanel({
 
       {!user ? (
         <div className="flex flex-col items-center gap-3 rounded-none border border-lot-line bg-lot-chalk p-6 text-center">
+          {/* Guests get one action, "Connect with builders" below: the form keeps
+              what they type and asks them to sign in when they send. A second
+              primary "Sign in" button here competed with it (2026-11-27 audit). */}
           <p className="lf-body-sm text-lot-stone">
-            Sign in to see the builders who serve your area and send them your concept.
+            Fill in the short form below and sign in when you send it. It&apos;s free, and what you type is kept.
           </p>
-          <Button variant="primary" onClick={() => setAuthOpen(true)}>
-            Sign in to see matched builders
+          <Button variant="ghost" size="sm" onClick={() => setAuthOpen(true)} className="text-lot-orange-ink underline underline-offset-4 hover:bg-transparent hover:text-lot-ink">
+            Already have an account? Sign in to see matched builders
           </Button>
         </div>
       ) : loading ? (
@@ -125,21 +130,39 @@ export default function BuildersPanel({
           aria-busy="true"
           className="flex items-center justify-center gap-2 rounded-none border border-lot-line bg-lot-chalk p-6 text-sm text-lot-stone"
         >
-          <span className="block h-4 w-4 motion-safe:animate-spin rounded-full border-2 border-lot-line border-t-lot-orange" />
+          <span aria-hidden="true" className="block h-4 w-4 motion-safe:animate-spin rounded-full border-2 border-lot-line border-t-lot-orange" />
           Finding builders near you…
         </div>
       ) : noneMatched ? (
-        <div className="rounded-none border border-lot-line bg-lot-surface p-6 text-center">
+        <div
+          role={loadError ? "alert" : "status"}
+          aria-live={loadError ? undefined : "polite"}
+          className="rounded-none border border-lot-line bg-lot-surface p-6 text-center"
+        >
           <p className="text-sm font-semibold text-lot-ink">
-            No {partnerName ? "LotFoundry " : ""}builders are registered for {parcelCity} yet.
+            {loadError
+              ? "Couldn't load registered builders."
+              : `No ${partnerName ? "LotFoundry " : ""}builders are registered for ${parcelCity} yet.`}
           </p>
           <p className="lf-body-sm mt-1 text-lot-stone">
             {loadError
-              ? "We couldn't load the builder network — check your connection and try again."
+              ? "Check your connection and try loading the directory again."
               : partnerName
                 ? `You can send your project to ${partnerName}, an independent contractor-matching service that serves this area.`
-                : "The network is growing. Save your concept and check back; we'll match you as builders join."}
+                : "Use your Certificate brief and 12-item scope checklist to compare quotes from any local contractor, or save this concept and check back as builders join."}
           </p>
+          {loadError ? (
+            <div className="mt-4">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setReloadNonce((n) => n + 1)}
+              >
+                Try again
+              </Button>
+            </div>
+          ) : null}
         </div>
       ) : (
         <>
@@ -151,7 +174,7 @@ export default function BuildersPanel({
             {matched.map((b) => (
               <li key={b.id} className="rounded-none border border-lot-line bg-lot-chalk p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-sm font-semibold text-lot-ink">{b.companyName}</span>
+                  <span className="min-w-0 break-words text-sm font-semibold text-lot-ink">{b.companyName}</span>
                   {b.licensed ? (
                     <StatusChip status="clear" label="License provided" size="sm" className="shrink-0" />
                   ) : null}
@@ -160,7 +183,7 @@ export default function BuildersPanel({
                   {(b.serviceAreas || []).slice(0, 3).map((area) => (
                     <span
                       key={area.key}
-                      className="inline-flex items-center gap-1 rounded-none border border-lot-line bg-lot-surface px-1.5 py-0.5 font-sans text-[10px] text-lot-stone"
+                      className="inline-flex items-center gap-1 rounded-none border border-lot-line bg-lot-surface px-1.5 py-0.5 font-sans text-[11px] text-lot-stone"
                     >
                       <MapPin size={10} aria-hidden />
                       {area.scope === "state" ? "Entire state" : area.county ? `${area.county} County` : area.city}, {area.state}

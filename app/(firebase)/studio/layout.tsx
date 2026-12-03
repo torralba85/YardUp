@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StudioOfferSummary } from "@/components/studio/StudioOfferSummary";
-import { SITE_NAME } from "@/lib/site-identity";
+import { SITE_NAME, SOFTWARE_APPLICATION_JSON_LD } from "@/lib/site-identity";
+
+const studioJsonLd = {
+  "@context": "https://schema.org",
+  ...SOFTWARE_APPLICATION_JSON_LD,
+};
 
 // Matches the page's H1, "ADU Feasibility Studio", so the title leads with ADU.
 const title = "ADU Feasibility Studio: Your Lot in 3D | LotFoundry";
 const description =
-  "Place an ADU on your lot in 3D, snap it inside the modeled setbacks, and see estimated rent, build cost and payback. Try a sample lot without an account.";
+  "Place an ADU on your lot in 3D, snap it inside the modeled setbacks and see a free rent range. The $29 certificate adds build cost, net income and payback.";
 
 /**
  * Studio metadata.
@@ -49,16 +54,20 @@ export default function StudioLayout({
   // a second scroll that slid the Studio's top controls out of view.
   return (
     <div className="bg-lot-ground-dark lg:[--studio-guide-bar:3rem]">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(studioJsonLd) }}
+      />
       {children}
       <section
         data-testid="studio-overview"
         aria-labelledby="studio-overview-heading"
-        className="border-t border-lot-line bg-lot-chalk text-lot-ink lg:relative lg:z-(--z-index-sheet) lg:ml-[248px] lg:h-(--studio-guide-bar)"
+        className="border-t border-lot-line bg-lot-chalk pb-[env(safe-area-inset-bottom,0px)] text-lot-ink lg:relative lg:z-(--z-index-sheet) lg:ml-[248px] lg:h-(--studio-guide-bar) lg:pb-0"
       >
         <details className="group lg:h-full">
-          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-6 px-[4.5%] py-3 hover:bg-lot-line/25 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-lot-orange-ink lg:h-full lg:min-h-0 lg:py-0 [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-6 px-[4.5%] py-3 hover:bg-lot-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-lot-orange-ink lg:h-full lg:min-h-0 lg:py-0 [&::-webkit-details-marker]:hidden">
             <div className="min-w-0 lg:flex lg:items-baseline lg:gap-3">
-              <p className="lf-kicker-dense text-lot-stone">Planning guide &amp; methodology</p>
+              <p className="lf-kicker text-lot-stone">Planning guide &amp; methodology</p>
               <h1
                 id="studio-overview-heading"
                 className="font-display text-lg font-medium tracking-[-0.025em] text-pretty lg:text-base"
@@ -73,14 +82,15 @@ export default function StudioLayout({
               +
             </span>
           </summary>
-          <div className="border-t border-lot-line px-[4.5%] py-8 lg:absolute lg:inset-x-0 lg:bottom-full lg:max-h-[min(70dvh,560px)] lg:overflow-y-auto lg:bg-lot-chalk">
-            <div className="grid max-w-[1200px] gap-6 text-pretty text-sm leading-6 text-lot-stone xl:grid-cols-2">
+          <div className="overscroll-contain border-t border-lot-line px-[4.5%] py-8 lg:absolute lg:inset-x-0 lg:bottom-full lg:max-h-[min(70dvh,560px)] lg:overflow-y-auto lg:bg-lot-chalk">
+            <div className="grid max-w-[1200px] gap-6 text-pretty text-sm leading-6 text-lot-ink xl:grid-cols-2">
               <div>
                 <h2 className="font-display text-lg font-medium text-lot-ink">What the address check covers</h2>
                 <p className="mt-2">
-                  Search an address or open the sample parcel, place a modeled ADU, and compare
-                  estimated build cost, rent, payback, setbacks and lot coverage. Change the unit
-                  dimensions and assumptions to compare a smaller or larger project before ordering plans.
+                  Search an address or open the sample parcel, place a modeled ADU, and see whether
+                  it fits the modeled setbacks, plus an estimated rent range. Change the unit
+                  dimensions to compare a smaller or larger project. The paid Certificate adds build
+                  cost, net income, payback and financing for your lot.
                   Parcel and zoning coverage varies by location; finding an address does not mean every
                   local rule or property record is available.
                 </p>
@@ -113,19 +123,19 @@ export default function StudioLayout({
               aria-label="Studio resources"
               className="mt-6 flex flex-wrap gap-x-5 gap-y-3 text-sm font-semibold"
             >
-              <Link href="/sample-certificate/san-diego" prefetch={false} className="inline-flex min-h-11 items-center text-lot-orange-ink underline underline-offset-4">
+              <Link href="/sample-certificate/san-diego" prefetch={false} className="inline-flex min-h-11 items-center text-lot-orange-ink underline underline-offset-4 motion-safe:transition-colors hover:text-lot-ink">
                 Sample certificate
               </Link>
-              <Link href="/adu/how-we-estimate" prefetch={false} className="inline-flex min-h-11 items-center text-lot-orange-ink underline underline-offset-4">
+              <Link href="/adu/how-we-estimate" prefetch={false} className="inline-flex min-h-11 items-center text-lot-orange-ink underline underline-offset-4 motion-safe:transition-colors hover:text-lot-ink">
                 Cost and rent methodology
               </Link>
-              <Link href="/adu/ca" className="inline-flex min-h-11 items-center text-lot-orange-ink underline underline-offset-4">
+              <Link href="/adu/ca" className="inline-flex min-h-11 items-center text-lot-orange-ink underline underline-offset-4 motion-safe:transition-colors hover:text-lot-ink">
                 California ADU rules
               </Link>
-              <Link href="/about" className="inline-flex min-h-11 items-center text-lot-orange-ink underline underline-offset-4">
+              <Link href="/about" className="inline-flex min-h-11 items-center text-lot-orange-ink underline underline-offset-4 motion-safe:transition-colors hover:text-lot-ink">
                 About LotFoundry
               </Link>
-              <Link href="/help" className="inline-flex min-h-11 items-center text-lot-orange-ink underline underline-offset-4">
+              <Link href="/help" className="inline-flex min-h-11 items-center text-lot-orange-ink underline underline-offset-4 motion-safe:transition-colors hover:text-lot-ink">
                 Help
               </Link>
             </nav>

@@ -45,7 +45,8 @@ describe("adu content helpers", () => {
     expect(stateCostUrl()).toBe("https://lotfoundry.net/adu/ca/cost");
   });
 
-  it("instruments mid-page, end-of-page, and calculator CTAs as separate events", () => {
+  it("instruments top, mid-page, end-of-page, and calculator CTAs as separate events", () => {
+    expect(aduCtaEvent("top")).toBe("adu_cta_top");
     expect(aduCtaEvent("mid")).toBe("adu_cta_mid");
     expect(aduCtaEvent("end")).toBe("adu_cta_end");
     expect(aduCtaEvent("calculator")).toBe("adu_cta_calculator");
@@ -115,18 +116,29 @@ describe("adu cost pages", () => {
     }
   });
 
-  it("titles the San Diego guide for rules now that cost has its own page", () => {
+  it("titles City of San Diego and Unincorporated San Diego County distinctly to avoid cannibalization", () => {
     const sanDiego = getCity("ca", "san-diego");
-    const title = String(sanDiego && buildCityMetadata(sanDiego).title);
-    expect(title).toBe("ADU Rules in San Diego, CA (2026): Size, Setbacks & Permits");
-    expect(sanDiego?.h1).toBeUndefined();
+    const county = getCity("ca", "san-diego-county");
+    const cityTitle = String(sanDiego && buildCityMetadata(sanDiego).title);
+    const countyTitle = String(county && buildCityMetadata(county).title);
+    expect(cityTitle).toBe("City of San Diego ADU Rules, Setbacks & Handbook (2026)");
+    expect(cityTitle.length).toBeLessThanOrEqual(60);
+    expect(sanDiego?.h1).toBe("City of San Diego ADU Rules (2026)");
     expect(String(sanDiego?.metaDescription).length).toBeLessThanOrEqual(160);
+    expect(countyTitle).toBe("Unincorporated San Diego County ADU Rules & Setbacks (2026)");
+    expect(countyTitle.length).toBeLessThanOrEqual(60);
+    expect(String(county?.metaDescription).length).toBeLessThanOrEqual(160);
+    expect(String(county?.metaDescription)).not.toContain("City of San Diego");
   });
 
   it("scopes the San Diego fire-zone setback to High and Very High zones, as SDMC 141.0302(b)(9) does", () => {
     const sanDiego = getCity("ca", "san-diego");
-    expect(JSON.stringify(sanDiego)).not.toMatch(/(?<!High (?:and|or) )(?<!High\/)Very High/);
+    // The source note quotes the narrower City guidance before stating the code.
+    const guideText = JSON.stringify({ ...sanDiego, glanceNote: undefined });
+    expect(guideText).not.toMatch(/(?<!High (?:and|or) )(?<!High\/)Very High/);
     expect(sanDiego?.metaDescription).toContain("outside High/Very High fire zones");
+    expect(sanDiego?.glanceNote?.text).toContain("both High and Very High zones");
+    expect(sanDiego?.glanceNote?.sources.map(({ url }) => url)).toContain("https://www.sandiego.gov/adu-jadu");
   });
 
   it("states the San Diego height threshold as the City does: over 16 feet, not 16 feet or taller", () => {

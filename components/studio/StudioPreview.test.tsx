@@ -2,29 +2,30 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { calculateFeasibility, defaultAduConfig, defaultFinancialAssumptions, getParcelById } from "@/lib/feasibility";
 import StudioPreview from "./StudioPreview";
-import { calculateScenarioFeasibility } from "@/lib/scenario-restoration";
+import { calculateScenarioFeasibility, defaultPose } from "@/lib/scenario";
 import EstimateSummaryPanel from "./EstimateSummaryPanel";
 import { SceneStatus } from "./SceneStatus";
-import { getScenePlacement } from "@/lib/site-fit";
-import { defaultPose } from "@/lib/scenario-design";
+import { getScenePlacement, getSnapToFitPose } from "@/lib/scene-placement";
+import { SAMPLE_LIVE_PARCEL } from "@/test/fixtures/live-parcel";
 
 const result = calculateFeasibility(getParcelById("coyote-brush"), defaultAduConfig, defaultFinancialAssumptions);
 
 describe("free certificate preview", () => {
-  it("shows rent range, build cost, annual net income, and payback unblurred while locking financed cash flow", () => {
+  it("shows the rent range while locking build cost, annual net income, payback and financed cash flow", () => {
     const onUnlock = vi.fn();
     const { container } = render(<EstimateSummaryPanel parcelName="San Diego demo" result={result}
       feasibilityStatus="review_needed" onGenerateReport={onUnlock} reportCtaLabel="Unlock certificate — $29" />);
     expect(screen.getByText("$2,335–$2,919")).toBeInTheDocument();
-    expect(screen.getByText("$231K–$289K")).toBeInTheDocument();
-    expect(screen.getByText("$19K /yr")).toBeInTheDocument();
-    expect(screen.getByText("13.3 yrs")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        /Estimated construction range\. Excludes site grading, utility trenching, municipal impact fees, and architectural soft costs\./i,
-      ),
-    ).toBeInTheDocument();
-    expect(container.querySelectorAll('[data-locked-metric="true"]')).toHaveLength(1);
+    expect(screen.queryByText("$231K–$289K")).not.toBeInTheDocument();
+    expect(screen.queryByText("$19K /yr")).not.toBeInTheDocument();
+    expect(screen.queryByText("13.3 yrs")).not.toBeInTheDocument();
+    const locked = container.querySelectorAll('[data-locked-metric="true"]');
+    expect(Array.from(locked, (tile) => tile.textContent)).toEqual([
+      expect.stringContaining("Build cost"),
+      expect.stringContaining("Annual net income"),
+      expect.stringContaining("Payback period"),
+      expect.stringContaining("Financed cash flow"),
+    ]);
     expect(screen.queryByText(/review needed/i)).not.toBeInTheDocument();
     expect(screen.getByText(/not permit approval or guaranteed income/i)).toBeInTheDocument();
     // The sample report sits beside the purchase decision, not only in the page footer.
@@ -33,10 +34,10 @@ describe("free certificate preview", () => {
     expect(onUnlock).toHaveBeenCalledTimes(1);
   });
 
-  it("renders '—' for payback period when annual net income is non-positive or payback is non-finite", () => {
+  it("keeps a non-finite payback out of the free preview", () => {
     const nonPositive = { ...result, annualNoi: 0, paybackYears: Number.POSITIVE_INFINITY };
     render(<StudioPreview result={nonPositive} onUnlock={vi.fn()} />);
-    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText("Payback period locked in the certificate")).toBeInTheDocument();
     expect(screen.queryByText(/Infinity/i)).not.toBeInTheDocument();
   });
 
@@ -61,6 +62,19 @@ describe("free certificate preview", () => {
     expect(screen.getByText("Setback conflict.")).toBeInTheDocument();
     expect(screen.queryByText("Modeled site fit details")).not.toBeInTheDocument();
     expect(screen.queryByText(/20 sf of modeled coverage/)).not.toBeInTheDocument();
+  });
+
+  it("keeps a geometric fit on a live lot as a check mark and carries the evidence caveat as text", () => {
+    const parcel = SAMPLE_LIVE_PARCEL;
+    const start = defaultPose(parcel, defaultAduConfig);
+    const pose = getSnapToFitPose(parcel, defaultAduConfig, start) ?? start;
+    const placement = getScenePlacement(parcel, defaultAduConfig, pose);
+    expect(placement.status).toBe("fits");
+    render(<SceneStatus analysisUnlocked={false} placement={placement} remainingCapacity={20} isProxy parcel={parcel} />);
+    const title = screen.getByText("Fits the estimated model");
+    expect(title).toHaveClass("text-lot-ink");
+    expect(screen.getByRole("status")).toHaveClass("border-lot-line");
+    expect(screen.getByText(/Fit is not zoning approval/)).toBeInTheDocument();
   });
 });
 

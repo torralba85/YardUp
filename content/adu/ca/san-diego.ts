@@ -9,6 +9,16 @@
  */
 import type { JurisdictionContent } from "@/lib/adu/types";
 
+const cityAduHandbook = {
+  label: "City of San Diego ADU handbook (Information Bulletin 400)",
+  url: "https://www.sandiego.gov/development-services/forms-publications/information-bulletins/400",
+};
+
+const cityAduOrdinance = {
+  label: "San Diego Municipal Code § 141.0302 (ADU regulations)",
+  url: "https://docs.sandiego.gov/municode/MuniCodeChapter14/Ch14Art01Division03.pdf",
+};
+
 export const sanDiego: JurisdictionContent = {
   state: "ca",
   stateName: "California",
@@ -17,10 +27,12 @@ export const sanDiego: JurisdictionContent = {
   county: "San Diego County",
   asOf: "2026-11-03",
   published: "2026-09-18",
-  // Rules-first title and H1 come from the shared template, like the other
-  // guides. Cost moved to `san-diego-cost.ts` (`/adu/ca/san-diego/cost`).
+  // Explicit "City of San Diego" title and H1 separate municipal-code rules
+  // (SDMC § 141.0302) from the Unincorporated San Diego County guide.
+  metaTitle: "City of San Diego ADU Rules, Setbacks & Handbook (2026)",
+  h1: "City of San Diego ADU Rules (2026)",
   metaDescription:
-    "City of San Diego ADU rules for 2026: 150 to 1,200 sq ft, no side or rear setback up to 16 ft outside High/Very High fire zones, coastal caveats, permits.",
+    "Find the City of San Diego ADU handbook, ordinance and permit steps. Check when zero setbacks apply outside High/Very High fire zones and the Coastal Zone.",
   coastalCallout:
     "The 2025 and 2026 amendments took effect outside the Coastal Zone only. If your property is inside it, you are still under the prior ordinance until the California Coastal Commission certifies the changes. Most ADU guides for San Diego miss this. Check whether your parcel is in the Coastal Zone before you rely on anything below.",
   setbackDiagram: {
@@ -30,8 +42,7 @@ export const sanDiego: JurisdictionContent = {
     tallRule: "4 ft side and rear",
   },
   introAnswer: [
-    "Enter your San Diego address and see what fits on your lot — buildable area, setbacks, a placed ADU in 3D, and what it costs against what it rents for.",
-    "San Diego is one of the more permissive ADU jurisdictions in California, with detached and attached ADUs from 150 to 1,200 sq ft, junior ADUs up to 500 sq ft, and a zero side-and-rear setback rule for units up to 16 feet tall outside designated High and Very High fire hazard zones.",
+    "Under San Diego Municipal Code § 141.0302 (administered by the City of San Diego Development Services Department), the City is one of the more permissive ADU jurisdictions in California, with detached and attached ADUs from 150 to 1,200 sq ft, junior ADUs up to 500 sq ft, and a zero side-and-rear setback rule for units up to 16 feet tall outside designated High and Very High fire hazard zones.",
   ],
   metaSizeNote: "150 to 1,200 sq ft",
   metaSetbackNote: "the zero-setback rule",
@@ -89,6 +100,13 @@ export const sanDiego: JurisdictionContent = {
       confidence: "secondary",
     },
   ],
+  glanceNote: {
+    text: "The City’s ADU/JADU guidance mentions the 4-foot minimum for Very High Fire Hazard Severity Zones. Outside the Coastal Zone, San Diego Municipal Code § 141.0302(b)(9)(C)(ii) and (D)(ii) requires at least 4 feet for interior side and rear setbacks in both High and Very High zones, regardless of ADU height. Confirm with Development Services whether fire-code rules require a larger setback.",
+    sources: [
+      { label: "City ADU/JADU guidance", url: "https://www.sandiego.gov/adu-jadu" },
+      cityAduOrdinance,
+    ],
+  },
   cityDiffers: [
     {
       heading: "What you can build in San Diego",
@@ -167,9 +185,10 @@ export const sanDiego: JurisdictionContent = {
         "Pull building permits, begin construction, and schedule required building, trade, and final inspections.",
     },
   ],
-  permitPortal: {
-    label: "City of San Diego ADU Information Bulletin 400",
-    url: "https://www.sandiego.gov/development-services/forms-publications/information-bulletins/400",
+  permitPortal: cityAduHandbook,
+  quickSources: {
+    heading: "City of San Diego ADU handbook and ordinance",
+    links: [cityAduHandbook, cityAduOrdinance],
   },
   faqs: [
     {
@@ -218,7 +237,7 @@ export const sanDiego: JurisdictionContent = {
         "It depends almost entirely on your lot and your build size, which is what the Studio is for. The inputs that decide it are buildable area after setbacks, build cost at your chosen size, and achievable rent for that size in your neighborhood.",
     },
   ],
-  neighbors: ["chula-vista", "escondido", "imperial-beach", "san-diego-county", "la-mesa"],
+  neighbors: ["chula-vista", "escondido", "imperial-beach", "san-diego-county", "la-mesa", "el-cajon"],
   sources: [
     {
       label: "City of San Diego Development Services — ADU / JADU Program",
@@ -232,10 +251,8 @@ export const sanDiego: JurisdictionContent = {
       label: "California Department of Housing and Community Development — ADU",
       url: "https://www.hcd.ca.gov/building-standards/adu",
     },
-    {
-      label: "San Diego Municipal Code § 141.0302 (ADU Regulations)",
-      url: "https://docs.sandiego.gov/municode/MuniCodeChapter14/Ch14Art01Division03.pdf",
-    },
+    cityAduHandbook,
+    cityAduOrdinance,
     {
       label: "San Diego Information Bulletin 501 (Fee Schedule for Construction Permits)",
       url: "https://www.sandiego.gov/development-services/forms-publications/information-bulletins/501",

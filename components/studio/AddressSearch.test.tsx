@@ -37,7 +37,7 @@ describe("AddressSearch", () => {
     render(<AddressSearch onSelect={vi.fn()} onSubmitText={vi.fn()} />);
 
     const input = screen.getByLabelText("Search property address");
-    expect(input).toHaveAttribute("placeholder", "Search property address…");
+    expect(input).toHaveAttribute("placeholder", "123 Main St, City, ST…");
   });
 
   it("keeps the embedded Search button nested inside the rounded-full input", () => {
@@ -320,5 +320,26 @@ describe("AddressSearch", () => {
       lng: -117.1611,
       formattedAddress: "555 Elm St, San Diego, CA, USA",
     });
+  });
+
+  it("fires onQueryChange on typing and clearing, and renders privacy note when enabled", async () => {
+    const user = userEvent.setup();
+    const onQueryChange = vi.fn();
+    render(<AddressSearch onSelect={vi.fn()} onQueryChange={onQueryChange} showPrivacyNote />);
+
+    expect(
+      screen.getByText(
+        /Enter an address to look up available parcel and zoning information/i,
+      ),
+    ).toBeInTheDocument();
+
+    expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
+
+    const input = screen.getByLabelText("Search property address");
+    await user.type(input, "512");
+    expect(onQueryChange).toHaveBeenLastCalledWith("512");
+
+    await user.clear(input);
+    expect(onQueryChange).toHaveBeenLastCalledWith("");
   });
 });

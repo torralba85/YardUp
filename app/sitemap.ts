@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { CANONICAL_ORIGIN } from "@/lib/canonical-origin";
 import { CURRENT_LEGAL_CONSENT } from "@/lib/legal-consent";
-import { laterDate } from "./sitemap-adu.xml/build-xml";
+import { laterDate, SEARCH_CONSOLE_AUDIT_UPDATED } from "@/lib/adu/dates";
 
 const baseUrl = CANONICAL_ORIGIN;
 
@@ -24,17 +24,18 @@ const baseUrl = CANONICAL_ORIGIN;
  * their published versions, or a later edit that kept the version.
  */
 const lastModified: Record<string, string> = {
-  "/": "2026-11-06",
-  "/studio": "2026-11-06",
-  "/about": "2026-11-06",
-  "/help": "2026-11-06",
-  "/feedback": "2026-11-06",
+  "/": SEARCH_CONSOLE_AUDIT_UPDATED,
+  "/can-i-build-a-backyard-home": SEARCH_CONSOLE_AUDIT_UPDATED,
+  "/studio": "2026-11-27",
+  "/about": "2026-11-26",
+  "/help": "2026-11-28",
+  "/feedback": "2026-11-28",
   // #362 added processors to both policies on 2026-11-03 without a new
-  // version, /privacy was retitled on 2026-11-06, and /terms added
-  // pre-approved municipal plan disclaimers on 2026-11-06. Version
-  // 2026-11-10 names the GreatBuildz referral partner in both.
+  // version, /privacy was retitled on 2026-11-06, /terms added pre-approved
+  // municipal plan disclaimers on 2026-11-06 and was retitled on 2026-11-16. Version
+  // 2026-12-03 names the GreatBuildz referral partner in both.
   "/privacy": laterDate(CURRENT_LEGAL_CONSENT.privacyVersion, "2026-11-06"),
-  "/terms": laterDate(CURRENT_LEGAL_CONSENT.termsVersion, "2026-11-06"),
+  "/terms": laterDate(CURRENT_LEGAL_CONSENT.termsVersion, "2026-11-16"),
 };
 
 export default function sitemap(): MetadataRoute.Sitemap {

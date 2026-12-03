@@ -3,17 +3,17 @@ import { mockTestOwnerAuth } from "./fixtures/studio-auth";
 
 const chalk = "rgb(245, 245, 240)";
 const carbon = "rgb(22, 22, 22)";
-const orange = "rgb(255, 91, 36)";
+const orange = "rgb(229, 99, 48)";
 const stone = "rgb(101, 101, 95)";
 
 test.describe("Project-wide A LOT MORE contract", () => {
   test("Studio gives the task action one signal-orange fill", async ({ page, isMobile }, testInfo) => {
     test.skip(isMobile, "Desktop rail and context header; mobile has its own journey contract");
-    await page.goto("/studio?parcel=oak-street");
+    await page.goto("/studio?parcel=oak-street", { waitUntil: "domcontentloaded" });
     const save = page.getByRole("button", { name: "Save this property — free account", exact: true });
     const certificate = page.getByRole("button", { name: "See what’s behind the numbers", exact: true });
     const signIn = page.getByRole("complementary", { name: "Studio navigation" })
-      .getByRole("button", { name: "Sign In", exact: true });
+      .getByRole("button", { name: "Sign in", exact: true });
     await expect(save).toHaveCSS("background-color", chalk);
     await expect(save).toHaveCSS("color", carbon);
     await expect(save).toHaveCSS("border-color", "rgb(101, 101, 95)");
@@ -23,8 +23,20 @@ test.describe("Project-wide A LOT MORE contract", () => {
     await expect(certificate).toHaveCSS("color", carbon);
     await save.focus();
     await expect(save).toBeFocused();
-    await expect(save).toHaveCSS("box-shadow", /rgb\(196, 55, 8\)/);
+    await expect(save).toHaveCSS("box-shadow", /rgb\(179, 67, 22\)/);
     await page.screenshot({ path: testInfo.outputPath("studio-color-hierarchy.png") });
+  });
+
+  test("landing header CTA uses chalk fill with carbon ink and does not duplicate orange on mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    const headerCta = page.locator("header").getByRole("link", { name: "Check my lot", exact: true });
+    await expect(headerCta).toBeVisible();
+    await expect(headerCta).toHaveCSS("background-color", chalk);
+    await expect(headerCta).toHaveCSS("color", carbon);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(headerCta).toBeHidden();
   });
 
   test("landing home target remains usable on narrow screens", async ({ page }) => {

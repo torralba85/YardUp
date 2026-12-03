@@ -34,7 +34,7 @@ export interface AduSource {
 export type AduConfidence = "primary" | "secondary" | "unverified";
 
 /** Where on a jurisdiction page a Studio CTA sits. */
-export type AduCtaPlacement = "mid" | "end" | "calculator";
+export type AduCtaPlacement = "top" | "mid" | "end" | "calculator";
 
 /**
  * Analytics event for a Studio CTA submission, separated by placement so
@@ -130,6 +130,8 @@ export interface JurisdictionContent {
   metaParkingNote: string;
   /** At-a-glance constraint table. Must differ between cities. */
   glance: AduGlanceRow[];
+  /** Source clarification shown directly under the at-a-glance table. */
+  glanceNote?: { text: string; sources: AduSource[] };
   /** The heart of the page: where this city differs. >= 400 words total. */
   cityDiffers: AduContentSection[];
   /** Cost and fees. Figures only with a sourced as-of date, else omitted. */
@@ -140,6 +142,8 @@ export interface JurisdictionContent {
   processSteps: AduProcessStep[];
   /** The city's official ADU page or permit portal entry point. */
   permitPortal: AduSource;
+  /** Official resources that answer the guide's main question near the top of the page. */
+  quickSources?: { heading: string; links: AduSource[] };
   /**
    * Prominent overlay warning, e.g. the Coastal Zone amendment carve-out.
    * Rendered as a callout directly after the at-a-glance table. Omit when

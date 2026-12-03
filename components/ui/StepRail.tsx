@@ -64,7 +64,7 @@ function RevenueMark({ tone = "light" }: { tone?: "light" | "dark" }) {
     <span
       aria-hidden
       className={cn(
-        "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full font-sans text-[10px] font-bold tabular-nums",
+        "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full font-sans text-[11px] font-bold tabular-nums",
         tone === "dark"
           ? "bg-lot-surface-dark text-lot-chalk"
           : "bg-lot-surface text-lot-ink",
@@ -126,7 +126,7 @@ export function StepRail({ steps, onSelect, className, ...aria }: StepNavProps) 
               "group flex min-h-11 items-center gap-3 rounded-control px-2.5 py-2 text-left motion-safe:transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-chalk focus-visible:ring-offset-2 focus-visible:ring-offset-lot-ink",
               step.state === "current" && "bg-lot-surface-dark",
               !locked && step.state !== "current" && "hover:bg-lot-surface-dark/60",
-              locked && "cursor-not-allowed opacity-55",
+              locked && "cursor-not-allowed opacity-65",
             )}
           >
             <StepDot step={step} index={index} />

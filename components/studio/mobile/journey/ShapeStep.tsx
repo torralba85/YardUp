@@ -13,7 +13,8 @@ import {
   type ExteriorFinish,
   type FeasibilityResult,
 } from "@/lib/feasibility";
-import { rentRangeLabel } from "../../StudioPreview";
+import { discloseFeasibility } from "@/lib/feasibility-disclosure";
+import { formatNumber } from "@/lib/intl-format";
 import { MoneyFigure } from "@/components/ui/MoneyFigure";
 import { Button } from "@/components/ui/Button";
 
@@ -44,7 +45,7 @@ export interface ShapeStepProps {
   scene: ReactNode;
   /** Open the advanced fine-tune drawer (progressive disclosure). */
   onFineTune: () => void;
-  /** The one primary action: move on to the feasibility check. */
+  /** The one primary action: move on to the Certificate step. */
   onContinue: () => void;
 }
 
@@ -64,6 +65,7 @@ export default function ShapeStep({
   onFineTune,
   onContinue,
 }: ShapeStepProps) {
+  const disclosure = discloseFeasibility(result, certificateUnlocked);
   const sizes=useRef<(HTMLButtonElement|null)[]>([]);
   const finishes=useRef<(HTMLButtonElement|null)[]>([]);
   return (
@@ -98,13 +100,13 @@ export default function ShapeStep({
                 aria-checked={selected}
                 onClick={() => onConfigChange(configForFootprint(option.footprint, config))}
                 className={`flex min-h-24 items-center gap-3 rounded-control border px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink focus-visible:ring-offset-2 ${
-                  selected ? "border-lot-ink bg-lot-ink text-lot-chalk" : "border-lot-line bg-lot-chalk text-lot-ink hover:border-lot-stone"
+                  selected ? "border-lot-ink bg-lot-ink text-lot-chalk" : "border-lot-stone bg-lot-chalk text-lot-ink hover:border-lot-ink"
                 }`}
               >
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2 font-semibold">{option.title}{selected && <Check size={14} aria-hidden="true" />}</span>
                   <span className={`mt-1 block text-xs leading-5 ${selected ? "text-lot-stone-on-dark" : "text-lot-stone"}`}>
-                    {option.footprint.toLocaleString()} ft², {preset.width} × {preset.length} ft<br />{option.blurb}
+                    {formatNumber(option.footprint)}&nbsp;ft², {preset.width}&nbsp;×&nbsp;{preset.length}&nbsp;ft<br />{option.blurb}
                   </span>
                 </span>
                 <FootprintDiagram width={preset.width} length={preset.length} />
@@ -113,7 +115,7 @@ export default function ShapeStep({
           })}
         </div>
 
-        <div className="mt-4 grid grid-cols-3 items-end gap-2" aria-label="Exact ADU dimensions">
+        <div role="group" className="mt-4 grid grid-cols-3 items-end gap-2" aria-label="Exact ADU dimensions">
           <NumericField label="Width (ft)" value={config.width} min={1} max={Math.min(80,2000/config.length)} onChange={width=>onConfigChange({...config,width,footprint:width*config.length})}/>
           <NumericField label="Length (ft)" value={config.length} min={1} max={Math.min(80,2000/config.width)} onChange={length=>onConfigChange({...config,length,footprint:config.width*length})}/>
           <NumericField label="Wall height (ft)" value={config.height} min={1} max={30} onChange={height=>onConfigChange({...config,height})}/>
@@ -155,7 +157,7 @@ export default function ShapeStep({
 
         <div className="mt-5 flex items-center justify-between gap-3 border-t border-lot-line pt-4">
           <p className="text-xs text-lot-stone">Projected rent / mo</p>
-          {certificateUnlocked ? <MoneyFigure value={result.monthlyRent} animate size="inline" tone="onLight" /> : <p className="font-display text-lg font-semibold tabular-nums text-lot-ink">{rentRangeLabel(result)}</p>}
+          {disclosure.unlocked ? <MoneyFigure value={disclosure.result.monthlyRent} animate size="inline" tone="onLight" /> : <p className="font-display text-lg font-semibold tabular-nums text-lot-ink">{disclosure.rentLabel}</p>}
         </div>
 
         <button
@@ -163,7 +165,7 @@ export default function ShapeStep({
           onClick={onFineTune}
           className="mt-5 inline-flex min-h-11 items-center gap-2 self-start rounded-control px-3 text-sm font-semibold text-lot-orange-ink hover:bg-lot-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink focus-visible:ring-offset-2"
         >
-          <SlidersHorizontal size={15} />
+          <SlidersHorizontal size={15} aria-hidden="true" />
           Fine-tune dimensions &amp; assumptions
         </button>
 
@@ -176,7 +178,7 @@ export default function ShapeStep({
             rightIcon={<ArrowRight size={16} />}
             onClick={onContinue}
           >
-            Check feasibility
+            See your Certificate
           </Button>
         </div>
       </div>

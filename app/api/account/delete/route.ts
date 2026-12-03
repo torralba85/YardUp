@@ -2,7 +2,9 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getAuth } from "firebase-admin/auth";
 import { FieldValue } from "firebase-admin/firestore";
 import { requireApiAuth } from "@/lib/server/api-auth";
+import { pseudonymizePurchaseRecords } from "@/lib/server/deleted-account-purchases";
 import { getAdminApp, getAdminDb } from "@/lib/server/firebase-admin";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 
 /** Run on the Node.js runtime: the Admin SDK is not Edge-compatible. */
 export const runtime = "nodejs";
@@ -37,6 +39,14 @@ export async function POST(request: NextRequest) {
   const auth = await requireApiAuth(request);
   if (auth instanceof NextResponse) return auth;
   const { uid } = auth;
+
+  const limited = checkRateLimit(request, {
+    namespace: "account-delete",
+    limit: 5,
+    windowMs: 60_000,
+    clientKey: uid,
+  });
+  if (limited) return limited;
 
   try {
     const db = getAdminDb();
@@ -114,6 +124,10 @@ export async function POST(request: NextRequest) {
         db.collection("studioScenarioLeads").where("email", "==", verifiedEmail),
       );
     }
+
+    // Purchase records stay for accounting, tax and disputes, but without the
+    // email, property address or parcel detail (Privacy Policy §6).
+    await pseudonymizePurchaseRecords(db, uid);
 
     // Remove the builder profile before Auth deletion so a failure is retryable.
     await db.collection("builders").doc(uid).delete();

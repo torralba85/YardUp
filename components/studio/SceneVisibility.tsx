@@ -11,13 +11,15 @@ import {
   UtilityTrenchLine,
   utilityRunDistanceFt,
 } from "@/components/canvas/UtilityTrenchLine";
-import { buildSetbackEnvelope } from "@/lib/placement-validation";
+import type { ADUConfig, Parcel } from "@/lib/feasibility";
+import { buildSetbackEnvelope, type PlacementResult } from "@/lib/placement-validation";
 import { aduSetbacks } from "@/lib/adu-setbacks";
-import { buildExistingHouseSceneModel, rectangleCorners } from "@/lib/scene-model";
+import { buildExistingHouseSceneModel, rectangleCorners, type Pose2D } from "@/lib/scene-model";
 import {
   registerSitePlanCapture,
   setUtilityAnchor,
   setUtilityEstimate,
+  setUtilityParcelKey,
   useStudioEnhancements,
 } from "@/lib/studio-enhancements-store";
 import { exportOrthographicView } from "@/utils/canvas/exportOrthographicView";
@@ -30,9 +32,26 @@ import { COLOR } from "@/lib/design-tokens";
  * means they share the Studio's coordinate system and never need a second 3D
  * renderer.
  */
-export function SceneVisibility({ utilityMode = false }: { utilityMode?: boolean }) {
+export function SceneVisibility({
+  utilityMode = false,
+  parcel = null,
+  config = null,
+  pose = null,
+  placement = null,
+}: {
+  utilityMode?: boolean;
+  parcel?: Parcel | null;
+  config?: ADUConfig | null;
+  pose?: Pose2D | null;
+  placement?: PlacementResult | null;
+}) {
   const { gl, scene, setFrameloop, invalidate, get } = useThree();
-  const { parcel, config, pose, placement, utilityAnchor } = useStudioEnhancements();
+  const { utilityAnchor } = useStudioEnhancements();
+  const parcelKey = parcel ? `${parcel.address}|${parcel.city}` : null;
+
+  useEffect(() => {
+    setUtilityParcelKey(parcelKey);
+  }, [parcelKey]);
 
   useEffect(() => {
     const previous = get().frameloop;
@@ -139,6 +158,41 @@ export function SceneVisibility({ utilityMode = false }: { utilityMode?: boolean
     setUtilityAnchor({ x: event.point.x, y: 0.3, z: event.point.z });
     invalidate();
   };
+
+  useEffect(() => {
+    const housePose = house?.pose;
+    const houseWidth = house?.footprint.width;
+    const houseDepth = house?.footprint.depth;
+    if (!utilityMode || !housePose || !houseWidth || !houseDepth) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key !== "u" && event.key !== "U") return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const halfW = houseWidth / 2;
+      const halfD = houseDepth / 2;
+      const clampedX = pose
+        ? Math.max(housePose.x - halfW, Math.min(housePose.x + halfW, pose.x))
+        : housePose.x;
+      const z = pose && pose.z < housePose.z
+        ? housePose.z - halfD
+        : housePose.z + halfD;
+      setUtilityAnchor({ x: clampedX, y: 0.3, z });
+      invalidate();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [house, invalidate, pose, utilityMode]);
 
   return (
     <>

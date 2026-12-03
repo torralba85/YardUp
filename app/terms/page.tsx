@@ -1,11 +1,35 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPageShell, LegalSection } from "@/components/legal/LegalPageShell";
+import { CANONICAL_ORIGIN } from "@/lib/canonical-origin";
 import { pageOpenGraph } from "@/lib/og-images";
+import { ORGANIZATION_JSON_LD } from "@/lib/site-identity";
 
-const title = "Terms & Conditions | LotFoundry";
+const title = "Terms & Conditions: Studio, Payments & AI | LotFoundry";
 const description =
   "Read the LotFoundry Terms & Conditions covering the feasibility studio, AI features, marketplace, payments, estimates, and acceptable use.";
+const termsUrl = `${CANONICAL_ORIGIN}/terms`;
+const termsJsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": `${termsUrl}#webpage`,
+      url: termsUrl,
+      name: "Terms & Conditions",
+      description,
+      isPartOf: { "@id": `${CANONICAL_ORIGIN}/#website` },
+      about: { "@id": ORGANIZATION_JSON_LD["@id"] },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: `${CANONICAL_ORIGIN}/` },
+        { "@type": "ListItem", position: 2, name: "Terms & Conditions", item: termsUrl },
+      ],
+    },
+  ],
+};
 
 export const metadata: Metadata = {
   title,
@@ -14,11 +38,11 @@ export const metadata: Metadata = {
   openGraph: pageOpenGraph({ title, description, url: "/terms" }),
 };
 
-const linkClass = "font-medium text-lot-orange-ink underline";
+const linkClass = "font-medium text-lot-orange-ink underline motion-safe:transition-colors hover:text-lot-ink";
 
 function SupportEmail() {
   return (
-    <a href="mailto:support@lotfoundry.net" className={linkClass}>
+    <a href="mailto:support@lotfoundry.net" translate="no" className={linkClass}>
       support@lotfoundry.net
     </a>
   );
@@ -34,8 +58,12 @@ export default function TermsPage() {
   return (
     <LegalPageShell
       title="Terms & Conditions"
-      kicker="Effective November 10, 2026 · Version 2026-11-10"
+      kicker="Effective December 3, 2026 · Version 2026-12-03"
     >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(termsJsonLd).replace(/</g, "\\u003c") }}
+      />
       <LegalSection title="1. Who We Are &amp; Acceptance">
         <p>
           These Terms &amp; Conditions (“Terms”) are a legally binding agreement between you (“you”
@@ -147,13 +175,16 @@ export default function TermsPage() {
 
       <LegalSection title="4. User Accounts &amp; Security">
         <p>
-          Some features, including saving scenarios, further address lookups, purchases, builder
-          accounts, and connection requests, require an account. You must provide true, accurate,
-          and complete information and keep it current. You are responsible for keeping your
+          Some features, including saving scenarios, further address lookups, builder accounts, and
+          connection requests, require an account. You can buy a Certificate on the web without one;
+          we then create a temporary guest session in your browser. To keep access on another device
+          or after clearing your browser data, save the Certificate to an account, or later sign in
+          with the verified email address you gave at checkout to recover it. You must provide true,
+          accurate, and complete information and keep it current. You are responsible for keeping your
           credentials confidential and for all activity under your account. Notify <SupportEmail />{" "}
           immediately of any unauthorized access. You may export your data or delete your account at
           any time in Settings or on our public{" "}
-          <Link href="/delete-account" className={linkClass}>
+          <Link href="/delete-account" prefetch={false} className={linkClass}>
             Delete Account
           </Link>{" "}
           page, which works without installing a mobile app.
@@ -182,6 +213,14 @@ export default function TermsPage() {
           If you experience a delivery defect or billing issue, contact <SupportEmail />. Demo
           environments may grant unlocks without payment; those carry no monetary value or ongoing
           entitlement.
+        </p>
+        <p>
+          <strong>Agent passes.</strong> A real estate agent may give you a code or link for a
+          complimentary Certificate for one listing. A pass works only for the property it names,
+          needs a free account to redeem, and may expire or run out after a set number of
+          redemptions. A complimentary Certificate is covered by these Terms like a paid one, has no
+          cash value, and cannot be exchanged or transferred. The agent is not our agent or partner,
+          and nothing the agent says changes these Terms.
         </p>
         <p>
           <strong>Chargebacks and reversed payments.</strong> If a payment is refunded, reversed, or
@@ -360,11 +399,26 @@ export default function TermsPage() {
           Parcel lot boundaries, zoning overlays, satellite imagery, terrain elevation, building
           footprints, fire hazard layers, and rental benchmarks are aggregated from third parties
           (including Regrid, ATTOM, Google Maps Platform, OpenStreetMap, Esri World Imagery, US Census
-          Bureau, USGS 3DEP, USA Structures, and state and municipal GIS services such as CAL FIRE).
+          Bureau, USGS 3DEP, USA Structures, Cesium and Cesium ion, and state and municipal GIS services
+          such as CAL FIRE). Rental benchmarks use HUD Fair Market Rents and may include RentCast
+          estimates when live rental data is available.
           Third-party data may be outdated, inaccurate, or misaligned. Algorithmic address candidate
           matching and zoning classification heuristics (including TypeSafe) are automated software
           interpretations. LotFoundry assumes no responsibility for spatial inaccuracies, unrecorded
           easements, private covenants, HOA restrictions, or utility access limitations.
+        </p>
+        <p>
+          Paid certificates may display county records supplied by Realie (Realie.ai) for your
+          certificate’s property. You can also request nearby recorded sales. Coverage and
+          reporting dates vary by county. An assessment reflects the county’s valuation for tax
+          purposes. One recorded price can cover several parcels. Verify figures with the assessor
+          or recorder before relying on them, and obtain a qualified appraisal if you need a
+          market valuation.
+        </p>
+        <p>
+          Use Realie records for property planning only. You may not use them to determine a
+          person’s eligibility for credit, insurance, employment, housing, or tenant screening,
+          or to compile a database for resale or redistribution.
         </p>
       </LegalSection>
 

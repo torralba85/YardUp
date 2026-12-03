@@ -39,7 +39,7 @@ Landing-local variables reference those globals. Non-CSS renderers import `COLOR
 |---|---|---|
 | `--chalk` | `#F5F5F0` | Primary ground. Warm off-white. Never pure `#FFF`. |
 | `--ink` | `#161616` | Primary text; dark ground for inverted sections. |
-| `--orange` | `#FF5B24` | Signal. Action, and the proposed structure. |
+| `--orange` | `#E56330` | Signal. Action, and the proposed structure. |
 | `--stone` | `#65655F` | Muted/secondary text **on chalk only**. |
 | `--line` | `#DADAD3` | Drafting hairline. Decorative dividers and frames. |
 
@@ -58,21 +58,21 @@ Measured, not estimated. WCAG 2.1: normal text needs 4.5:1, large text and UI bo
 | carbon on chalk | **16.55** | AA / AAA |
 | chalk on carbon | **16.55** | AA / AAA |
 | stone on chalk | **5.36** | AA |
-| carbon on orange | **5.84** | AA |
-| orange on carbon | **5.84** | AA |
+| carbon on orange | **5.31** | AA |
+| orange on carbon | **5.31** | AA |
 | stone on carbon | **3.09** | large text only — **do not use** |
-| **orange on chalk** | **2.83** | **FAILS** — see the hard rule below |
-| chalk on orange | **2.83** | **FAILS** |
+| **orange on chalk** | **3.12** | **FAILS AA text** — see the hard rule below |
+| chalk on orange | **3.12** | **FAILS AA text** |
 | line on chalk | **1.28** | decorative only |
 
 ### 2.3 Hard color rules
 
-1. **Orange is never text on chalk.** 2.83:1 fails AA and even the 3:1 UI-boundary floor. Orange on
+1. **Orange is never text on chalk.** 3.12:1 fails AA text. Orange on
    chalk is permitted only as a **filled shape** — a button fill, a dot, a section background, the ADU
    in artwork — where the *fill* carries the meaning and the label on top is carbon. For orange-coloured
-   *text* on chalk use `--orange-ink` `#C43708` (4.93:1). **NEW**
-2. **Orange is never a lone meaning-bearing boundary on chalk.** A 1px orange border at 2.83:1 is not a
-   perceivable state change. Pair it with a fill, a label, or use `--orange-edge` `#E5410B` (3.77:1). **NEW**
+   *text* on chalk use `--orange-ink` `#B34316` (5.15:1). **NEW**
+2. **Orange is never a lone meaning-bearing boundary on chalk.** Pair it with a fill, a label, or use
+   `--orange-edge` `#CB5121` (4.05:1). **NEW**
 3. **Stone is chalk-only.** On carbon use `--stone-on-dark` `#B7B7AE` (8.96:1), which the numbers
    section already ships. **NEW**
 4. **Drafting line is decorative.** A divider may be `--line`. Any border that communicates state
@@ -91,11 +91,11 @@ Measured, not estimated. WCAG 2.1: normal text needs 4.5:1, large text and UI bo
 
 | Role | Token | On chalk | On carbon |
 |---|---|---|---|
-| Primary action / commit | `--orange` fill, carbon label | `#FF5B24` | `#FF5B24` |
-| Primary action hover | shipped | `#EE4B17` | `#EE4B17` |
+| Primary action / commit | `--orange` fill, carbon label | `#E56330` | `#E56330` |
+| Primary action hover | shipped | `#DA5A28` | `#DA5A28` |
 | Secondary action | `--ink` fill, chalk label | `#161616` | inverted to chalk fill |
 | Secondary hover | `lot-ink-hover` | `#33332F` | `#33332F` (dark rows) |
-| Proposed structure (concept) | `--orange` | `#FF5B24` | `#FF5B24` |
+| Proposed structure (concept) | `--orange` | `#E56330` | `#E56330` |
 | Existing structure (context) | `--line` / neutral fills | `#DADAD3` | `#44443F` |
 | Money / value | **carbon, type-led — see §2.6** | `#161616` | `#F5F5F0` |
 
@@ -226,8 +226,9 @@ height queries that keep the hero's address button above the consent bar. Tailwi
 | Breakpoint | What changes |
 |---|---|
 | `≥1700px` | Ultrawide gutter cap |
-| `≤1150px` | Header CTA hides; nav gap `30→18px`; hero grid `45/55`; input row wraps |
-| `≤800px` | Desktop nav → hamburger; hero stacks; sections go single-column; sticky CTA activates |
+| `≤1150px` | Hero grid `45/55`; input row wraps |
+| `<1100px` | Public navigation moves into the menu. On editorial pages the sticky lot check supplies the primary action. |
+| `≤800px` | Hero stacks; sections go single-column; sticky CTA activates |
 | `≤480px` | Hero DOM reorders via `display: contents` + `order`; inputs go `16px` (blocks iOS zoom); buttons full-width; metrics stack |
 | `≤360px` | Narrowest phones: picker and tab labels drop to `13px` with `4px` inline padding so every option fits |
 | `≥801px` and `≤800px` tall | Short desktop: hero top padding `110px` and a smaller wordmark |
@@ -286,8 +287,8 @@ Everything is inside `@media (prefers-reduced-motion: no-preference)`.
 | Landing wordmark | each line rises out of its own mask, `translateY(108%) → 0`, 1100ms, lines 110ms apart |
 | Landing hero h1 | `rise-in` (`translateY(14px) → 0`), 1000ms, transform only. It is the LCP element (Chrome counts the full-bleed photo as background), and opacity or a blur filter holds LCP until the animation ends |
 | Landing header | opacity fade, 800ms after 200ms. No translate: a sub-pixel offset measured the 44px home target at 43.99px on a 2.75× phone |
-| Section reveal | children of each section below the model rise once on entering view: `opacity` + `translateY(32px)`, 900ms |
-| Model section | pinned stage; scroll progress maps to the three parcel scenes (thirds) and a 0.94 → 1.02 camera scale |
+| Model section | ordinary section driven directly by the scene picker (`Today`, `The footprint`, `The possibility`) and spatial callout pins (`A`, `B`, `C`); unpinned so the 3D cost stack owns the single pinned choreography |
+| Cost stack | inside the numbers section, the one pinned stage (260svh, only with motion allowed and viewport ≥801px wide and ≥700px tall). Scroll explodes the backyard home, walks roof → openings → shell → soft costs (bands at 36/52/68%) and settles it back together at the end. The home is a real-time 3D model (three.js through React Three Fiber, `CostStackScene.tsx`): a 30 × 20 ft shed-roof home modelled in feet, lit by a soft-shadowed sun, a sky/ground fill and two rim lights, with procedurally painted cedar, oak, fir, concrete and a permit sheet drawn to the plan. Each part moves on its own vector (the roof lifts off its rafters, the two front walls slide out to show the furnished room, windows and doors leave their openings, the permit set drops below the slab) while the camera turns about 22° across the travel and refits to the parts. Inactive layers recede by an opaque darkening in the shader, not opacity, so they still occlude. Rendering is on demand, so an idle stage draws no frames; three.js loads only when the stage is within 900px of the viewport, every shader (the shadow-depth variants included) compiles with `compileAsync` before the first frame so the main thread never waits on the GPU driver, and a WebP still of the exploded model (`public/landing/cost-stack-3d.webp`) stands in until WebGL draws and wherever WebGL is unavailable or software-rendered (`failIfMajorPerformanceCaveat`, plus a renderer-string check for SwiftShader, llvmpipe and similar, since Chromium does not refuse SwiftShader). Unpinned it is a static exploded model whose camera turns slightly as it crosses the viewport (fixed under reduced motion), and the ledger radio group picks the layer |
 
 ```css
 @keyframes settle-in {
@@ -318,7 +319,7 @@ so the state is still announced. `app/design-tokens.test.ts` rejects a bare `ani
 
 | Component | Spec |
 |---|---|
-| **Primary button** | Orange fill, carbon label, `3px`, `min-height 48px`, `padding 12px 19px`, `14px/700`, `gap 18px` between label and trailing arrow (leading icons keep `8px`). Hover `#EE4B17`. This is `ui/Button`'s default `md` size; `xs`/`sm` are compact 44px variants, never smaller. |
+| **Primary button** | Orange fill, carbon label, `3px`, `min-height 48px`, `padding 12px 19px`, `14px/700`, `gap 18px` between label and trailing arrow (leading icons keep `8px`). Hover `#DA5A28`. This is `ui/Button`'s default `md` size; `xs`/`sm` are compact 44px variants, never smaller. |
 | **Secondary button** | Carbon fill, chalk label, same metrics. Hover `#33332F`. |
 | **Product secondary button** | Shared `Button variant="secondary"`: chalk, carbon label, stone boundary; neutral surface hover. Carbon filled controls use `variant="commit"`. |
 | **Address input** | `.inputRow` wrapper owns the ring: `:focus-within` → a 2px `box-shadow` pinned to the ground per §7: orange ink on chalk, carbon on the orange closing section, chalk on the hero glass. The inner `input` sets `outline: none`. Input font `16px` at ≤480px to block iOS zoom. |
@@ -348,8 +349,8 @@ so the state is still announced. `app/design-tokens.test.ts` rejects a bare `ani
 
 Non-negotiable. These are shipped and tested; treat a regression as a bug, not a style choice.
 
-- **Focus ring:** `2px`, pinned to the *ground* — **deep orange `#C43708` on chalk** (4.93:1), carbon on
-  orange grounds such as the landing closing section (5.84:1; deep orange there is only ~1.9:1), chalk on
+- **Focus ring:** `2px`, pinned to the *ground* — **deep orange `#B34316` on chalk** (5.15:1), carbon on
+  orange grounds such as the landing closing section (5.31:1; deep orange there is ~1.6:1), chalk on
   carbon. Links and landing controls use a `2px solid` outline at `outline-offset: 5px` (the global
   `--color-lf-focus-ring`); components use `ring-2` with `ring-offset-2`, and fields use a 2px ring plus
   border. **Never `currentColor`**: the ring sits outside the control, so `currentColor` painted
@@ -410,6 +411,16 @@ Early-planning possibility, honestly bounded.
 - **Geography-neutral:** "supported markets", "local rules".
 - **Required disclosure:** every financial figure shows its provenance (demo vs. real parcel) and every
   concept image is labelled concept. Assumptions stay disclosable inline, not buried in a footer.
+- **One offer, stated the same way everywhere.** Free: a 3D layout and an estimated rent range. The $29
+  Certificate: build cost, net income, payback, financing and the fee and permit checks. Never list build
+  cost or payback as free, and never let the free and paid rows name the same figures. Demo lots can be
+  explored but never bought.
+- **One call to action.** "Check my lot" (`PRIMARY_CTA_LABEL` in `lib/site-nav.ts`) is the label for
+  entering an address, in every header and on every page. Forward links use `→`; `↗` is only for a link
+  that leaves the site or opens a new tab. Sentence case for every label.
+- **One navigation.** Every header links the same places with the same words (`SITE_NAV_LINKS`).
+- **Numbers:** thousands abbreviate as `K` (`$231K–$289K`), matching `formatCompactDollars`. A zero
+  line in a cost breakdown is hidden or reads "Included", never "$0".
 
 ---
 
@@ -479,3 +490,10 @@ The landing CSS Module retains its optical layout. See [product surfaces](./prod
 | 2026-11-02 | Text over a photograph is measured (§2.3 rule 6): hero secondary text at chalk 86%+, the concept label on hero glass. One `Checkbox` primitive, drawn rather than `accent-color`. Looping animations are `motion-safe:`. Landing hotspot pins are a radio group. §3.2/§4.3/§6 re-read from the shipped landing (Andrew: "make suggested fixes and improve where possible") | The 2026-11-02 re-audit (78/100) measured the required "illustrative" label at 3.15–3.40:1 over the live photo, found ten checkboxes in four colours (one browser blue, one orange-ink fill) and four spinners running under reduced motion, and found the type scale and breakpoints trailing the cinematic landing. See [record](./2026-11-02-design-system-audit.md). |
 | 2026-11-02 | One modal: `Dialog` in `components/ui`, on one backdrop, `lot-scrim` (carbon 75%). The sheet is chalk in a 1.5px carbon frame with a hairline mat and the `shadow-paper` offset, a bottom sheet on phones. All six modals and the fine-tune drawer's backdrop moved to it. Guards reject hand-rolled dialogs and scrims, require a §6 row for every `components/ui` export, and cap raw `<button>`s. The agent files carry the rules (Andrew: "Let's do 75%, I'm ok with one shared component as long as it looks award winning... Enforce rules on those new pages or components so other agents don't drift") | The audit found three scrim strengths (70/75/90%) and six Escape, focus and scroll-lock recipes. The unlock slip and the legal prompt neither returned focus nor locked scroll. The certificate-style mount was already the strongest modal (the unlock slip, the before/after board), so it became the shared look. A native `<dialog>` was rejected: its top layer makes the certificate's multi-page print layout unpredictable, jsdom cannot open it, and Chrome can force-close it on a second Escape, which the blocking legal prompt cannot allow. See [record](./2026-11-02-dialog-system.md). |
 | 2026-11-02 | Dialogs have no exterior shadow (Andrew: a second window appears behind the login popup). The shared frame, inner mat and 75% scrim stay. | The pale paper offset reads as another window on the dark scrim. Removing it from the shared component keeps every modal consistent. Paper shadows remain on chalk artwork. |
+| 2026-11-20 | The numbers section gains the exploded cost stack: an axonometric of the demo home split into roof, openings, shell and soft costs beside the engine's construction budget, scroll-scrubbed on the model section's pinned-stage pattern (Andrew asked for the animated ADU dissection from a supplied React sample "somewhere around the cost breakdown area"). Ported into A LOT MORE rather than copied: flat palette fills and chalk hairlines on carbon, square rows, the two type families, money in chalk, a `useRadioGroup` ledger of `ui/Button` rows, and the illustrative label. The sample's duplicate rent calculator, roof switcher and utility-line art were not carried over | The sample used retired rules (rounded cards, serif and mono type, green and amber money, blurred shadows, gradients) and hardcoded figures. Driving it from `costBreakdown` keeps the drawing's numbers identical to the metrics above it; site work and utilities are outside that budget, so the drawing does not depict them. No material literals were added: timber was redrawn in stone and paper roles so the colour-exception register did not grow. |
+| 2026-11-21 | The cost stack's building is drawn in real finishes, not the palette (Andrew: "use more real-life accurate coloring rather than stay on theme for the build of the ADU"), and gains a second pass of detail: cedar board-and-batten with corner boards and trim, bronze casings and sashes, standing-seam metal with a vent stack and ridge cap, fir rafters on glulam beams, a furnished interior (sage kitchen with tile backsplash and hood, tiled bath, styled bed and living room, contact shadows), a redwood deck, slab stub-outs and a paper permit set. This supersedes the 2026-11-20 row's "no material literals": the 123 finishes are custom properties defined once in `CostStack.module.css` and registered in `design/color-exceptions.json`. The ADU here is no longer the orange volume of §8; orange stays on the drawing's chrome (rails, active callout, seal) and the ledger | Real materials make the exploded model read as a buildable home rather than a diagram. The exception is scoped to one file and one illustration, so the landing chrome, ledger, money and controls keep the palette and its contrast guarantees. |
+| 2026-11-24 | Whole-site critique applied (Andrew: "apply all suggested fixes"; vault `lotfoundry-site-design-critique-2026-11-24`). One nav and one CTA label (§10) across the landing, `PublicHeader`, `SiteHeader` and the static sample certificate; the landing keeps builder registration. Studio steps share one vocabulary: desktop Your lot · Rules & fit · Design · Certificate · Builders, and mobile keeps its rent-first order (#130) as Your lot · Rent · Design · Rules & fit · Certificate (Andrew chose shared words over a full re-order). A skipped step never shows done. The Studio opens on the San Diego demo and lists it first; demo lots are never sold (UI and checkout route). The landing folds "Price the possibility" into the numbers section (Andrew chose the bigger cut); the model keeps its three scenes, so the orange-ADU signature (§1, §8) stays, while the Studio preview readout and the cost stack's second range go. Phone hero crop `40% 55%`. | The live critique found the free tier promised figures the Studio locks, a $29 checkout on a fictional Seattle lot, five header systems with about nine labels for one action, two names for each Studio step, and the same three demo figures repeated in five sections. |
+| 2026-11-25 | The cost stack's drawing becomes a real 3D model (Andrew: the graphic "looks 2d and i wanted it to be 3d and high quality"). The hand-projected isometric SVG is replaced by a lit three.js scene of the same home, layers and motion: perspective camera, soft shadows, board-and-batten battens and standing seams as geometry, rounded furniture, and the permit sheet as a painted texture. The callouts stay DOM badges on the palette, positioned over the canvas each frame. The finishes keep Andrew's 2026-11-21 real-materials decision; their literals move from `CostStack.module.css` to `cost-stack-finishes.ts`, and the colour-exception entry moves with them, shrinking from 123 to 64 colours | Depth, light and shadow are what read as 3D; an isometric SVG cannot have them. Rendering on demand, loading three.js only near the stage, compiling shaders asynchronously (no environment map: its PMREM shaders cost seconds of blocking compile on Windows), and a poster fallback keep the landing's first paint and idle cost unchanged, and the canvas removes the SVG's ~1,400 DOM nodes that PSI flagged |
+| 2026-11-26 | Frontend design restraint, CSS hygiene, copy and chrome alignment passes (Andrew: "proceed with recommendations then passes"; vault `lotfoundry-frontend-design-audit-2026-11-26`). Scroll-pinning belongs exclusively to the 3D cost stack (the model section stays unpinned); per-section below-the-fold `.reveal` slide-ups are removed; `.page` resets use `:where(...)` removing landing `!important` sprawl and dead selectors; single-word orange headline accenting and non-sequential `01/02/03` callouts are retired; editorial prose uses `text-lot-ink` instead of `text-lot-stone`; `PublicHeader` and `SiteHeader` align their breakpoint (`800px`), border and link contrast; primary address CTAs unify on `Check my lot` | Five competing landing spectacles and generic section slide-ups diluted the hero and 3D cost stack. Zero-specificity `:where(...)` resets eliminate 18 `!important` declarations in `LotMoreLanding.module.css` and 3 in `CostStack.module.css`. Promoting long-form guide text from stone (`5.36:1`) to carbon (`16.55:1`) aligns editorial readability with the rest of A LOT MORE |
+| 2026-11-27 | Phone and desktop use Your lot → Rules & fit → Design → Certificate → Builders. Rent appears with fit. Visiting an unpaid Certificate or unsent builder inquiry earns a visited dot. A check requires completion. The docked Certificate action, terms and sample share a carbon top rule. Unmatched lots have a dashed outline and a sample-shape label. Phone demo chips are removed. | Guides share an illustrated hero, section index on long articles and a single lot-check rail that docks at the bottom on phones. The public header uses the same links and keeps the landing address handoff. |
+| 2026-11-28 | Orange ramp calibrated in OKLCH (`H ≈ 40°`) to remove neon glare (`#FF5B24` → `#E56330`, hover `#EE4B17` → `#DA5A28`, edge `#E5410B` → `#CB5121`, ink `#C43708` → `#B34316`), and `SiteHeader` / `LegalPageShell` regressions from PR #473 fixed (Andrew: "1 and 2" on orange brightness/drift assessment). Landing header `Check my lot` returns to chalk `#F5F5F0` fill with carbon ink (hidden `<800px` where the hero CTA sits above the fold); auth, signed-out account, feedback, and delete-account pages suppress the duplicate header CTA; open editorial `<summary>` steps down to neutral surface; landing header focus rings pin to chalk | Live audit caught PR #473 painting chalk-on-orange (`2.83:1` AA fail) on the landing header button (unlayered `:where(.page) a { color: inherit; }` beat Tailwind `text-lot-ink`) and duplicating `#FF5B24` CTAs across `/`, `/login`, `/signup`, `/certificates`, and `/feedback`. Lowering OKLCH chroma (`0.209 → 0.174`) and lightness (`0.684 → 0.655`) harmonizes signal orange with the architectural hero stucco and maquette while keeping every AA contrast pair (`5.31:1` carbon on orange, `4.72:1` hover, `4.05:1` edge on chalk, `5.15:1` ink on chalk, `4.71:1` ink on surface) |

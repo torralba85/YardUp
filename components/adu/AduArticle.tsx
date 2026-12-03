@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+  STATE_BASELINE_AS_OF,
   STATE_BASELINE_PARAGRAPHS,
   STATE_BASELINE_SOURCES,
 } from "@/content/adu/state-baseline";
@@ -12,11 +13,12 @@ import {
   getNeighbors,
   getOtherCountyLeads,
   hubUrl,
+  methodologyPath,
   opengraphImageUrl,
   stateCostPath,
 } from "@/lib/adu/content";
+import { cityLastModified } from "@/lib/adu/dates";
 import type { JurisdictionContent } from "@/lib/adu/types";
-import { AduStudioCta } from "./AduStudioCta";
 import { AduConceptFigure } from "./AduConceptFigure";
 import { AduPlanningLinks } from "./AduPlanningLinks";
 import { AduPreapprovedPlans } from "./AduPreapprovedPlans";
@@ -66,16 +68,16 @@ export function AduArticle({ content }: { content: JurisdictionContent }) {
       {
         "@type": "ListItem",
         position: 3,
-        name: content.city,
+        name: content.slug === "san-diego" ? "City of San Diego" : content.city,
         item: cityUrl(content),
       },
     ],
   };
   const articleJsonLd = aduArticleJsonLd({
-    headline: `ADU Rules in ${content.city}, ${content.stateName} (2026)`,
+    headline: content.h1 ?? `ADU Rules in ${content.city}, ${content.stateName} (2026)`,
     image: opengraphImageUrl(cityUrl(content)),
     datePublished: content.published,
-    dateModified: content.asOf,
+    dateModified: cityLastModified(content.slug, content.asOf),
   });
 
   return (
@@ -105,47 +107,80 @@ export function AduArticle({ content }: { content: JurisdictionContent }) {
       </div>
 
       {content.slug === "san-diego-county" ? (
-        <p className="lf-body mt-6 text-lot-stone">
-          Is your property inside Carlsbad city limits? Read the{" "}
-          <Link
-            href="/adu/ca/carlsbad"
-            className="font-semibold text-lot-ink underline underline-offset-2"
-          >
-            Carlsbad ADU rules and permits
-          </Link>
-          . The county rules below apply to unincorporated properties.
-        </p>
+        <aside aria-label="Jurisdiction check" className="mt-6 border border-lot-line bg-lot-surface px-5 py-4">
+          <p className="lf-kicker-dense text-lot-orange-ink">Jurisdiction scope · County PDS</p>
+          <p className="lf-body mt-2 text-lot-ink">
+            These rules apply only to <strong>unincorporated San Diego County</strong> parcels reviewed by County Planning &amp; Development Services (PDS). For a lot in the City of San Diego, read the{" "}
+            <Link
+              href="/adu/ca/san-diego#official-adu-resources"
+              className="font-semibold text-lot-orange-ink underline underline-offset-2 hover:text-lot-ink"
+            >
+              City of San Diego ADU handbook and ordinance
+            </Link>
+            . For a lot in Carlsbad, see{" "}
+            <Link
+              href="/adu/ca/carlsbad"
+              className="font-semibold text-lot-orange-ink underline underline-offset-2 hover:text-lot-ink"
+            >
+              Carlsbad ADU rules and permits
+            </Link>
+            .
+          </p>
+        </aside>
       ) : null}
 
       {content.slug === "san-diego" ? (
         <div className="mt-8 space-y-6">
-          <p className="lf-body text-lot-stone">
-            This guide covers the City of San Diego, not every property in
-            San Diego County. For a lot outside city limits, read the{" "}
-            <Link
-              href="/adu/ca/san-diego-county"
-              className="font-semibold text-lot-ink underline underline-offset-2"
-            >
-              unincorporated San Diego County ADU guide
-            </Link>
-            . Confirm your jurisdiction and overlays with the permitting
-            authority before using these rules for a specific lot.
-          </p>
-          <nav aria-label="On this San Diego guide" className="flex flex-wrap gap-x-5 gap-y-2">
-            {[["adu-glance", "Rules at a glance"], ["adu-fees", "Permit fees"], ["adu-process", "Permit steps"], ["adu-sources", "Official sources"]].map(([id, label]) => (
-              <a key={id} href={`#${id}`} className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink">{label}</a>
-            ))}
-          </nav>
-          <AduPlanningLinks current="/adu/ca/san-diego" />
+          <aside aria-label="Jurisdiction check" className="border border-lot-line bg-lot-surface px-5 py-4">
+            <p className="lf-kicker-dense text-lot-orange-ink">Jurisdiction scope · City of San Diego DSD</p>
+            <p className="lf-body mt-2 text-lot-ink">
+              This guide covers parcels inside <strong>City of San Diego</strong> municipal limits under SDMC § 141.0302. If County Planning &amp; Development Services permits your lot, read the{" "}
+              <Link
+                href="/adu/ca/san-diego-county"
+                className="font-semibold text-lot-orange-ink underline underline-offset-2 hover:text-lot-ink"
+              >
+                Unincorporated San Diego County ADU setbacks and rules
+              </Link>
+              . Confirm your jurisdiction and overlays with the permitting authority before using these rules for a specific lot.
+            </p>
+          </aside>
         </div>
       ) : null}
 
+      {content.quickSources ? (
+        <section aria-labelledby="official-adu-resources" className="mt-6">
+          <h2 id="official-adu-resources" className="lf-card-heading scroll-mt-20 text-lot-ink">
+            {content.quickSources.heading}
+          </h2>
+          <ul className="mt-2 flex flex-wrap gap-x-5">
+            {content.quickSources.links.map((source) => (
+              <li key={source.url}>
+                <a href={source.url} className="inline-flex min-h-11 items-center text-sm font-semibold text-lot-ink underline underline-offset-4 hover:text-lot-orange-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink">
+                  {source.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <nav aria-label="On this ADU guide" className="flex flex-wrap gap-x-5">
+            {[["adu-glance", "Requirements at a glance"], ["adu-fees", "Permit fees"], ["adu-process", "Permit steps"]].map(([id, label]) => (
+              <a key={id} href={`#${id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-lot-ink underline underline-offset-4 hover:text-lot-orange-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink">{label}</a>
+            ))}
+            {content.slug === "san-diego" ? (
+              <Link href="/adu/ca/san-diego/permits" className="inline-flex min-h-11 items-center text-sm font-semibold text-lot-ink underline underline-offset-4 hover:text-lot-orange-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink">
+                San Diego ADU permits by neighborhood
+              </Link>
+            ) : null}
+          </nav>
+        </section>
+      ) : null}
+
+
       <section aria-labelledby="adu-glance" className="mt-12">
-        <h2 id="adu-glance" className="lf-card-heading text-lot-ink">
+        <h2 id="adu-glance" className="lf-card-heading scroll-mt-20 text-lot-ink">
           {content.city} ADU rules at a glance
         </h2>
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm">
+          <table className="w-full border-collapse border-y-2 border-lot-ink text-left text-sm [&_tr:nth-child(odd)]:bg-lot-surface [&_td]:px-3 [&_th]:px-3">
             <caption className="sr-only">
               Key ADU size, setback, height, parking, and approval rules for{" "}
               {content.city}
@@ -163,15 +198,15 @@ export function AduArticle({ content }: { content: JurisdictionContent }) {
                     >
                       {row.label}
                     </th>
-                    <td className="py-3 text-lot-stone">
+                    <td className="py-3 text-lot-ink">
                       {row.value}
                       {row.confidence === "secondary" ? (
-                        <span className="mt-1 block text-xs font-semibold uppercase tracking-wide">
+                        <span className="mt-1 block text-xs font-semibold uppercase tracking-[0.08em] text-lot-stone">
                           estimate
                         </span>
                       ) : null}
                       {row.note ? (
-                        <span className="mt-1 block text-xs leading-relaxed">
+                        <span className="mt-1 block text-xs leading-relaxed text-lot-stone">
                           {row.note}
                         </span>
                       ) : null}
@@ -181,6 +216,19 @@ export function AduArticle({ content }: { content: JurisdictionContent }) {
             </tbody>
           </table>
         </div>
+        {content.glanceNote ? (
+          <p className="lf-body mt-4 text-lot-ink">
+            {content.glanceNote.text}{" "}
+            {content.glanceNote.sources.map((source, index) => (
+              <span key={source.url}>
+                {index > 0 ? " · " : null}
+                <a href={source.url} className="underline underline-offset-4">
+                  {source.label}
+                </a>
+              </span>
+            ))}
+          </p>
+        ) : null}
       </section>
 
       {content.coastalCallout ? (
@@ -191,7 +239,7 @@ export function AduArticle({ content }: { content: JurisdictionContent }) {
           <h2 className="font-semibold text-lot-ink">
             Coastal Zone owners, read this
           </h2>
-          <p className="lf-body mt-2 text-lot-stone">{content.coastalCallout}</p>
+          <p className="lf-body mt-2 text-lot-ink">{content.coastalCallout}</p>
         </aside>
       ) : null}
 
@@ -201,14 +249,14 @@ export function AduArticle({ content }: { content: JurisdictionContent }) {
 
       <section aria-labelledby="adu-state-law" className="mt-12">
         <h2 id="adu-state-law" className="lf-card-heading text-lot-ink">
-          What state law guarantees you
+          What does California state law guarantee?
         </h2>
-        <div className="lf-body mt-3 space-y-3 text-lot-stone">
+        <div className="lf-body mt-3 space-y-3 text-lot-ink">
           {STATE_BASELINE_PARAGRAPHS.map((paragraph, index) => (
             <p key={index}>{paragraph}</p>
           ))}
           <p className="text-sm">
-            Shared statewide baseline, last checked {content.asOf}. Sources:{" "}
+            Shared statewide baseline, last checked {STATE_BASELINE_AS_OF}. Sources:{" "}
             {STATE_BASELINE_SOURCES.map((source, index) => (
               <span key={source.url}>
                 {index > 0 ? "; " : ""}
@@ -232,7 +280,7 @@ export function AduArticle({ content }: { content: JurisdictionContent }) {
             <h2 className="lf-card-heading text-lot-ink">
               {section.heading}
             </h2>
-            <div className="lf-body mt-3 space-y-3 text-lot-stone">
+            <div className="lf-body mt-3 space-y-3 text-lot-ink">
               {section.paragraphs.map((paragraph, index) => (
                 <p key={index}>{paragraph}</p>
               ))}
@@ -245,13 +293,13 @@ export function AduArticle({ content }: { content: JurisdictionContent }) {
         <h2 id="adu-fees" className="lf-card-heading text-lot-ink">
           {content.fees.heading}
         </h2>
-        <div className="lf-body mt-3 space-y-3 text-lot-stone">
+        <div className="lf-body mt-3 space-y-3 text-lot-ink">
           {content.fees.paragraphs.map((paragraph, index) => (
             <p key={index}>{paragraph}</p>
           ))}
         </div>
         {content.fees.bullets ? (
-          <ul className="lf-body mt-4 list-disc space-y-2 pl-6 text-lot-stone">
+          <ul className="lf-body mt-4 list-disc space-y-2 pl-6 text-lot-ink">
             {content.fees.bullets.map((bullet) => (
               <li key={bullet}>{bullet}</li>
             ))}
@@ -263,7 +311,7 @@ export function AduArticle({ content }: { content: JurisdictionContent }) {
           </div>
         ) : null}
         {costPage ? (
-          <p className="lf-body mt-6 text-lot-stone">
+          <p className="lf-body mt-6 text-lot-ink">
             {ownCostPage
               ? "Build cost, rent and payback estimates by unit size: "
               : "Countywide build cost, rent and payback estimates, which apply here too: "}
@@ -276,7 +324,7 @@ export function AduArticle({ content }: { content: JurisdictionContent }) {
             .
           </p>
         ) : null}
-        <p className="lf-body mt-4 text-lot-stone">
+        <p className="lf-body mt-4 text-lot-ink">
           For a statewide budget framework, permit-fee context, and a quote
           checklist, see{" "}
           <Link
@@ -291,12 +339,12 @@ export function AduArticle({ content }: { content: JurisdictionContent }) {
 
       <section aria-labelledby="adu-process" className="mt-12">
         <h2 id="adu-process" className="lf-card-heading text-lot-ink">
-          The {content.city} ADU permit process
+          What is the {content.city} ADU permit process?
         </h2>
-        <p className="lf-body mt-3 text-lot-stone">{content.processIntro}</p>
+        <p className="lf-body mt-3 text-lot-ink">{content.processIntro}</p>
         <ol className="mt-4 list-decimal space-y-4 pl-6">
           {content.processSteps.map((step) => (
-            <li key={step.title} className="lf-body text-lot-stone">
+            <li key={step.title} className="lf-body text-lot-ink">
               <span className="font-semibold text-lot-ink">
                 {step.title}.
               </span>{" "}
@@ -304,12 +352,12 @@ export function AduArticle({ content }: { content: JurisdictionContent }) {
             </li>
           ))}
         </ol>
-        <p className="lf-body mt-4 text-lot-stone">
+        <p className="lf-body mt-4 text-lot-ink">
           Start at the official front door:{" "}
           <a
             href={content.permitPortal.url}
             rel="noopener"
-            className="underline underline-offset-2 hover:text-lot-ink"
+            className="underline underline-offset-2 hover:text-lot-orange-ink"
           >
             {content.permitPortal.label}
           </a>
@@ -322,7 +370,7 @@ export function AduArticle({ content }: { content: JurisdictionContent }) {
       {hasMarketFigures ? (
         <section aria-labelledby="adu-rent" className="mt-12">
           <h2 id="adu-rent" className="lf-card-heading text-lot-ink">
-            What it rents for, and when it pays back
+            How much can a {content.city} ADU rent for and when does it pay back?
           </h2>
           <div className="mt-4">
             <RentAndPayback content={content} />
@@ -330,9 +378,6 @@ export function AduArticle({ content }: { content: JurisdictionContent }) {
         </section>
       ) : null}
 
-      <div className="mt-12">
-        <AduStudioCta city={content.city} slug={content.slug} placement="mid" />
-      </div>
 
       <section aria-labelledby="adu-faq" className="mt-12">
         <h2 id="adu-faq" className="lf-card-heading text-lot-ink">
@@ -340,11 +385,11 @@ export function AduArticle({ content }: { content: JurisdictionContent }) {
         </h2>
         <div className="mt-4 divide-y divide-lot-line border-y border-lot-line">
           {content.faqs.map((faq) => (
-            <details key={faq.question} className="group py-4">
-              <summary className="cursor-pointer font-semibold text-lot-ink marker:text-lot-orange-ink">
+            <details key={faq.question} className="group py-1">
+              <summary className="min-h-11 cursor-pointer py-2.5 font-semibold text-lot-ink marker:text-lot-orange-ink">
                 {faq.question}
               </summary>
-              <p className="lf-body mt-2 text-lot-stone">{faq.answer}</p>
+              <p className="lf-body mt-2 text-lot-ink">{faq.answer}</p>
             </details>
           ))}
         </div>
@@ -369,29 +414,43 @@ export function AduArticle({ content }: { content: JurisdictionContent }) {
                 href={`/adu/${neighbor.state}/${neighbor.slug}`}
                 className="inline-flex min-h-11 items-center rounded-control border border-lot-line px-4 text-sm font-semibold text-lot-ink motion-safe:transition hover:border-lot-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink"
               >
-                ADU rules in {neighbor.city}
+              {neighbor.slug === "san-diego"
+                ? "City of San Diego ADU rules"
+                : `ADU rules in ${neighbor.city}`}
               </Link>
             </li>
           ))}
         </ul>
       </nav>
 
+      <div className="mt-12">
+        <AduPlanningLinks current={`/adu/${content.state}/${content.slug}`} />
+      </div>
+
       <section aria-labelledby="adu-sources" className="mt-12">
         <h2 id="adu-sources" className="lf-card-heading text-lot-ink">
           Sources and as-of date
         </h2>
-        <p className="lf-body mt-3 text-lot-stone">
+        <p className="lf-body mt-3 text-lot-ink">
           Every number on this page was checked against the sources below on{" "}
           {content.asOf}. Ordinances change once or twice a year — confirm
-          against the live code before spending money on plans.
+          against the live code before spending money on plans. Cost, rent and
+          payback figures follow{" "}
+          <Link
+            href={methodologyPath()}
+            className="font-semibold text-lot-ink underline underline-offset-2"
+          >
+            how we estimate ADU cost, rent and payback
+          </Link>
+          .
         </p>
-        <ul className="lf-body mt-4 list-disc space-y-2 pl-6 text-lot-stone">
+        <ul className="lf-body mt-4 list-disc space-y-1 pl-6 text-lot-ink">
           {content.sources.map((source) => (
             <li key={source.url}>
               <a
                 href={source.url}
                 rel="noopener"
-                className="underline underline-offset-2 hover:text-lot-ink"
+                className="inline-flex min-h-11 items-center py-2 underline underline-offset-2 hover:text-lot-orange-ink"
               >
                 {source.label}
               </a>
@@ -400,9 +459,6 @@ export function AduArticle({ content }: { content: JurisdictionContent }) {
         </ul>
       </section>
 
-      <div className="mt-12">
-        <AduStudioCta city={content.city} slug={content.slug} placement="end" />
-      </div>
     </>
   );
 }

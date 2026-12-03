@@ -10,12 +10,13 @@
  * @module saved-scenarios
  */
 import type { ADUConfig, FinancialAssumptions } from "./feasibility";
-import { isValidAduConfig, isValidFinancialAssumptions, isValidPose, migrateDesign } from "./scenario-design";
-export { isValidAduConfig, isValidFinancialAssumptions } from "./scenario-design";
+import { isValidAduConfig, isValidFinancialAssumptions, isValidPose, migrateDesign } from "./scenario-validation";
+export { isValidAduConfig, isValidFinancialAssumptions } from "./scenario-validation";
 import type { Pose2D } from "./scene-model";
 import { normalizePlanReference, type PreapprovedPlanReference } from "./preapproved-plans";
 import type { ExistingBuildingGeometry, GeoJsonPolygon, LiveParcelData, ParcelFireHazard } from "./parcel-types";
 import { FIRE_HAZARD_ZONES } from "./fire-hazard";
+import { pickPermitAuthority } from "./permit-authority";
 import type { AIProjectBrief, AIRiskLevel } from "./ai-types";
 
 /** `localStorage` key under which the saved-scenario array is persisted. */
@@ -179,6 +180,7 @@ export function isValidLiveParcelData(value: unknown): value is LiveParcelData {
     (value.marketData === undefined || isRecord(value.marketData)) &&
     (value.dataQuality === undefined || isRecord(value.dataQuality)) &&
     (value.fireHazard === undefined || pickFireHazard(value.fireHazard) !== undefined) &&
+    (value.permitAuthority === undefined || pickPermitAuthority(value.permitAuthority) !== undefined) &&
     (value.bearingDeg === undefined || (isFiniteNumber(value.bearingDeg) && value.bearingDeg >= 0 && value.bearingDeg <= 360)) &&
     // Observed geometry is optional: normalizeLiveParcel drops a malformed
     // snapshot rather than rejecting the parcel it came with.
@@ -411,6 +413,9 @@ export function normalizeLiveParcel(value: unknown): LiveParcelData | null {
   // reads as "not checked", which the setback rules already treat cautiously.
   const fireHazard = pickFireHazard(value.fireHazard);
   if (fireHazard) normalized.fireHazard = fireHazard;
+  // Same for the permitting jurisdiction: absent falls back to the mailing city.
+  const permitAuthority = pickPermitAuthority(value.permitAuthority);
+  if (permitAuthority) normalized.permitAuthority = permitAuthority;
   return isValidLiveParcelData(normalized) ? normalized : null;
 }
 
@@ -604,7 +609,13 @@ export function migrateSavedScenario(value: unknown): SavedScenario | null {
   return isValidSavedScenario(migrated) ? migrated : null;
 }
 
-function readAll(storage: Storage): SavedScenario[] {
+/** Minimal synchronous key-value storage contract (Web `Storage` is assignable). */
+export interface SavedScenarioStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+function readAll(storage: SavedScenarioStorage): SavedScenario[] {
   try {
     const raw = storage.getItem(STORAGE_KEY);
     if (!raw) return [];
@@ -616,23 +627,23 @@ function readAll(storage: Storage): SavedScenario[] {
   }
 }
 
-function writeAll(storage: Storage, entries: SavedScenario[]) {
+function writeAll(storage: SavedScenarioStorage, entries: SavedScenario[]) {
   storage.setItem(STORAGE_KEY, JSON.stringify(entries));
 }
 
 /**
- * Create a {@link SavedScenarioStore} backed by a `Storage` instance
- * (e.g. `window.localStorage`).
+ * Create a {@link SavedScenarioStore} backed by a {@link SavedScenarioStorage}
+ * instance (such as `window.localStorage` on web or an in-memory/native adapter).
  *
  * Reads are defensive: malformed or invalid entries are silently filtered out,
  * so the store never throws on corrupted data. `save` generates the id and
  * timestamp and throws only if the resulting record fails validation.
  *
- * @param storage - The Web Storage instance to read from and write to.
+ * @param storage - The key-value storage instance to read from and write to.
  * @returns A store exposing `list`, `save`, `remove`, and `load`.
  * @throws {Error} From `save` if the constructed scenario is missing required fields.
  */
-export function createSavedScenarioStore(storage: Storage): SavedScenarioStore {
+export function createSavedScenarioStore(storage: SavedScenarioStorage): SavedScenarioStore {
   return {
     list() {
       const entries = readAll(storage);

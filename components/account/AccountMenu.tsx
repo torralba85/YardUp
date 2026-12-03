@@ -7,6 +7,7 @@ import {
   Award,
   FileText,
   HelpCircle,
+  Home,
   LogOut,
   MessageSquare,
   Settings,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import { DeleteAccountButton } from "@/components/studio/DeleteAccountButton";
 import { cn } from "@/lib/utils";
+import { initialsFor } from "@/lib/initials";
 
 export interface AccountMenuProps {
   displayName: string;
@@ -29,6 +31,7 @@ export interface AccountMenuProps {
 }
 
 const MENU_LINKS = [
+  { href: "/", label: "Home", icon: Home },
   { href: "/settings", label: "Settings", icon: Settings },
   { href: "/certificates", label: "Certificates", icon: Award },
   { href: "/help", label: "Get help", icon: HelpCircle },
@@ -70,13 +73,7 @@ export function AccountMenu({
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const initials =
-    displayName
-      .split(" ")
-      .map((n) => n[0])
-      .slice(0, 2)
-      .join("")
-      .toUpperCase() || "U";
+  const initials = initialsFor(displayName);
 
   // Measure trigger → fixed coords. Layout effect is intentional: position must
   // sync from DOM geometry (viewport collision), not from React state alone.
@@ -124,7 +121,31 @@ export function AccountMenu({
   useEffect(() => {
     if (staticPanel || !open) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+        triggerRef.current?.focus();
+        return;
+      }
+      if (!panelRef.current) return;
+      const items = Array.from(
+        panelRef.current.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])'),
+      );
+      if (items.length === 0) return;
+      const idx = items.indexOf(document.activeElement as HTMLElement);
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        items[(idx + 1 + items.length) % items.length]?.focus();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        items[(idx - 1 + items.length) % items.length]?.focus();
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        items[0]?.focus();
+      } else if (e.key === "End") {
+        e.preventDefault();
+        items[items.length - 1]?.focus();
+      }
     }
     function onPointer(e: MouseEvent) {
       const target = e.target as Node;
@@ -148,7 +169,7 @@ export function AccountMenu({
         <div
           className={cn(
             "truncate text-sm font-medium",
-            isDark ? "text-lot-surface" : "text-lot-ink",
+            isDark ? "text-lot-chalk" : "text-lot-ink",
           )}
         >
           {displayName}
@@ -165,7 +186,7 @@ export function AccountMenu({
           className={cn(
             "flex min-h-11 w-full items-center gap-2 rounded-control px-3 text-sm motion-safe:transition focus-visible:outline-none focus-visible:ring-2",
             isDark
-              ? "text-lot-chalk hover:bg-lot-ink/60 focus-visible:ring-lot-chalk focus-visible:ring-offset-lot-ink"
+              ? "text-lot-chalk hover:bg-lot-surface-dark-hover focus-visible:ring-lot-chalk focus-visible:ring-offset-lot-ink"
               : "text-lot-ink hover:bg-lot-surface focus-visible:ring-lot-orange-ink focus-visible:ring-offset-lot-chalk",
           )}
           onClick={() => !staticPanel && setOpen(false)}
@@ -272,8 +293,8 @@ export function AccountMenu({
         className={cn(
           "flex h-11 w-11 items-center justify-center rounded-control text-sm font-bold motion-safe:transition focus-visible:outline-none focus-visible:ring-2",
           isDark
-            ? "bg-lot-orange text-lot-ink focus-visible:ring-lot-chalk focus-visible:ring-offset-lot-ink"
-            : "bg-lot-orange text-lot-ink focus-visible:ring-lot-orange-ink focus-visible:ring-offset-lot-chalk",
+            ? "bg-lot-orange text-lot-ink hover:bg-lot-orange-hover focus-visible:ring-lot-chalk focus-visible:ring-offset-lot-ink"
+            : "bg-lot-orange text-lot-ink hover:bg-lot-orange-hover focus-visible:ring-lot-orange-ink focus-visible:ring-offset-lot-chalk",
         )}
       >
         {initials}
