@@ -220,9 +220,12 @@ more. Put "Test referral, please don't schedule a consultation" in the message.
       re-merge master first if another legal version landed in the meantime. The bump asks signed-in users to
       accept again. Rules and app deploy together.
 - [ ] Dry run, then the coordinated test, as above.
-- [ ] Optional, before turning on phone verification: enable the Phone sign-in provider in Firebase
+- [ ] Optional, before turning on phone verification: **decide on the sign-in side effect first** (Known
+      limitations, "Verifying a phone also lets it sign in"). Then enable the Phone sign-in provider in Firebase
       Authentication, limit SMS regions to the United States, add `lotfoundry.net` to its authorized domains,
-      and test a code on the dry-run deployment. Then set the repository variable
+      and test a code on the dry-run deployment. The `api` function's service account needs
+      `firebaseauth.users.get` (its custom `accountSelfDeletion` role has only `users.delete`); without it the route
+      answers 503 to every text-consent referral. Then set the repository variable
       `NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION=true` and redeploy. Each code is a billed SMS.
 - [ ] Optional, for the automatic consent purge: enable the Cloud Scheduler API on `yardup-2026`, then set the
       repository variable `ENABLE_PARTNER_CONSENT_PURGE=true` and redeploy (CI then deploys
@@ -233,6 +236,11 @@ more. Put "Test referral, please don't schedule a consultation" in the message.
 **Rollback:** unset `NEXT_PUBLIC_GREATBUILDZ_REFERRAL` and redeploy. The option disappears and the API returns
 404. Existing ledger rows are untouched. The named legal clauses stay until a new legal version removes them.
 
+**Turning the purge off:** unsetting `ENABLE_PARTNER_CONSENT_PURGE` only stops CI deploying the function; one
+already deployed keeps its daily schedule. Delete it with
+`firebase functions:delete purgeExpiredPartnerConsent --region us-central1 --project yardup-2026` (this also
+removes its Cloud Scheduler job), then check the job is gone under Cloud Scheduler in the console.
+
 ## Known limitations
 
 - **County is re-checked; the budget is not.** The route re-resolves the property's county from its address with
@@ -242,8 +250,18 @@ more. Put "Test referral, please don't schedule a consultation" in the message.
   from the Studio: it depends on cost assumptions the homeowner can change, which the server never sees.
   GreatBuildz can decline an under-minimum lead.
 - **Phone verification is off by default.** With `NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION=true`, ticking the text
-  box asks for an SMS code and the route requires the ID token's verified number to match. Until it is on, a
-  homeowner could type someone else's number; GreatBuildz should confirm on the intake call.
+  box asks for an SMS code, and the route requires both the ID token's number and the account's current number
+  to match. Until it is on, a homeowner could type someone else's number; GreatBuildz should confirm on the
+  intake call.
+- **Verifying a phone also lets it sign in.** The check links the number to the LotFoundry account through
+  Firebase Phone Auth, which makes it a sign-in method once the Phone provider is on. If a carrier later gives
+  that number to someone else, they could sign in to the homeowner's account by SMS. Before turning the flag
+  on, pick one: block phone sign-ins with an Identity Platform `beforeSignIn` blocking function (needs the
+  Identity Platform upgrade), or replace the check with a referral-only SMS code from a separate provider (new
+  vendor and cost). Leaving the flag off has neither risk.
 - **Consent purge needs switching on.** `functions/partner-consent-purge.js` removes the `consent` block after
   `retainUntil` and stamps `consentPurgedAt`. The daily job registers only with `ENABLE_PARTNER_CONSENT_PURGE=true`;
-  otherwise use the ops script above.
+  otherwise use the ops script above. While the account exists, its `handoff` (including the phone and the
+  text-consent flag sent at the time) stays, as Privacy § 6 allows for active accounts; account deletion
+  removes it. A purged referral's old `handoff.smsConsent` is a record of what was sent, never permission for
+  a new send. Two purges at once (scheduled and manual) write the same result, but each counts the row.
