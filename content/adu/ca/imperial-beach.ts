@@ -25,7 +25,7 @@ export const imperialBeach: JurisdictionContent = {
   metaDescription:
     "Imperial Beach ADU rules: 1,200 sq ft detached, 4 ft side and rear setbacks, and when a $1,000 coastal permit comes first. See what fits your lot, free.",
   introAnswer: [
-    "Yes — Imperial Beach allows a new detached ADU of up to 1,200 square feet with 4-foot side and rear setbacks. In the single-family zones a lot can combine one new detached ADU, one attached ADU or conversion, and one junior ADU of up to 500 square feet.",
+    "Yes. Imperial Beach allows a new detached ADU of up to 1,200 square feet with 4-foot side and rear setbacks. In the single-family zones a lot can combine one new detached ADU, one attached ADU or conversion, and one junior ADU of up to 500 square feet.",
     "The step that sets the schedule is the coastal permit. In the Coastal Zone, a new attached or detached ADU, a conversion of a garage or storage space, and a garage-to-JADU conversion all need a Coastal Development Permit, approved before the building permit application. Where the City issues it, the permit costs a $1,000 developer fee and the City lists a 30-calendar-day review from payment.",
     "Check two maps before you design: the City's Parcel Viewer, which shows whether the City or the California Coastal Commission issues your coastal permit, and the FEMA flood map, because the City's free pre-approved ADU plan cannot be used in a Special Flood Hazard Area.",
   ],

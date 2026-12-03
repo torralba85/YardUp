@@ -81,7 +81,7 @@ export const sacramento: JurisdictionContent = {
     heading: "Cost and fees in Sacramento",
     paragraphs: [
       "The City's optional zoning review costs nothing. Building plan review fees vary by project, because they include review by other City departments such as Public Works and Utilities. The remaining building permit fees are based on the project's valuation and invoiced when you pick up the permit, including inspection fees and development impact fees for schools and parks. The City publishes ADU building permit fee estimates by unit size on its ADU Resource Center.",
-      "The City's ADU site says development impact fees are waived for an ADU of 749 square feet or less. State law sets the local impact-fee line at 750 square feet of interior livable space, with fees proportional to the main house above it, while school districts may charge school fees on ADUs over 500 square feet. Ask the City for an itemized estimate at your size.",
+      "The City's ADU site says development impact fees are waived for an ADU of 749 square feet or less. State law sets the local impact-fee line at 750 square feet of interior livable space, with fees proportional to the main house above it, while ADUs under 500 square feet of interior livable space are exempt from school district fees. Ask the City for an itemized estimate at your size.",
       "Utility choices change the bill. A detached ADU can tie into the house's water line or get its own service and meter, which adds an encroachment permit, a tap, a meter and development fees. An attached ADU must use the house's line. If the ADU adds more than 500 square feet of net new impervious area, the City requires stormwater detention on site. Sewer service comes from either the City or the Sacramento Area Sewer District, and SMUD provides electricity, so coordinate with both early.",
     ],
     bullets: [
@@ -89,7 +89,7 @@ export const sacramento: JurisdictionContent = {
       "Building plan review: varies by project and reviewing department",
       "Building permit, inspection and impact fees: based on project valuation, invoiced at permit pickup",
       "Local impact fees: none at 750 sq ft of interior livable space or less under state law; proportional above",
-      "School fees: allowed only above 500 sq ft of interior livable space",
+      "School fees: exempt under 500 sq ft of interior livable space (state law); district fees can apply above",
       "Separate water service: encroachment permit, tap, meter and development fees, or tie into the house's line",
       "Stormwater detention: required when net new impervious area exceeds 500 sq ft",
     ],

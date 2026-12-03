@@ -1,5 +1,12 @@
+import type { Metadata } from "next";
 import { SiteHeader } from "@/components/legal/SiteHeader";
 import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "Page Not Found | LotFoundry",
+  description: "That route does not exist on LotFoundry.",
+  alternates: { canonical: null },
+};
 
 /** Branded 404 recovery. */
 export default function NotFound() {

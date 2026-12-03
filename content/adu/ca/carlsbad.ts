@@ -25,7 +25,7 @@ export const carlsbad: JurisdictionContent = {
   metaDescription:
     "Check Carlsbad ADU setbacks, height limits, transit exceptions and Coastal Zone permits. Find the City’s permit steps and ADU information bulletin.",
   introAnswer: [
-    "Yes — Carlsbad allows one ADU plus one junior ADU on a single-family lot, and a detached unit can reach 1,200 square feet where lot coverage allows. The city approves ADUs administratively, with no public hearing: it confirms an application is complete within 15 business days and decides within 60 days of a complete application.",
+    "Yes. Carlsbad allows one ADU plus one junior ADU on a single-family lot, and a detached unit can reach 1,200 square feet where lot coverage allows. The city approves ADUs administratively, with no public hearing: it confirms an application is complete within 15 business days and decides within 60 days of a complete application.",
     "Carlsbad ties its height relief to two named Coaster stops. Within a half-mile walk of Carlsbad Village or Poinsettia Station, a detached ADU can be 18 feet tall instead of 16, plus up to 2 more feet to match the main house's roof pitch. The parking waiver reaches further: it applies near any public transit stop, bus stops included.",
     "Much of western Carlsbad is in the Coastal Zone. There, most ADUs also need a Minor Coastal Development Permit, which the City Planner decides without a hearing, and where state ADU law and the Local Coastal Program conflict, the coastal program controls.",
   ],
@@ -76,7 +76,7 @@ export const carlsbad: JurisdictionContent = {
     paragraphs: [
       "The city estimates permit fees for most ADUs at about $2,000 to $4,000, depending on square footage, under its Master Fee Schedule. Plan check and inspection fees apply to every ADU, and plan check does not start until the review fees are paid.",
       "Impact fees follow state law: none for an ADU of 750 square feet or less of interior livable space or for any junior ADU, and proportional above that. A 1,000 square foot ADU beside a 2,000 square foot house pays 50% of the house-equivalent fee. School districts and other agencies can still charge their own fees. A new utility connection may carry connection and capacity charges, but conversions within the existing home, including expansions of up to 150 square feet, need no new connection.",
-      "The city provides free permit-ready plans designed to eliminate custom architectural fees and streamline plan check. An October 10, 2026 check found them temporarily unavailable for a code update; when rechecked on November 5, 2026, the program page offered all four again (a 400 sq ft studio, a 680 sq ft one-bedroom, an 800 sq ft two-bedroom and a 999 sq ft three-bedroom), with plan sheets dated October 26, 2026.",
+      "The city provides free permit-ready plans designed to eliminate custom architectural fees and speed up plan check. An October 10, 2026 check found them temporarily unavailable for a code update; when rechecked on November 5, 2026, the program page offered all four again (a 400 sq ft studio, a 680 sq ft one-bedroom, an 800 sq ft two-bedroom and a 999 sq ft three-bedroom), with plan sheets dated October 26, 2026.",
     ],
     bullets: [
       "Permit fees: about $2,000–$4,000 for most ADUs, per the city's estimate from its Master Fee Schedule",
