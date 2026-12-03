@@ -193,3 +193,42 @@ exports.apiStripe = onRequest(
     return handle(requestForNext(req), res);
   },
 );
+
+// Daily purge of expired partner consent records (agreement § 9.4). Opt-in at
+// load time so the default deploy does not register a Cloud Scheduler trigger
+// or fail where the Cloud Scheduler API is not enabled.
+if (process.env.ENABLE_PARTNER_CONSENT_PURGE === "true") {
+  const { onSchedule } = require("firebase-functions/v2/scheduler");
+  const { getApps, initializeApp } = require("firebase-admin/app");
+  const { getFirestore } = require("firebase-admin/firestore");
+  const { purgeExpiredPartnerConsent } = require("./partner-consent-purge");
+
+  exports.purgeExpiredPartnerConsent = onSchedule(
+    {
+      schedule: "every day 03:17",
+      timeZone: "America/Los_Angeles",
+      region: fnOpts.region,
+      memory: fnOpts.memory,
+      timeoutSeconds: fnOpts.timeoutSeconds,
+    },
+    async () => {
+      if (getApps().length === 0) {
+        initializeApp({
+          projectId:
+            process.env.FIREBASE_PROJECT_ID ||
+            process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
+            "yardup-2026",
+        });
+      }
+      const result = await purgeExpiredPartnerConsent(getFirestore());
+      console.log(
+        "[partner-consent-purge]",
+        JSON.stringify({
+          matched: result.matched,
+          purged: result.purged,
+          referralIds: result.referralIds,
+        }),
+      );
+    },
+  );
+}
