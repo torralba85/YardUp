@@ -56,6 +56,7 @@ export async function POST(request: NextRequest) {
   }
 
   const { handoff } = validation.value;
+  let homeownerPhone = handoff.homeowner.phone;
 
   if (
     process.env.NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION === "true" &&
@@ -70,12 +71,16 @@ export async function POST(request: NextRequest) {
         { status: 403, headers },
       );
     }
+    // Store and send the number that was verified, not the typed text.
+    homeownerPhone = normalizedPhone;
   }
 
   const locationCheck = await verifyReferralLocation({
     address: handoff.property.address,
+    city: handoff.property.city,
     county: handoff.property.county,
     state: handoff.property.state,
+    zip: handoff.property.zip,
   });
   if (locationCheck.status === "mismatch") {
     return NextResponse.json(
@@ -87,7 +92,10 @@ export async function POST(request: NextRequest) {
   try {
     const referral = await createPartnerReferral(auth.uid, {
       ...validation.value,
-      handoff: { ...handoff, homeowner: { ...handoff.homeowner, email: auth.email } },
+      handoff: {
+        ...handoff,
+        homeowner: { ...handoff.homeowner, email: auth.email, phone: homeownerPhone },
+      },
       locationCheck,
     });
     return NextResponse.json(referral, { headers });

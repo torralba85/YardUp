@@ -27,9 +27,35 @@ function normalizeCounty(value: string): string {
   return stripCountySuffix(value).toLowerCase();
 }
 
+interface ReferralProperty {
+  address: string;
+  city?: string;
+  county: string;
+  state: string;
+  zip?: string;
+}
+
+/**
+ * The one-line address the Census geocoder needs. Live parcels carry only the
+ * street in `address`, with the city (sometimes "City, ST 12345"), state and
+ * ZIP beside it; a street alone rarely matches.
+ */
+export function referralLookupAddress(property: Omit<ReferralProperty, "county">): string {
+  const street = property.address.trim();
+  if (street.includes(",")) return street;
+  const city = (property.city ?? "").trim();
+  const state = property.state.trim().replace(/[^A-Za-z]/g, "");
+  const zip = (property.zip ?? "").trim();
+  const cityHasState = state !== "" && new RegExp(`\\b${state}\\b`, "i").test(city);
+  const tail = cityHasState
+    ? [zip && !city.includes(zip) ? `${city} ${zip}` : city]
+    : [city, [state, zip].filter(Boolean).join(" ")];
+  return [street, ...tail].filter(Boolean).join(", ");
+}
+
 /**
  * Re-check a referral property's state and county against the keyless US
- * Census geocoder by street address alone.
+ * Census geocoder, using the full one-line address.
  *
  * - `"verified"` when Census returns the same state and county (case-insensitive,
  *   ignoring a trailing " County").
@@ -37,13 +63,13 @@ function normalizeCounty(value: string): string {
  * - `"unverified"` on no match, missing county, timeout, or lookup error.
  */
 export async function verifyReferralLocation(
-  property: { address: string; county: string; state: string },
+  property: ReferralProperty,
   deps?: VerifyReferralLocationDeps,
 ): Promise<ReferralLocationCheck> {
   const lookup = deps?.lookupAddress ?? fetchCensusLocationByAddress;
   let resolved: CensusLocation | null;
   try {
-    resolved = await lookup(property.address);
+    resolved = await lookup(referralLookupAddress(property));
   } catch {
     return { status: "unverified" };
   }

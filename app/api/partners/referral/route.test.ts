@@ -112,6 +112,21 @@ describe("POST /api/partners/referral", () => {
     expect(createPartnerReferral).not.toHaveBeenCalled();
   });
 
+  it("checks the county with the property's city, state and ZIP, not the street alone", async () => {
+    const streetOnly = {
+      ...body,
+      handoff: { ...body.handoff, property: { ...body.handoff.property, address: "123 Elm St" } },
+    };
+    await POST(post(streetOnly));
+    expect(verifyReferralLocation).toHaveBeenCalledWith({
+      address: "123 Elm St",
+      city: "Pasadena",
+      county: "Los Angeles",
+      state: "CA",
+      zip: "91101",
+    });
+  });
+
   it("continues and records locationCheck when the Census lookup is unverified or verified", async () => {
     verifyReferralLocation.mockResolvedValueOnce({ status: "unverified" });
     const unverifiedRes = await POST(post(body));
@@ -163,6 +178,8 @@ describe("POST /api/partners/referral", () => {
 
       expect(res.status).toBe(200);
       expect(createPartnerReferral).toHaveBeenCalledOnce();
+      // The verified number is what gets stored and sent, not the typed text.
+      expect(createPartnerReferral.mock.calls[0][1].handoff.homeowner.phone).toBe("+16265550100");
     });
 
     it("rejects smsConsent with 403 and writes nothing when the token phone is missing or differs", async () => {
@@ -178,7 +195,7 @@ describe("POST /api/partners/referral", () => {
         uid: "owner-1",
         email: "jane@example.com",
         emailVerified: true,
-        phoneNumber: "+14196696663",
+        phoneNumber: "+16265550199",
       });
       const mismatchRes = await POST(post(withSms("(626) 555-0100", true)));
       expect(mismatchRes.status).toBe(403);

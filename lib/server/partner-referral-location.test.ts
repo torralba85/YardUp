@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { verifyReferralLocation } from "./partner-referral-location";
+import { referralLookupAddress, verifyReferralLocation } from "./partner-referral-location";
 
 const baseProperty = {
   address: "123 Elm St, Pasadena, CA 91101",
@@ -96,5 +96,29 @@ describe("verifyReferralLocation", () => {
       status: "unverified",
       state: "CA",
     });
+  });
+
+  it("looks up the full one-line address when the parcel carries only the street", async () => {
+    const lookupAddress = vi.fn().mockResolvedValue({ state: "CA", county: "Los Angeles County" });
+    await expect(
+      verifyReferralLocation(
+        { address: "123 Elm St", city: "Pasadena", county: "Los Angeles", state: "CA", zip: "91101" },
+        { lookupAddress },
+      ),
+    ).resolves.toMatchObject({ status: "verified" });
+    expect(lookupAddress).toHaveBeenCalledWith("123 Elm St, Pasadena, CA 91101");
+  });
+});
+
+describe("referralLookupAddress", () => {
+  it.each([
+    [{ address: "123 Elm St, Pasadena, CA 91101", city: "Pasadena", state: "CA", zip: "91101" }, "123 Elm St, Pasadena, CA 91101"],
+    [{ address: "123 Elm St", city: "Pasadena", state: "CA", zip: "91101" }, "123 Elm St, Pasadena, CA 91101"],
+    [{ address: "123 Elm St", city: "Pasadena, CA 91101", state: "CA", zip: "91101" }, "123 Elm St, Pasadena, CA 91101"],
+    [{ address: "123 Elm St", city: "Pasadena, CA", state: "CA", zip: "91101" }, "123 Elm St, Pasadena, CA 91101"],
+    [{ address: "123 Elm St", city: "", state: "CA", zip: "91101" }, "123 Elm St, CA 91101"],
+    [{ address: "123 Elm St", city: "Cathedral City", state: "CA", zip: "" }, "123 Elm St, Cathedral City, CA"],
+  ])("builds %o into %s", (property, expected) => {
+    expect(referralLookupAddress(property)).toBe(expected);
   });
 });
