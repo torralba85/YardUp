@@ -79,7 +79,10 @@ shared Firestore-backed limiter, 404 while the flag is off):
 
 1. Re-validates the body from known fields only, and re-checks the consent version, county coverage and the
    $100K minimum (`validatePartnerReferralRequest`). The homeowner email sent on is the account's verified
-   email, never the one in the request body; the Studio shows it read-only.
+   email, never the one in the request body; the Studio shows it read-only, and an unverified account can send
+   itself a verification email from the form. The property's county is re-checked against the Census
+   geocoder (a mismatch is refused with 422), and with phone verification on, text consent needs the account's
+   SMS-verified number (403 otherwise). See Known limitations.
 2. Creates the ledger row **before** anything leaves LotFoundry, with the consent text and version accepted.
    Two submits racing for the same row resolve to one referral; the second gets the duplicate answer.
 3. Emails the introduction through Resend from `support@lotfoundry.net`:
@@ -155,8 +158,9 @@ after the 12-month window ends (no contract) or after the final fee installment 
 
 **Account deletion and export:** `/api/account/delete` strips `ownerUid` and `handoff` but keeps the referral
 number, partner, county, size, status and the `consent` record. `/api/account/export` includes the homeowner's
-referrals. **Consent records:** nothing purges them automatically yet; once a row's `consent.retainUntil` has
-passed, ops removes `consent.phone` (or the whole consent block) by hand.
+referrals. **Consent records:** once a row's `consent.retainUntil` has passed, the purge removes the
+whole consent block and stamps `consentPurgedAt` (daily when switched on, or by the ops script; see Known
+limitations).
 
 **Stop-contact and deletion relay** (agreement § 8.2): a request either company receives goes to the other by
 email, quoting the LFR number, within **2 business days** to stop calls, texts or emails and **5 business days**
@@ -209,22 +213,35 @@ more. Put "Test referral, please don't schedule a consultation" in the message.
 - [ ] Merge on launch day. If that is after 2026-12-03, re-date the legal version to that day in
       `lib/legal-consent.ts`, `firestore.rules` (current and transition rules, plus the previous-version list),
       `firestore.rules.test.ts`, `scripts/firebase-signup-smoke.mjs`, the `/terms` and `/privacy` kickers,
-      `app/sitemap.ts`, both `LegalReacceptGate` dates, and the fixtures in `CertificatePanel.test.tsx` and
-      `e2e/stripe-checkout.spec.ts`; re-date `PARTNER_REFERRAL_CONSENT_VERSION` too.
-      `lib/legal-consent-version-sync.test.ts` fails if the rules, smoke script or page kickers are missed. Also
+      `app/sitemap.ts`, and the fixtures in `CertificatePanel.test.tsx` and `e2e/stripe-checkout.spec.ts`;
+      re-date `PARTNER_REFERRAL_CONSENT_VERSION` too. Both `LegalReacceptGate` dialogs take their date from
+      `lib/legal-consent.ts`. `lib/legal-consent-version-sync.test.ts` fails if the rules, smoke script or the
+      page kickers' version or date are missed. Also
       re-merge master first if another legal version landed in the meantime. The bump asks signed-in users to
       accept again. Rules and app deploy together.
 - [ ] Dry run, then the coordinated test, as above.
+- [ ] Optional, before turning on phone verification: enable the Phone sign-in provider in Firebase
+      Authentication, limit SMS regions to the United States, add `lotfoundry.net` to its authorized domains,
+      and test a code on the dry-run deployment. Then set the repository variable
+      `NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION=true` and redeploy. Each code is a billed SMS.
+- [ ] Optional, for the automatic consent purge: enable the Cloud Scheduler API on `yardup-2026`, then set the
+      repository variable `ENABLE_PARTNER_CONSENT_PURGE=true` and redeploy. Until then, run
+      `node scripts/ops/purge-partner-consent.mjs` (dry run) and `--apply` by hand; the first records expire in
+      2030.
 
 **Rollback:** unset `NEXT_PUBLIC_GREATBUILDZ_REFERRAL` and redeploy. The option disappears and the API returns
 404. Existing ledger rows are untouched. The named legal clauses stay until a new legal version removes them.
 
 ## Known limitations
 
-- **Coverage and budget checks trust the Studio's parcel data.** The server re-checks county, state and the build
-  band from the request, not from a fresh parcel lookup. A tampered request could send an out-of-area lead;
-  GreatBuildz can decline it under the coverage terms.
-- **Phone and text consent can't be verified.** There is no one-time code, so a homeowner could type someone
-  else's number. The consent record keeps what was accepted and when; GreatBuildz should confirm on the intake call.
-- **Consent-record purge is manual.** `consent.retainUntil` is an ISO string and nothing deletes expired records;
-  ops removes them by hand (see Account deletion above).
+- **County is re-checked; the budget is not.** The route re-resolves the property's county from its address with
+  the US Census geocoder and refuses a mismatch (422). When Census has no match or times out, the referral goes
+  through and the ledger records `attribution.locationCheck: "unverified"`. The $100K build band still comes
+  from the Studio: it depends on cost assumptions the homeowner can change, which the server never sees.
+  GreatBuildz can decline an under-minimum lead.
+- **Phone verification is off by default.** With `NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION=true`, ticking the text
+  box asks for an SMS code and the route requires the ID token's verified number to match. Until it is on, a
+  homeowner could type someone else's number; GreatBuildz should confirm on the intake call.
+- **Consent purge needs switching on.** `functions/partner-consent-purge.js` removes the `consent` block after
+  `retainUntil` and stamps `consentPurgedAt`. The daily job registers only with `ENABLE_PARTNER_CONSENT_PURGE=true`;
+  otherwise use the ops script above.

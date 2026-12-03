@@ -257,6 +257,8 @@ jobs:
           TYPESAFE_ZONING_SHADOW="${{ vars.TYPESAFE_ZONING_SHADOW }}"
           GREATBUILDZ_REFERRAL_EMAIL="${{ vars.GREATBUILDZ_REFERRAL_EMAIL }}"
           GREATBUILDZ_REFERRAL_CC="${{ vars.GREATBUILDZ_REFERRAL_CC }}"
+          # "true" registers the daily partner consent purge (needs the Cloud Scheduler API).
+          ENABLE_PARTNER_CONSENT_PURGE="${{ vars.ENABLE_PARTNER_CONSENT_PURGE }}"
           EOF
           cat > .env.production.local <<EOF
           NEXT_PUBLIC_FIREBASE_API_KEY="${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}"
