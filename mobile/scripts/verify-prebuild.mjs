@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,6 +23,16 @@ const manifest = readFileSync(manifestPath, "utf8");
 const intentFilters = manifest.match(/<intent-filter\b[\s\S]*?<\/intent-filter>/g) ?? [];
 if (intentFilters.some((block) => block.includes("android.intent.category.BROWSABLE"))) {
   throw new Error("Prebuilt AndroidManifest.xml still contains a BROWSABLE intent-filter.");
+}
+
+if (!/apply plugin: ['"]com\.google\.gms\.google-services['"]/.test(gradle)) {
+  throw new Error("Prebuilt android/app/build.gradle does not apply the google-services plugin.");
+}
+if (!existsSync(resolve(mobileRoot, "android/app/google-services.json"))) {
+  throw new Error("Prebuild did not copy google-services.json into android/app.");
+}
+if (!existsSync(resolve(mobileRoot, "modules/google-id/android/build.gradle"))) {
+  throw new Error("The local Credential Manager module is missing.");
 }
 
 const gradleProps = readFileSync(resolve(mobileRoot, "android/gradle.properties"), "utf8");
