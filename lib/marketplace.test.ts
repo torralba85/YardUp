@@ -92,7 +92,9 @@ describe("marketplace domain helpers", () => {
   it("reads a parcel's state the same way for the Builders step and the snapshot", () => {
     const preset = parcelPresets[0];
     // A state field wins and is normalized; without one the city line supplies it.
-    expect(connectionArea({ ...preset, city: "Los Angeles, CA 90012", state: "california" })?.state).toBe("CA");
+    // Live parcels carry `state`; presets don't, so build one outside the literal.
+    const live = { ...preset, city: "Los Angeles, CA 90012", state: "california" };
+    expect(connectionArea(live)?.state).toBe("CA");
     expect(connectionArea({ ...preset, city: "Los Angeles, CA 90012" })?.state).toBe("CA");
     expect(connectionArea({ ...preset, city: "Somewhere" })).toBeNull();
   });

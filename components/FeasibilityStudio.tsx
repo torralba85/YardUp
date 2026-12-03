@@ -132,7 +132,14 @@ import {
   extractStateCode,
   type AuthPromptSource,
 } from "@/lib/analytics/events";
-import { PARTNER_NETWORKS, availablePartnerNetwork, buildPartnerReferralHandoff } from "@/lib/partner-referrals";
+import {
+  PARTNER_NETWORKS,
+  availablePartnerNetwork,
+  buildPartnerReferralHandoff,
+  isPartnerPhoneVerificationEnabled,
+} from "@/lib/partner-referrals";
+import { createFirebasePhoneVerifier } from "@/lib/phone-verification-client";
+import { PHONE_RECAPTCHA_CONTAINER_ID } from "@/components/studio/PhoneVerificationField";
 import { submitPartnerReferral } from "@/lib/partner-referral-api";
 
 import { getSplatSceneForParcel } from "@/lib/splat-registry";
@@ -206,6 +213,11 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
     await refreshProfile();
     rereadUser();
   }, [refreshProfile]);
+  // One verifier for the session; only built when the phone check is on.
+  const phoneVerifier = useMemo(
+    () => (isPartnerPhoneVerificationEnabled() ? createFirebasePhoneVerifier(PHONE_RECAPTCHA_CONTAINER_ID) : undefined),
+    [],
+  );
   const activeCheckoutUser = checkoutUser ?? user;
   const {
     parcel: liveParcel,
@@ -1528,6 +1540,8 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
           accountEmail={user?.emailVerified ? user.email : null}
           onSendVerification={sendVerification}
           onCheckVerification={checkEmailVerification}
+          accountPhone={user?.phoneNumber ?? null}
+          phoneVerifier={phoneVerifier}
         />
       ) : (
         <BuildersPanel
@@ -1885,6 +1899,8 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
               accountEmail={user?.emailVerified ? user.email : null}
               onSendVerification={sendVerification}
               onCheckVerification={checkEmailVerification}
+              accountPhone={user?.phoneNumber ?? null}
+              phoneVerifier={phoneVerifier}
             />
           </div>
         ) : (

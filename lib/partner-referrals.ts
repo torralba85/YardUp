@@ -112,6 +112,16 @@ export function isGreatBuildzReferralEnabled(): boolean {
   return process.env.NEXT_PUBLIC_GREATBUILDZ_REFERRAL === "true";
 }
 
+/**
+ * Whether agreeing to partner texts needs a phone number verified by SMS code.
+ * Off unless `NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION` is exactly "true"; it needs
+ * Firebase's Phone sign-in provider enabled first. The referral route reads the
+ * same flag and then requires the ID token's verified number.
+ */
+export function isPartnerPhoneVerificationEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION === "true";
+}
+
 function normalizeCounty(value: string): string {
   return value.trim().toLowerCase().replace(/\s+county$/, "");
 }
@@ -326,10 +336,12 @@ export function validatePartnerReferralRequest(body: unknown): PartnerReferralVa
   const buildBandLow = boundedNumber(project.buildBandLow, 100_000_000);
   const buildBandHigh = boundedNumber(project.buildBandHigh, 100_000_000);
   const zoningStatus = boundedString(project.zoningStatus, 40);
+  // A real design has size, a roof, a finish and a zoning screen, and its band
+  // runs low to high; anything else would print nonsense in the intro email.
   if (
-    aduSqft === null || widthFt === null || lengthFt === null || roof === null ||
-    finish === null || !bedroomClass || buildBandLow === null || buildBandHigh === null ||
-    zoningStatus === null
+    !aduSqft || !widthFt || !lengthFt || !roof || !finish || !bedroomClass ||
+    buildBandLow === null || buildBandHigh === null || buildBandLow > buildBandHigh ||
+    !zoningStatus || !lotSqft
   ) {
     return { ok: false, error: "Invalid project snapshot." };
   }

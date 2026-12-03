@@ -165,6 +165,16 @@ describe("validatePartnerReferralRequest", () => {
     expect(JSON.stringify(result.value)).not.toContain("extra");
   });
 
+  it.each([
+    ["an inverted build band", { buildBandLow: 500_000, buildBandHigh: 100_000 }],
+    ["a zero-size unit", { aduSqft: 0, widthFt: 0, lengthFt: 0 }],
+    ["blank roof, finish and zoning screen", { roof: "", finish: "", zoningStatus: "" }],
+  ])("rejects a project snapshot with %s", (_label, project) => {
+    const body = valid();
+    Object.assign(body.handoff.project, project);
+    expect(validatePartnerReferralRequest(body)).toMatchObject({ ok: false, error: "Invalid project snapshot." });
+  });
+
   it("rejects stale consent, unknown partners, bad email, and uncovered counties", () => {
     expect(validatePartnerReferralRequest({ ...valid(), consentVersion: "old" })).toMatchObject({ ok: false });
     expect(validatePartnerReferralRequest({ ...valid(), partnerId: "other" })).toMatchObject({ ok: false });
@@ -175,6 +185,7 @@ describe("validatePartnerReferralRequest", () => {
     outside.handoff.property.county = "Sacramento";
     expect(validatePartnerReferralRequest(outside)).toMatchObject({ ok: false, error: /does not serve/ });
     const small = valid();
+    small.handoff.project.buildBandLow = 50000;
     small.handoff.project.buildBandHigh = 75000;
     expect(validatePartnerReferralRequest(small)).toMatchObject({ ok: false, error: "GreatBuildz takes projects from $100,000." });
     const noSmsFlag = valid();

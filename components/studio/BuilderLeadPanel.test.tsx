@@ -405,6 +405,72 @@ describe("BuilderLeadPanel", () => {
       expect(await screen.findByText("Couldn't send the email. Try again in a minute.")).toBeInTheDocument();
     });
 
+    describe("with phone verification on", () => {
+      const fakeVerifier = () => ({
+        sendCode: vi.fn().mockResolvedValue(undefined),
+        confirmCode: vi.fn().mockResolvedValue("+16265550100"),
+        reset: vi.fn(),
+      });
+
+      async function tickTextBox() {
+        await userEvent.click(screen.getByRole("radio", { name: "GreatBuildz" }));
+        await userEvent.click(screen.getByRole("checkbox", { name: /to GreatBuildz Inc\./i }));
+        await userEvent.click(screen.getByRole("checkbox", { name: /may also call and text me/i }));
+      }
+
+      it("holds a send with the text box ticked until the number is verified", async () => {
+        vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
+        vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "true");
+        const submit = vi.fn().mockResolvedValue(sent);
+        const verifier = fakeVerifier();
+        renderLa({ onSubmit: submit, phoneVerifier: verifier, initialDraft: { ...janeDraft, phone: "626-555-0100" } });
+
+        await tickTextBox();
+        await userEvent.click(screen.getByRole("button", { name: /Submit snapshot/i }));
+        expect(await screen.findByText(/Verify your phone number before agreeing to texts/)).toBeInTheDocument();
+        expect(submit).not.toHaveBeenCalled();
+
+        await userEvent.click(screen.getByRole("button", { name: "Text me a code" }));
+        expect(verifier.sendCode).toHaveBeenCalledWith("+16265550100");
+        await userEvent.type(await screen.findByLabelText("6-digit code"), "123456");
+        await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+        expect(await screen.findByText("Number verified.")).toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("button", { name: /Submit snapshot/i }));
+        expect(submit).toHaveBeenCalledWith(expect.objectContaining({ smsConsent: true }));
+      });
+
+      it("sends at once when the account already has that number verified", async () => {
+        vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
+        vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "true");
+        const submit = vi.fn().mockResolvedValue(sent);
+        renderLa({
+          onSubmit: submit,
+          phoneVerifier: fakeVerifier(),
+          accountPhone: "+16265550100",
+          initialDraft: { ...janeDraft, phone: "(626) 555-0100" },
+        });
+
+        await tickTextBox();
+        expect(screen.getByText("Number verified.")).toBeInTheDocument();
+        await userEvent.click(screen.getByRole("button", { name: /Submit snapshot/i }));
+        expect(submit).toHaveBeenCalledWith(expect.objectContaining({ smsConsent: true }));
+      });
+
+      it("never asks for a code when the text box is left unticked", async () => {
+        vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
+        vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "true");
+        const submit = vi.fn().mockResolvedValue(sent);
+        renderLa({ onSubmit: submit, phoneVerifier: fakeVerifier(), initialDraft: { ...janeDraft, phone: "626-555-0100" } });
+
+        await userEvent.click(screen.getByRole("radio", { name: "GreatBuildz" }));
+        await userEvent.click(screen.getByRole("checkbox", { name: /to GreatBuildz Inc\./i }));
+        expect(screen.queryByText("Verify your phone number")).not.toBeInTheDocument();
+        await userEvent.click(screen.getByRole("button", { name: /Submit snapshot/i }));
+        expect(submit).toHaveBeenCalledWith(expect.objectContaining({ smsConsent: false }));
+      });
+    });
+
     it("offers the optional text box only for GreatBuildz, once a phone number is given", async () => {
       vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
       renderLa();

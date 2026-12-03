@@ -6,11 +6,15 @@ import { AdvisorIntakeSummary } from "./AdvisorIntakeSummary";
 import { buildConnectionSnapshot, validateOwnerContact } from "@/lib/marketplace";
 import {
   availablePartnerNetwork,
+  isPartnerPhoneVerificationEnabled,
   partnerConsentText,
   partnerSmsConsentText,
   type BuilderNetworkChoice,
   type PartnerReferralStatus,
 } from "@/lib/partner-referrals";
+import { toE164US } from "@/lib/phone-e164";
+import type { PhoneVerifier } from "@/lib/phone-verification-client";
+import { PhoneVerificationField } from "./PhoneVerificationField";
 import type { BuilderMatchState } from "@/lib/use-builder-matches";
 import type {
   ADUConfig,
@@ -125,6 +129,8 @@ export default function BuilderLeadPanel({
   accountEmail = null,
   onSendVerification,
   onCheckVerification,
+  accountPhone = null,
+  phoneVerifier,
 }: {
   open: boolean;
   draft: BuilderLeadDraft;
@@ -150,6 +156,13 @@ export default function BuilderLeadPanel({
   onSendVerification?: () => Promise<void>;
   /** Reloads the account after the person opened the link, so `accountEmail` updates. */
   onCheckVerification?: () => Promise<void>;
+  /** The account's SMS-verified phone in E.164, or null. */
+  accountPhone?: string | null;
+  /**
+   * Verifies a phone by SMS code. With partner phone verification on, the text
+   * box counts only for a number verified this way.
+   */
+  phoneVerifier?: PhoneVerifier;
 }) {
   // The network the box was ticked for. Consent counts only while that network
   // is still the one selected, so it never follows the details to someone else.
@@ -164,6 +177,8 @@ export default function BuilderLeadPanel({
   const [verifyState, setVerifyState] = useState<
     "idle" | "sending" | "sent" | "checking" | "not-yet" | "send-failed" | "check-failed"
   >("idle");
+  // A number verified in this form, ahead of the account prop catching up.
+  const [verifiedHere, setVerifiedHere] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const successRef = useRef<HTMLDivElement>(null);
@@ -201,6 +216,10 @@ export default function BuilderLeadPanel({
   // Offered only for a partner send with a number to text.
   const smsOffered = toPartner && draft.phone.trim() !== "";
   const smsConsent = smsOffered && smsConsentFor === activeNetwork;
+  // Texts need a number proven to be the homeowner's (behind its own flag).
+  const phoneCheck = smsConsent && signedIn && isPartnerPhoneVerificationEnabled() && phoneVerifier !== undefined;
+  const verifiedPhone = verifiedHere ?? accountPhone;
+  const phoneVerified = toE164US(draft.phone) !== null && toE164US(draft.phone) === verifiedPhone;
   // A partner introduction goes to the verified account email, not a typed one.
   const partnerEmail = toPartner && signedIn ? accountEmail : null;
   const needsVerifiedEmail = toPartner && signedIn && !accountEmail;
@@ -277,6 +296,13 @@ export default function BuilderLeadPanel({
       setError({
         field: null,
         message: `Verify your account email first. The introduction copies you at that address, so ${partner.name} can reach you.`,
+      });
+      return;
+    }
+    if (phoneCheck && !phoneVerified) {
+      setError({
+        field: null,
+        message: "Verify your phone number before agreeing to texts, or untick the text box.",
       });
       return;
     }
@@ -547,6 +573,16 @@ export default function BuilderLeadPanel({
                 />
                 <span>{partnerSmsConsentText(partner)}</span>
               </label>
+            )}
+            {phoneCheck && phoneVerifier && (
+              <div className="md:col-span-2">
+                <PhoneVerificationField
+                  phone={draft.phone}
+                  verifiedPhone={verifiedPhone}
+                  verifier={phoneVerifier}
+                  onVerified={setVerifiedHere}
+                />
+              </div>
             )}
             {toPartner && (
               <p className="text-sm leading-6 text-lot-stone md:col-span-2">
