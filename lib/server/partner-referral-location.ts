@@ -42,11 +42,15 @@ interface ReferralProperty {
  */
 export function referralLookupAddress(property: Omit<ReferralProperty, "county">): string {
   const street = property.address.trim();
-  if (street.includes(",")) return street;
   const city = (property.city ?? "").trim();
   const state = property.state.trim().replace(/[^A-Za-z]/g, "");
   const zip = (property.zip ?? "").trim();
-  const cityHasState = state !== "" && new RegExp(`\\b${state}\\b`, "i").test(city);
+  const hasState = (text: string) => state !== "" && new RegExp(`\\b${state}\\b`, "i").test(text);
+  // Already a full address ("123 Elm St, Pasadena, CA 91101"). A comma alone
+  // isn't enough: "123 Main St, Apt 4" still needs its city, state and ZIP.
+  const afterStreet = street.includes(",") ? street.slice(street.indexOf(",")) : "";
+  if ((zip !== "" && street.includes(zip)) || hasState(afterStreet)) return street;
+  const cityHasState = hasState(city);
   const tail = cityHasState
     ? [zip && !city.includes(zip) ? `${city} ${zip}` : city]
     : [city, [state, zip].filter(Boolean).join(" ")];

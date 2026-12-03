@@ -118,6 +118,7 @@ describe("referralLookupAddress", () => {
     [{ address: "123 Elm St", city: "Pasadena, CA", state: "CA", zip: "91101" }, "123 Elm St, Pasadena, CA 91101"],
     [{ address: "123 Elm St", city: "", state: "CA", zip: "91101" }, "123 Elm St, CA 91101"],
     [{ address: "123 Elm St", city: "Cathedral City", state: "CA", zip: "" }, "123 Elm St, Cathedral City, CA"],
+    [{ address: "123 Main St, Apt 4", city: "Pasadena", state: "CA", zip: "91101" }, "123 Main St, Apt 4, Pasadena, CA 91101"],
   ])("builds %o into %s", (property, expected) => {
     expect(referralLookupAddress(property)).toBe(expected);
   });

@@ -9,6 +9,8 @@ const requireApiAuth = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server/api-auth", () => ({ requireApiAuth }));
 const verifyReferralLocation = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server/partner-referral-location", () => ({ verifyReferralLocation }));
+const currentAccountPhone = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/server/account-phone", () => ({ currentAccountPhone }));
 
 import { POST } from "./route";
 
@@ -47,7 +49,10 @@ beforeEach(() => {
   verifyReferralLocation.mockResolvedValue({ status: "verified", county: "Los Angeles", state: "CA" });
   vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 describe("POST /api/partners/referral", () => {
   it("is not available until the launch flag is on", async () => {
@@ -174,9 +179,11 @@ describe("POST /api/partners/referral", () => {
         phoneNumber: "+16265550100",
       });
 
+      currentAccountPhone.mockResolvedValue("+16265550100");
       const res = await POST(post(withSms("(626) 555-0100", true)));
 
       expect(res.status).toBe(200);
+      expect(currentAccountPhone).toHaveBeenCalledWith("owner-1");
       expect(createPartnerReferral).toHaveBeenCalledOnce();
       // The verified number is what gets stored and sent, not the typed text.
       expect(createPartnerReferral.mock.calls[0][1].handoff.homeowner.phone).toBe("+16265550100");
@@ -202,6 +209,37 @@ describe("POST /api/partners/referral", () => {
       expect(await mismatchRes.json()).toEqual({
         error: "Verify your phone number before agreeing to texts.",
       });
+      expect(createPartnerReferral).not.toHaveBeenCalled();
+    });
+
+    it("rejects a token whose number the account no longer has", async () => {
+      vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "true");
+      requireApiAuth.mockResolvedValue({
+        uid: "owner-1",
+        email: "jane@example.com",
+        emailVerified: true,
+        phoneNumber: "+16265550100",
+      });
+      currentAccountPhone.mockResolvedValue("+16265550199");
+
+      const res = await POST(post(withSms("(626) 555-0100", true)));
+      expect(res.status).toBe(403);
+      expect(createPartnerReferral).not.toHaveBeenCalled();
+    });
+
+    it("says so, rather than blaming the number, when the account record can't be read", async () => {
+      vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "true");
+      requireApiAuth.mockResolvedValue({
+        uid: "owner-1",
+        email: "jane@example.com",
+        emailVerified: true,
+        phoneNumber: "+16265550100",
+      });
+      currentAccountPhone.mockRejectedValue(Object.assign(new Error("denied"), { code: "auth/insufficient-permission" }));
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const res = await POST(post(withSms("(626) 555-0100", true)));
+      expect(res.status).toBe(503);
       expect(createPartnerReferral).not.toHaveBeenCalled();
     });
 
