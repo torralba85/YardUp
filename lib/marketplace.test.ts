@@ -8,6 +8,7 @@ import {
   bucketBuildBand,
   bucketRentBand,
   buildConnectionSnapshot,
+  connectionArea,
   buildLeadPreview,
   extractZip,
   getMatchedBuilders,
@@ -86,6 +87,14 @@ describe("marketplace domain helpers", () => {
       state: "WA",
       key: "seattle-wa",
     });
+  });
+
+  it("reads a parcel's state the same way for the Builders step and the snapshot", () => {
+    const preset = parcelPresets[0];
+    // A state field wins and is normalized; without one the city line supplies it.
+    expect(connectionArea({ ...preset, city: "Los Angeles, CA 90012", state: "california" })?.state).toBe("CA");
+    expect(connectionArea({ ...preset, city: "Los Angeles, CA 90012" })?.state).toBe("CA");
+    expect(connectionArea({ ...preset, city: "Somewhere" })).toBeNull();
   });
 
   it("matches only active builders in the parcel service area", () => {

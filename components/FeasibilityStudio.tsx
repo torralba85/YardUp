@@ -44,7 +44,7 @@ import type { Pose2D } from "@/lib/scene-model";
 import type { SavedScenario } from "@/lib/saved-scenarios";
 import { useAuth } from "@/lib/auth-context";
 import { AuthModal, type AuthModalCloseReason } from "@/components/auth/AuthModal";
-import { getMatchedBuilders } from "@/lib/marketplace";
+import { connectionArea, getMatchedBuilders } from "@/lib/marketplace";
 import {
   createConnectionRequest,
   fetchActiveBuilders,
@@ -198,7 +198,14 @@ export default function FeasibilityStudio({ demoChosen = false, nativeShell = fa
 }
 
 function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { demoChosen: boolean; nativeShell: boolean; initialScenario?: SavedScenario }) {
-  const { user, checkoutUser, loading: authLoading } = useAuth();
+  const { user, checkoutUser, loading: authLoading, sendVerification, refreshProfile } = useAuth();
+  // `refreshProfile` reloads the same User object in place, so re-render to read
+  // its new `emailVerified` (the builder form unlocks a partner send on it).
+  const [, rereadUser] = useReducer((n: number) => n + 1, 0);
+  const checkEmailVerification = useCallback(async () => {
+    await refreshProfile();
+    rereadUser();
+  }, [refreshProfile]);
   const activeCheckoutUser = checkoutUser ?? user;
   const {
     parcel: liveParcel,
@@ -1127,7 +1134,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
   // a door the form would open.
   const builderPartner = availablePartnerNetwork({
     parcel: activeParcel,
-    parcelState: "state" in activeParcel && typeof activeParcel.state === "string" ? activeParcel.state : "",
+    parcelState: connectionArea(activeParcel)?.state ?? "",
     result,
   });
   // Kept here, not in the form, so closing it or leaving the step loses nothing.
@@ -1519,6 +1526,8 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
           onSubmit={handleBuilderLeadSubmit}
           onRequestSignIn={() => openSignup("builder_connect")}
           accountEmail={user?.emailVerified ? user.email : null}
+          onSendVerification={sendVerification}
+          onCheckVerification={checkEmailVerification}
         />
       ) : (
         <BuildersPanel
@@ -1528,6 +1537,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
           feasibilityStatus={feasibilityStatus}
           onConnect={() => setBuilderLeadOpen(true)}
           connectRef={connectTriggerRef}
+          partnerName={builderPartner?.name}
         />
       );
     } else {
@@ -1873,6 +1883,8 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
               onSubmit={handleBuilderLeadSubmit}
               onRequestSignIn={() => openSignup("builder_connect")}
               accountEmail={user?.emailVerified ? user.email : null}
+              onSendVerification={sendVerification}
+              onCheckVerification={checkEmailVerification}
             />
           </div>
         ) : (
