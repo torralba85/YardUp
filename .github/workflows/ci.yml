@@ -441,6 +441,11 @@ jobs:
           # fields, and Hosting must publish hashed assets before the SSR app
           # starts rendering URLs that reference them.
           deploy_target "functions:app,functions:api,functions:apiAi,functions:apiStripe" || exit $?
+          # The consent purge only exists when its flag is on (functions/index.js),
+          # and the named targets above never include it.
+          if [ "${{ vars.ENABLE_PARTNER_CONSENT_PURGE }}" = "true" ]; then
+            deploy_target functions:purgeExpiredPartnerConsent || exit $?
+          fi
           # ACTIVE can still mean zero traffic when a recovery revision is pinned.
           # Fail this same step so deployment records cannot report false success.
           node scripts/ci/serving-revision.mjs
