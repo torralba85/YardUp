@@ -41,7 +41,7 @@ describe("formatLegalVersionDate", () => {
     expect(formatLegalVersionDate(version)).toBe(expected);
   });
 
-  it.each(["2026-13-01", "Dec 3", ""])("rejects %s", (version) => {
+  it.each(["2026-13-01", "2026-02-00", "2026-02-32", "Dec 3", ""])("rejects %s", (version) => {
     expect(() => formatLegalVersionDate(version)).toThrow();
   });
 });

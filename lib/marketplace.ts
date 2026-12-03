@@ -156,7 +156,7 @@ export function validateOwnerContact(
  * the connect form will.
  */
 export function connectionArea(parcel: Parcel): ServiceArea | null {
-  return "state" in parcel && typeof parcel.state === "string" && parcel.state
+  return "state" in parcel && typeof parcel.state === "string" && parcel.state.trim()
     ? normalizeServiceArea(parcel.city.split(",")[0], parcel.state)
     : parseParcelCityState(parcel.city);
 }

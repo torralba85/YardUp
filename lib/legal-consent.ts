@@ -18,8 +18,9 @@ const MONTHS = [
 export function formatLegalVersionDate(version: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(version);
   const month = match ? MONTHS[Number(match[2]) - 1] : undefined;
-  if (!match || !month) throw new Error(`Not a legal version date: ${version}`);
-  return `${month} ${Number(match[3])}, ${match[1]}`;
+  const day = match ? Number(match[3]) : 0;
+  if (!match || !month || day < 1 || day > 31) throw new Error(`Not a legal version date: ${version}`);
+  return `${month} ${day}, ${match[1]}`;
 }
 
 /** The effective date the re-acceptance dialogs show, from the current version. */
