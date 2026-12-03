@@ -3,8 +3,10 @@ import {
   isGreatBuildzReferralEnabled,
   validatePartnerReferralRequest,
 } from "@/lib/partner-referrals";
+import { toE164US } from "@/lib/phone-e164";
 import { checkAIRateLimit } from "@/lib/server/ai-rate-limit";
 import { requireApiAuth } from "@/lib/server/api-auth";
+import { verifyReferralLocation } from "@/lib/server/partner-referral-location";
 import { createPartnerReferral } from "@/lib/server/partner-referrals";
 
 /** Run on the Node.js runtime: the Admin SDK is not Edge-compatible. */
@@ -53,11 +55,40 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: validation.error }, { status: 400, headers });
   }
 
+  const { handoff } = validation.value;
+
+  if (
+    process.env.NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION === "true" &&
+    handoff.smsConsent
+  ) {
+    const normalizedPhone = handoff.homeowner.phone
+      ? toE164US(handoff.homeowner.phone)
+      : null;
+    if (!normalizedPhone || auth.phoneNumber !== normalizedPhone) {
+      return NextResponse.json(
+        { error: "Verify your phone number before agreeing to texts." },
+        { status: 403, headers },
+      );
+    }
+  }
+
+  const locationCheck = await verifyReferralLocation({
+    address: handoff.property.address,
+    county: handoff.property.county,
+    state: handoff.property.state,
+  });
+  if (locationCheck.status === "mismatch") {
+    return NextResponse.json(
+      { error: "We couldn't confirm this property's county. Please search the address again." },
+      { status: 422, headers },
+    );
+  }
+
   try {
-    const { handoff } = validation.value;
     const referral = await createPartnerReferral(auth.uid, {
       ...validation.value,
       handoff: { ...handoff, homeowner: { ...handoff.homeowner, email: auth.email } },
+      locationCheck,
     });
     return NextResponse.json(referral, { headers });
   } catch (err) {

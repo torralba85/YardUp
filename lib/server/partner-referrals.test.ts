@@ -262,4 +262,16 @@ describe("createPartnerReferral", () => {
     expect(second).toEqual({ referralId: first.referralId, status: "sent", duplicate: true });
     expect(resendMocks.send).toHaveBeenCalledTimes(1);
   });
+
+  it("stores attribution.locationCheck when provided", async () => {
+    const locationCheck = { status: "verified" as const, county: "Los Angeles", state: "CA" };
+    await createPartnerReferral("owner-1", { ...request, locationCheck });
+    const [record] = Array.from(store.docs.values());
+    expect(record.attribution).toMatchObject({
+      county: "Los Angeles",
+      state: "CA",
+      aduSqft: 600,
+      locationCheck,
+    });
+  });
 });

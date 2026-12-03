@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchCensusLocation } from "./census-geocode";
+import { fetchCensusLocation, fetchCensusLocationByAddress } from "./census-geocode";
 
 /**
  * Covers the parsing and endpoint-selection contract of the free US Census
@@ -267,5 +267,38 @@ describe("fetchCensusLocation — incorporated places", () => {
     });
     expect(result).toEqual({ state: "CA", zip: "92127", county: "San Diego" });
     expect(result).not.toHaveProperty("place");
+  });
+});
+
+describe("fetchCensusLocationByAddress", () => {
+  it("resolves state, ZIP, and county via the onelineaddress endpoint only", async () => {
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValue(addressMatch("123 ELM ST, PASADENA, CA, 91101", "CA", "Los Angeles"));
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const result = await fetchCensusLocationByAddress("123 Elm St, Pasadena, CA 91101");
+
+    expect(fetchSpy).toHaveBeenCalledOnce();
+    expect(new URL(String(fetchSpy.mock.calls[0][0])).pathname).toBe(
+      "/geocoder/geographies/onelineaddress",
+    );
+    expect(result).toEqual({ state: "CA", zip: "91101", county: "Los Angeles" });
+  });
+
+  it("returns null without falling back to coordinates when no address matches", async () => {
+    const fetchSpy = vi.fn().mockResolvedValue(NO_ADDRESS_MATCH);
+    vi.stubGlobal("fetch", fetchSpy);
+
+    await expect(fetchCensusLocationByAddress("999 Nowhere Ln, CA")).resolves.toBeNull();
+    expect(fetchSpy).toHaveBeenCalledOnce();
+  });
+
+  it("returns null without fetching when the address is blank", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+
+    await expect(fetchCensusLocationByAddress("   ")).resolves.toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

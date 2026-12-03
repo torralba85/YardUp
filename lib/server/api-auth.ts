@@ -8,6 +8,8 @@ interface AuthResult {
   email?: string;
   /** Whether Firebase has verified that the account owns {@link email}. */
   emailVerified?: boolean;
+  /** The verified E.164 phone number from the ID token, when Firebase Phone Auth is linked. */
+  phoneNumber?: string;
   /** True only when explicitly opted-in via `allowAnonymous` and the token is anonymous. */
   isAnonymous?: boolean;
 }
@@ -47,9 +49,10 @@ function getAdminAuth() {
  * from the `Authorization` header and verifies it with the Firebase Admin SDK.
  *
  * @param request - The incoming Next.js request.
- * @returns `{ uid, email?, emailVerified? }` on success (email fields only when
- *   the token carries an email), or a 401 {@link NextResponse} the route should
- *   return as-is when authentication is missing or invalid.
+ * @returns `{ uid, email?, emailVerified?, phoneNumber? }` on success (email
+ *   and phone fields only when carried on the token), or a 401
+ *   {@link NextResponse} the route should return as-is when authentication is
+ *   missing or invalid.
  */
 export async function requireApiAuth(
   request: NextRequest,
@@ -83,14 +86,15 @@ export async function requireApiAuth(
       }
       return { uid: decoded.uid, isAnonymous: true };
     }
-    if (typeof decoded.email !== "string" || !decoded.email) {
-      return { uid: decoded.uid };
+    const result: AuthResult = { uid: decoded.uid };
+    if (typeof decoded.email === "string" && decoded.email) {
+      result.email = decoded.email;
+      result.emailVerified = decoded.email_verified === true;
     }
-    return {
-      uid: decoded.uid,
-      email: decoded.email,
-      emailVerified: decoded.email_verified === true,
-    };
+    if (typeof decoded.phone_number === "string" && decoded.phone_number) {
+      result.phoneNumber = decoded.phone_number;
+    }
+    return result;
   } catch (err) {
     console.warn("[api-auth] Firebase ID token verification failed:", err);
     return NextResponse.json(

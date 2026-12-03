@@ -7,6 +7,8 @@ const createPartnerReferral = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server/partner-referrals", () => ({ createPartnerReferral }));
 const requireApiAuth = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server/api-auth", () => ({ requireApiAuth }));
+const verifyReferralLocation = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/server/partner-referral-location", () => ({ verifyReferralLocation }));
 
 import { POST } from "./route";
 
@@ -41,6 +43,8 @@ beforeEach(() => {
   createPartnerReferral.mockResolvedValue({ referralId: "LFR-ABCDEF12", status: "sent", duplicate: false });
   requireApiAuth.mockReset();
   requireApiAuth.mockResolvedValue({ uid: "owner-1", email: "jane@example.com", emailVerified: true });
+  verifyReferralLocation.mockReset();
+  verifyReferralLocation.mockResolvedValue({ status: "verified", county: "Los Angeles", state: "CA" });
   vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -94,5 +98,101 @@ describe("POST /api/partners/referral", () => {
     const res = await POST(post(body));
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: "Could not send this referral. Please try again." });
+  });
+
+  it("rejects with 422 and writes nothing when the Census location check mismatches", async () => {
+    verifyReferralLocation.mockResolvedValue({ status: "mismatch", county: "Sacramento", state: "CA" });
+
+    const res = await POST(post(body));
+
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({
+      error: "We couldn't confirm this property's county. Please search the address again.",
+    });
+    expect(createPartnerReferral).not.toHaveBeenCalled();
+  });
+
+  it("continues and records locationCheck when the Census lookup is unverified or verified", async () => {
+    verifyReferralLocation.mockResolvedValueOnce({ status: "unverified" });
+    const unverifiedRes = await POST(post(body));
+    expect(unverifiedRes.status).toBe(200);
+    expect(createPartnerReferral).toHaveBeenLastCalledWith(
+      "owner-1",
+      expect.objectContaining({ locationCheck: { status: "unverified" } }),
+    );
+
+    const verifiedCheck = { status: "verified", county: "Los Angeles", state: "CA" };
+    verifyReferralLocation.mockResolvedValueOnce(verifiedCheck);
+    const verifiedRes = await POST(post(body));
+    expect(verifiedRes.status).toBe(200);
+    expect(createPartnerReferral).toHaveBeenLastCalledWith(
+      "owner-1",
+      expect.objectContaining({ locationCheck: verifiedCheck }),
+    );
+  });
+
+  describe("phone verification for text consent", () => {
+    function withSms(phone: string | null, smsConsent: boolean) {
+      return {
+        ...body,
+        handoff: {
+          ...body.handoff,
+          smsConsent,
+          homeowner: { ...body.handoff.homeowner, phone },
+        },
+      };
+    }
+
+    it("leaves smsConsent unchanged when NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION is off", async () => {
+      vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "");
+      const res = await POST(post(withSms("(626) 555-0100", true)));
+      expect(res.status).toBe(200);
+      expect(createPartnerReferral).toHaveBeenCalledOnce();
+    });
+
+    it("allows smsConsent when the flag is on and the token phone matches", async () => {
+      vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "true");
+      requireApiAuth.mockResolvedValue({
+        uid: "owner-1",
+        email: "jane@example.com",
+        emailVerified: true,
+        phoneNumber: "+16265550100",
+      });
+
+      const res = await POST(post(withSms("(626) 555-0100", true)));
+
+      expect(res.status).toBe(200);
+      expect(createPartnerReferral).toHaveBeenCalledOnce();
+    });
+
+    it("rejects smsConsent with 403 and writes nothing when the token phone is missing or differs", async () => {
+      vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "true");
+
+      const missingRes = await POST(post(withSms("(626) 555-0100", true)));
+      expect(missingRes.status).toBe(403);
+      expect(await missingRes.json()).toEqual({
+        error: "Verify your phone number before agreeing to texts.",
+      });
+
+      requireApiAuth.mockResolvedValue({
+        uid: "owner-1",
+        email: "jane@example.com",
+        emailVerified: true,
+        phoneNumber: "+14196696663",
+      });
+      const mismatchRes = await POST(post(withSms("(626) 555-0100", true)));
+      expect(mismatchRes.status).toBe(403);
+      expect(await mismatchRes.json()).toEqual({
+        error: "Verify your phone number before agreeing to texts.",
+      });
+      expect(createPartnerReferral).not.toHaveBeenCalled();
+    });
+
+    it("allows requests without smsConsent when the flag is on and no phone is verified", async () => {
+      vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "true");
+      const res = await POST(post(withSms("(626) 555-0100", false)));
+      expect(res.status).toBe(200);
+      expect(createPartnerReferral).toHaveBeenCalledOnce();
+    });
   });
 });

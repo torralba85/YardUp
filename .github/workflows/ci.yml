@@ -273,6 +273,7 @@ jobs:
           NEXT_PUBLIC_GA_MEASUREMENT_ID="${{ secrets.NEXT_PUBLIC_GA_MEASUREMENT_ID }}"
           # GreatBuildz referral launch switch. Unset keeps the option and its API off.
           NEXT_PUBLIC_GREATBUILDZ_REFERRAL="${{ vars.NEXT_PUBLIC_GREATBUILDZ_REFERRAL }}"
+          NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION="${{ vars.NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION }}"
           EOF
       - name: Install functions dependencies
         run: npm ci --prefix functions

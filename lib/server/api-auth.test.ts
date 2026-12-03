@@ -72,6 +72,32 @@ describe("requireApiAuth", () => {
     });
   });
 
+  it("returns phoneNumber from the decoded token's phone_number claim", async () => {
+    mocks.verifyIdToken.mockResolvedValue({
+      uid: "user-1",
+      email: "owner@example.com",
+      email_verified: true,
+      phone_number: "+14196696663",
+    });
+
+    await expect(requireApiAuth(request("Bearer good-token"))).resolves.toEqual({
+      uid: "user-1",
+      email: "owner@example.com",
+      emailVerified: true,
+      phoneNumber: "+14196696663",
+    });
+
+    mocks.verifyIdToken.mockResolvedValue({
+      uid: "phone-only",
+      phone_number: "+16265550100",
+    });
+
+    await expect(requireApiAuth(request("Bearer good-token"))).resolves.toEqual({
+      uid: "phone-only",
+      phoneNumber: "+16265550100",
+    });
+  });
+
   it("401s without a bearer token", async () => {
     const result = await requireApiAuth(request());
 

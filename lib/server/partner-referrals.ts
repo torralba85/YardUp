@@ -6,6 +6,7 @@ import { finishLabels, roofLabels, type ExteriorFinish, type RoofStyle } from "@
 import { fireZoneLabel } from "@/lib/fire-hazard";
 import type { FireHazardZone } from "@/lib/parcel-types";
 import { getAdminDb } from "@/lib/server/firebase-admin";
+import type { ReferralLocationCheck } from "@/lib/server/partner-referral-location";
 import {
   PARTNER_NETWORKS,
   partnerConsentText,
@@ -171,6 +172,11 @@ export async function dispatchPartnerReferral(
   }
 }
 
+export interface CreatePartnerReferralInput extends PartnerReferralRequest {
+  /** Result of the server-side Census address county/state re-check, when run. */
+  locationCheck?: ReferralLocationCheck;
+}
+
 export interface CreatePartnerReferralResult {
   referralId: string;
   status: PartnerReferralStatus;
@@ -184,7 +190,7 @@ export interface CreatePartnerReferralResult {
  */
 export async function createPartnerReferral(
   uid: string,
-  request: PartnerReferralRequest,
+  request: CreatePartnerReferralInput,
 ): Promise<CreatePartnerReferralResult> {
   const partner = PARTNER_NETWORKS[request.partnerId];
   const db = getAdminDb();
@@ -221,6 +227,7 @@ export async function createPartnerReferral(
       state: request.handoff.property.state,
       county: request.handoff.property.county,
       aduSqft: request.handoff.project.aduSqft,
+      ...(request.locationCheck ? { locationCheck: request.locationCheck } : {}),
     },
     history: [{ status: "queued", at: new Date().toISOString() }],
     createdAt: FieldValue.serverTimestamp(),
