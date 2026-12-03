@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConfirmationResult, PhoneAuthCredential, User, UserCredential } from "firebase/auth";
 
 const {
@@ -64,6 +64,7 @@ interface MockUserOptions {
   isAnonymous?: boolean;
   providerData?: Array<{ providerId: string; phoneNumber?: string | null }>;
   getIdToken?: ReturnType<typeof vi.fn>;
+  reload?: ReturnType<typeof vi.fn>;
 }
 
 function makeMockUser(options: MockUserOptions = {}): User {
@@ -74,6 +75,7 @@ function makeMockUser(options: MockUserOptions = {}): User {
     phoneNumber: options.phoneNumber ?? null,
     providerData: options.providerData ?? [],
     getIdToken,
+    reload: options.reload ?? vi.fn().mockResolvedValue(undefined),
   } as unknown as User;
 }
 
@@ -126,9 +128,18 @@ describe("phoneVerificationErrorMessage", () => {
 });
 
 describe("createFirebasePhoneVerifier", () => {
+  let host: HTMLDivElement;
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockAuthState.currentUser = null;
+    host = document.createElement("div");
+    host.id = "partner-phone-recaptcha";
+    document.body.appendChild(host);
+  });
+
+  afterEach(() => {
+    host.remove();
   });
 
   it("links a new phone number and refreshes the ID token after confirmation", async () => {
@@ -150,13 +161,13 @@ describe("createFirebasePhoneVerifier", () => {
     } as unknown as ConfirmationResult);
 
     const verifier = createFirebasePhoneVerifier("partner-phone-recaptcha");
-    await verifier.sendCode("+14155550123");
+    await expect(verifier.sendCode("+14155550123")).resolves.toEqual({ alreadyVerified: false });
 
-    expect(recaptchaConstructorMock).toHaveBeenCalledWith(
-      mockAuthState,
-      "partner-phone-recaptcha",
-      { size: "invisible" },
-    );
+    // A fresh child of the container, never the container itself.
+    const [, element, options] = recaptchaConstructorMock.mock.calls[0];
+    expect(element).toBeInstanceOf(HTMLDivElement);
+    expect((element as HTMLElement).parentElement).toBe(host);
+    expect(options).toEqual({ size: "invisible" });
     expect(linkWithPhoneNumberMock).toHaveBeenCalledWith(
       user,
       "+14155550123",
@@ -211,7 +222,7 @@ describe("createFirebasePhoneVerifier", () => {
     expect(callOrder).toEqual(["updatePhoneNumber", "getIdToken"]);
   });
 
-  it("short-circuits without sending a code when the account already has the same number", async () => {
+  it("reports an already-verified number without texting, and takes no code for it", async () => {
     const getIdToken = vi.fn().mockResolvedValue("refreshed-token");
     mockAuthState.currentUser = makeMockUser({
       phoneNumber: "+14155550123",
@@ -219,15 +230,75 @@ describe("createFirebasePhoneVerifier", () => {
     });
 
     const verifier = createFirebasePhoneVerifier("partner-phone-recaptcha");
-    await expect(verifier.sendCode("+14155550123")).resolves.toBeUndefined();
+    await expect(verifier.sendCode("+14155550123")).resolves.toEqual({ alreadyVerified: true });
 
     expect(recaptchaConstructorMock).not.toHaveBeenCalled();
     expect(linkWithPhoneNumberMock).not.toHaveBeenCalled();
     expect(verifyPhoneNumberMock).not.toHaveBeenCalled();
-
-    const verified = await verifier.confirmCode("000000");
-    expect(verified).toBe("+14155550123");
     expect(getIdToken).toHaveBeenCalledWith(true);
+    await expect(verifier.confirmCode("000000")).rejects.toThrow(/request a verification code/i);
+  });
+
+  it("reloads the account first, so a number added in another tab is seen", async () => {
+    const user = makeMockUser();
+    (user as unknown as { reload: () => Promise<void> }).reload = vi.fn(async () => {
+      Object.assign(user, { phoneNumber: "+14155550123" });
+    });
+    mockAuthState.currentUser = user;
+
+    const verifier = createFirebasePhoneVerifier("partner-phone-recaptcha");
+    await expect(verifier.sendCode("+14155550123")).resolves.toEqual({ alreadyVerified: true });
+    expect(linkWithPhoneNumberMock).not.toHaveBeenCalled();
+  });
+
+  it("renders each send into its own element and removes the old one, so a resend works", async () => {
+    mockAuthState.currentUser = makeMockUser();
+    linkWithPhoneNumberMock.mockResolvedValue({ confirm: vi.fn() } as unknown as ConfirmationResult);
+
+    const verifier = createFirebasePhoneVerifier("partner-phone-recaptcha");
+    await verifier.sendCode("+14155550123");
+    const first = recaptchaConstructorMock.mock.calls[0][1] as HTMLElement;
+    await verifier.sendCode("+14155550123");
+    const second = recaptchaConstructorMock.mock.calls[1][1] as HTMLElement;
+
+    expect(second).not.toBe(first);
+    expect(first.isConnected).toBe(false);
+    expect(host.children).toHaveLength(1);
+    expect(host.firstElementChild).toBe(second);
+    expect(recaptchaClearMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a send that a reset overtook, and its failure leaves the newer widget alone", async () => {
+    mockAuthState.currentUser = makeMockUser();
+    let rejectFirst!: (reason: unknown) => void;
+    linkWithPhoneNumberMock
+      .mockImplementationOnce(() => new Promise((_, reject) => { rejectFirst = reject; }))
+      .mockResolvedValueOnce({ confirm: vi.fn().mockResolvedValue({}) } as unknown as ConfirmationResult);
+
+    const verifier = createFirebasePhoneVerifier("partner-phone-recaptcha");
+    const firstSend = verifier.sendCode("+14155550123");
+    await vi.waitFor(() => expect(linkWithPhoneNumberMock).toHaveBeenCalledTimes(1));
+    await verifier.sendCode("+14155550199");
+    recaptchaClearMock.mockClear();
+
+    rejectFirst({ code: "auth/captcha-check-failed" });
+    await expect(firstSend).rejects.toEqual({ code: "auth/captcha-check-failed" });
+    expect(recaptchaClearMock).not.toHaveBeenCalled();
+    await expect(verifier.confirmCode("123456")).resolves.toBe("+14155550199");
+  });
+
+  it("spends the pending code once the number is linked, even if the token refresh fails", async () => {
+    const getIdToken = vi.fn().mockRejectedValueOnce(new Error("offline"));
+    const user = makeMockUser({ getIdToken });
+    mockAuthState.currentUser = user;
+    linkWithPhoneNumberMock.mockResolvedValue({
+      confirm: vi.fn().mockResolvedValue({ user }),
+    } as unknown as ConfirmationResult);
+
+    const verifier = createFirebasePhoneVerifier("partner-phone-recaptcha");
+    await verifier.sendCode("+14155550123");
+    await expect(verifier.confirmCode("123456")).rejects.toThrow("offline");
+    await expect(verifier.confirmCode("123456")).rejects.toThrow(/request a verification code/i);
   });
 
   it("does not refresh the token when code confirmation fails and keeps pending state for retry", async () => {

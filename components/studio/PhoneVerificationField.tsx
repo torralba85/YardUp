@@ -22,7 +22,7 @@ export interface PhoneVerificationFieldProps {
 
 type BusyState = "sending" | "confirming" | null;
 
-interface FieldErrorState {
+interface FieldMessage {
   forPhone: string | null;
   message: string;
 }
@@ -41,6 +41,9 @@ export function PhoneVerificationField({
   const codeInputId = useId();
   const errorId = useId();
   const codeInputRef = useRef<HTMLInputElement>(null);
+  const verifiedRef = useRef<HTMLParagraphElement>(null);
+  // Set when this field just verified the number, so focus can follow.
+  const focusVerifiedRef = useRef(false);
   const verifierRef = useRef<PhoneVerifier>(verifier);
   const requestIdRef = useRef(0);
 
@@ -48,17 +51,36 @@ export function PhoneVerificationField({
   const [sentForPhone, setSentForPhone] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<BusyState>(null);
-  const [errorState, setErrorState] = useState<FieldErrorState | null>(null);
-  const [statusMessage, setStatusMessage] = useState("");
+  const [errorState, setErrorState] = useState<FieldMessage | null>(null);
+  const [status, setStatus] = useState<FieldMessage | null>(null);
 
   const normalizedPhone = toE164US(phone);
   const isVerified = normalizedPhone !== null && verifiedPhone === normalizedPhone;
   const activeError =
     errorState && errorState.forPhone === normalizedPhone ? errorState.message : null;
+  // A message only describes the number it was written for.
+  const statusMessage = status && status.forPhone === normalizedPhone ? status.message : "";
 
   useEffect(() => {
     verifierRef.current = verifier;
+    // Unticking the text box or closing the form drops any half-done check.
+    return () => {
+      requestIdRef.current += 1;
+      verifier.reset();
+    };
   }, [verifier]);
+
+  // The button that was focused unmounts at each step, so move focus on.
+  useEffect(() => {
+    if (step === "sent") codeInputRef.current?.focus();
+  }, [step]);
+
+  useEffect(() => {
+    if (isVerified && focusVerifiedRef.current) {
+      focusVerifiedRef.current = false;
+      verifiedRef.current?.focus();
+    }
+  }, [isVerified]);
 
   useEffect(() => {
     if (sentForPhone !== null && sentForPhone !== normalizedPhone) {
@@ -70,7 +92,7 @@ export function PhoneVerificationField({
       setCode("");
       setBusy(null);
       setErrorState(null);
-      setStatusMessage("");
+      setStatus(null);
       /* eslint-enable react-hooks/set-state-in-effect */
     }
   }, [normalizedPhone, sentForPhone]);
@@ -83,22 +105,37 @@ export function PhoneVerificationField({
     setBusy("sending");
     setSentForPhone(normalizedPhone);
     setErrorState(null);
-    setStatusMessage(isResend ? "Sending a new code..." : "Sending verification code...");
+    setStatus({
+      forPhone: normalizedPhone,
+      message: isResend ? "Sending a new code..." : "Sending verification code...",
+    });
 
     try {
-      await verifierRef.current.sendCode(normalizedPhone);
+      const { alreadyVerified } = await verifierRef.current.sendCode(normalizedPhone);
       if (requestIdRef.current !== requestId) return;
       setBusy(null);
+      if (alreadyVerified) {
+        // The account already has this number: no text was sent.
+        setStep("idle");
+        setSentForPhone(null);
+        setStatus({ forPhone: normalizedPhone, message: "Number verified." });
+        focusVerifiedRef.current = true;
+        onVerified(normalizedPhone);
+        return;
+      }
       setStep("sent");
       setCode("");
-      setStatusMessage("Code sent. Check your texts and enter the 6-digit code.");
+      setStatus({
+        forPhone: normalizedPhone,
+        message: "Code sent. Check your texts and enter the 6-digit code.",
+      });
     } catch (err) {
       if (requestIdRef.current !== requestId) return;
       setBusy(null);
       if (!isResend && step === "idle") {
         setSentForPhone(null);
       }
-      setStatusMessage("");
+      setStatus(null);
       setErrorState({
         forPhone: normalizedPhone,
         message: phoneVerificationErrorMessage(err),
@@ -123,7 +160,7 @@ export function PhoneVerificationField({
 
     setBusy("confirming");
     setErrorState(null);
-    setStatusMessage("Checking code...");
+    setStatus({ forPhone: normalizedPhone, message: "Checking code..." });
 
     try {
       const verifiedE164 = await verifierRef.current.confirmCode(trimmedCode);
@@ -133,12 +170,13 @@ export function PhoneVerificationField({
       setSentForPhone(null);
       setCode("");
       setErrorState(null);
-      setStatusMessage("Number verified.");
+      setStatus({ forPhone: verifiedE164, message: "Number verified." });
+      focusVerifiedRef.current = true;
       onVerified(verifiedE164);
     } catch (err) {
       if (requestIdRef.current !== requestId) return;
       setBusy(null);
-      setStatusMessage("");
+      setStatus(null);
       setErrorState({
         forPhone: normalizedPhone,
         message: phoneVerificationErrorMessage(err),
@@ -154,7 +192,12 @@ export function PhoneVerificationField({
       </p>
 
       {isVerified ? (
-        <p role="status" className="mt-3 flex items-center gap-2 text-sm font-semibold text-status-eligible">
+        // Not a live region itself: the persistent one below announces it.
+        <p
+          ref={verifiedRef}
+          tabIndex={-1}
+          className="mt-3 flex items-center gap-2 text-sm font-semibold text-status-eligible focus:outline-none"
+        >
           <CheckCircle2 size={16} aria-hidden="true" className="shrink-0" />
           <span>Number verified.</span>
         </p>
@@ -243,8 +286,8 @@ export function PhoneVerificationField({
         aria-live="polite"
         className={statusMessage && !isVerified ? "mt-2 text-xs leading-5 text-lot-stone" : "sr-only"}
       >
-        {/* Once verified, the status line above says so; don't repeat it here. */}
-        {isVerified ? "" : statusMessage}
+        {/* Always mounted, so changes are announced; hidden once the line above shows it. */}
+        {statusMessage}
       </p>
 
       <div id={PHONE_RECAPTCHA_CONTAINER_ID} />

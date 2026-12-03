@@ -10,16 +10,23 @@ import { auth } from "@/lib/firebase";
 
 /** Client contract for verifying a US phone number by SMS code. */
 export interface PhoneVerifier {
-  /** Send an SMS verification code to an E.164 phone number (e.g. `+14155550123`). */
-  sendCode(e164: string): Promise<void>;
+  /**
+   * Send an SMS verification code to an E.164 phone number (e.g. `+14155550123`).
+   * Resolves `{ alreadyVerified: true }`, without texting, when the account
+   * already has that number; the caller then treats it as verified.
+   */
+  sendCode(e164: string): Promise<SendCodeResult>;
   /** Confirm the 6-digit SMS code and resolve with the verified E.164 phone number. */
   confirmCode(code: string): Promise<string>;
   /** Clear any pending verification state and reCAPTCHA widget. */
   reset(): void;
 }
 
+export interface SendCodeResult {
+  alreadyVerified: boolean;
+}
+
 type PendingVerification =
-  | { kind: "already-verified"; e164: string }
   | { kind: "link"; confirmationResult: ConfirmationResult; e164: string }
   | { kind: "update"; verificationId: string; e164: string };
 
@@ -33,6 +40,7 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   "auth/invalid-phone-number": "That phone number isn't valid. Enter a 10-digit US number.",
   "auth/quota-exceeded": "We can't send verification texts right now. Try again later.",
   "auth/captcha-check-failed": "The security check didn't go through. Try again.",
+  "auth/provider-already-linked": "This account already has a phone number. Send a new code to replace it.",
 };
 
 const FALLBACK_ERROR_MESSAGE = "We couldn't verify that number right now. Try again.";
@@ -81,54 +89,78 @@ function hasPhoneProvider(user: User): boolean {
 
 /**
  * Create a {@link PhoneVerifier} backed by Firebase Phone Auth and an invisible
- * reCAPTCHA mounted in the element with `recaptchaContainerId`.
+ * reCAPTCHA mounted inside the element with `recaptchaContainerId`.
+ *
+ * Each send renders its widget into a fresh child of that element and removes
+ * it on reset: an invisible widget renders straight into its container and
+ * Firebase's `clear()` leaves it there, so reusing one element would fail on
+ * the second send. A generation counter drops results from a send or confirm
+ * that a later send or reset has overtaken.
  */
 export function createFirebasePhoneVerifier(recaptchaContainerId: string): PhoneVerifier {
-  let recaptcha: RecaptchaVerifier | null = null;
+  let recaptcha: { verifier: RecaptchaVerifier; element: HTMLElement } | null = null;
   let pending: PendingVerification | null = null;
+  let generation = 0;
 
   function clearRecaptcha() {
     if (!recaptcha) return;
     const current = recaptcha;
     recaptcha = null;
     try {
-      current.clear();
+      current.verifier.clear();
     } catch {
-      // Ignore DOM teardown errors if the container has already unmounted.
+      // Already cleared, or the container has unmounted.
     }
+    current.element.remove();
   }
 
   function reset() {
+    generation += 1;
     pending = null;
     clearRecaptcha();
   }
 
-  async function sendCode(e164: string): Promise<void> {
+  async function sendCode(e164: string): Promise<SendCodeResult> {
     const user = requireSignedInUser();
+    reset();
+    const current = generation;
+
+    // Another tab may have added or changed the number since this one loaded.
+    try {
+      await user.reload?.();
+    } catch {
+      // Use what this tab knows; Firebase rejects a stale link attempt anyway.
+    }
+    if (current !== generation) return { alreadyVerified: false };
 
     if (existingPhoneNumber(user) === e164) {
-      reset();
-      pending = { kind: "already-verified", e164 };
-      return;
+      await user.getIdToken(true);
+      return { alreadyVerified: true };
     }
 
-    reset();
-    const verifier = new RecaptchaVerifier(auth, recaptchaContainerId, {
-      size: "invisible",
-    });
-    recaptcha = verifier;
+    const host = document.getElementById(recaptchaContainerId);
+    if (!host) {
+      throw new Error("The verification check isn't ready. Try again.");
+    }
+    const element = document.createElement("div");
+    host.appendChild(element);
+    const verifier = new RecaptchaVerifier(auth, element, { size: "invisible" });
+    recaptcha = { verifier, element };
 
     try {
+      let next: PendingVerification;
       if (hasPhoneProvider(user)) {
         const provider = new PhoneAuthProvider(auth);
         const verificationId = await provider.verifyPhoneNumber(e164, verifier);
-        pending = { kind: "update", verificationId, e164 };
+        next = { kind: "update", verificationId, e164 };
       } else {
         const confirmationResult = await linkWithPhoneNumber(user, e164, verifier);
-        pending = { kind: "link", confirmationResult, e164 };
+        next = { kind: "link", confirmationResult, e164 };
       }
+      if (current === generation) pending = next;
+      return { alreadyVerified: false };
     } catch (err) {
-      clearRecaptcha();
+      if (recaptcha?.verifier === verifier) clearRecaptcha();
       throw err;
     }
   }
@@ -140,33 +172,30 @@ export function createFirebasePhoneVerifier(recaptchaContainerId: string): Phone
     }
 
     const active = pending;
+    const current = generation;
     const trimmedCode = code.trim();
 
-    if (active.kind === "already-verified") {
-      await user.getIdToken(true);
-      reset();
-      return active.e164;
-    }
-
+    let tokenUser: User = user;
     if (active.kind === "link") {
       const credential = await active.confirmationResult.confirm(trimmedCode);
-      const tokenUser =
+      if (
         credential &&
         typeof credential === "object" &&
         "user" in credential &&
         credential.user &&
         typeof credential.user.getIdToken === "function"
-          ? credential.user
-          : user;
-      await tokenUser.getIdToken(true);
-      reset();
-      return active.e164;
+      ) {
+        tokenUser = credential.user;
+      }
+    } else {
+      const phoneCredential = PhoneAuthProvider.credential(active.verificationId, trimmedCode);
+      await updatePhoneNumber(user, phoneCredential);
     }
 
-    const phoneCredential = PhoneAuthProvider.credential(active.verificationId, trimmedCode);
-    await updatePhoneNumber(user, phoneCredential);
-    await user.getIdToken(true);
-    reset();
+    // The code is spent once the number is on the account. If the token refresh
+    // below fails, the next send sees the number and skips the text.
+    if (current === generation) reset();
+    await tokenUser.getIdToken(true);
     return active.e164;
   }
 

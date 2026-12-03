@@ -8,7 +8,7 @@ import {
 import type { PhoneVerifier } from "@/lib/phone-verification-client";
 
 function createFakeVerifier(overrides: Partial<PhoneVerifier> = {}) {
-  const sendCode = vi.fn<PhoneVerifier["sendCode"]>().mockResolvedValue(undefined);
+  const sendCode = vi.fn<PhoneVerifier["sendCode"]>().mockResolvedValue({ alreadyVerified: false });
   const confirmCode = vi.fn<PhoneVerifier["confirmCode"]>().mockResolvedValue("+14155550123");
   const reset = vi.fn<PhoneVerifier["reset"]>();
   const verifier: PhoneVerifier = {
@@ -98,6 +98,8 @@ describe("PhoneVerificationField", () => {
     expect(sendCode).toHaveBeenCalledWith("+14155550123");
 
     const codeInput = await screen.findByLabelText("6-digit code");
+    // The button that was focused is gone; focus moves to the code.
+    await waitFor(() => expect(codeInput).toHaveFocus());
     expect(codeInput).toHaveAttribute("inputmode", "numeric");
     expect(codeInput).toHaveAttribute("autocomplete", "one-time-code");
     expect(codeInput).toHaveAttribute("maxlength", "6");
@@ -186,7 +188,7 @@ describe("PhoneVerificationField", () => {
 
   it("disables buttons and sets aria-busy while sending and confirming", async () => {
     const user = userEvent.setup();
-    const sendDeferred = createDeferred<void>();
+    const sendDeferred = createDeferred<{ alreadyVerified: boolean }>();
     const confirmDeferred = createDeferred<string>();
     const { verifier } = createFakeVerifier({
       sendCode: vi.fn(() => sendDeferred.promise),
@@ -209,7 +211,7 @@ describe("PhoneVerificationField", () => {
     expect(sendButton).toBeDisabled();
     expect(sendButton).toHaveAttribute("aria-busy", "true");
 
-    sendDeferred.resolve(undefined);
+    sendDeferred.resolve({ alreadyVerified: false });
 
     const codeInput = await screen.findByLabelText("6-digit code");
     await user.type(codeInput, "123456");
@@ -229,5 +231,58 @@ describe("PhoneVerificationField", () => {
     await waitFor(() => {
       expect(onVerified).toHaveBeenCalledWith("+14155550123");
     });
+  });
+
+  it("treats a number already on the account as verified, without a code step", async () => {
+    const user = userEvent.setup();
+    const { verifier, confirmCode } = createFakeVerifier({
+      sendCode: vi.fn<PhoneVerifier["sendCode"]>().mockResolvedValue({ alreadyVerified: true }),
+    });
+    const onVerified = vi.fn();
+    const { rerender } = render(
+      <PhoneVerificationField phone="415-555-0123" verifiedPhone={null} verifier={verifier} onVerified={onVerified} />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Text me a code" }));
+
+    await waitFor(() => expect(onVerified).toHaveBeenCalledWith("+14155550123"));
+    expect(screen.queryByLabelText("6-digit code")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Code sent/)).not.toBeInTheDocument();
+    expect(confirmCode).not.toHaveBeenCalled();
+
+    // The parent passes the number back as verified; focus lands on the result.
+    rerender(
+      <PhoneVerificationField phone="415-555-0123" verifiedPhone="+14155550123" verifier={verifier} onVerified={onVerified} />,
+    );
+    await waitFor(() => expect(screen.getByText("Number verified.", { selector: "span" }).closest("p")).toHaveFocus());
+  });
+
+  it("drops the verified message once the number is edited", async () => {
+    const user = userEvent.setup();
+    const { verifier } = createFakeVerifier();
+    const onVerified = vi.fn();
+    const props = { verifier, onVerified };
+    const { rerender } = render(<PhoneVerificationField phone="415-555-0123" verifiedPhone={null} {...props} />);
+
+    await user.click(screen.getByRole("button", { name: "Text me a code" }));
+    await user.type(await screen.findByLabelText("6-digit code"), "123456");
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(onVerified).toHaveBeenCalled());
+    rerender(<PhoneVerificationField phone="415-555-0123" verifiedPhone="+14155550123" {...props} />);
+    expect(screen.getAllByText("Number verified.")).toHaveLength(2); // the line and its announcement
+
+    rerender(<PhoneVerificationField phone="626-555-0199" verifiedPhone="+14155550123" {...props} />);
+    expect(screen.queryByText("Number verified.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Text me a code" })).toBeInTheDocument();
+  });
+
+  it("resets the verifier when it unmounts", () => {
+    const { verifier, reset } = createFakeVerifier();
+    const { unmount } = render(
+      <PhoneVerificationField phone="415-555-0123" verifiedPhone={null} verifier={verifier} onVerified={vi.fn()} />,
+    );
+    reset.mockClear();
+    unmount();
+    expect(reset).toHaveBeenCalledTimes(1);
   });
 });

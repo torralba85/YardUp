@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useState, type ComponentProps } from "react";
@@ -361,7 +361,7 @@ describe("BuilderLeadPanel", () => {
     it("lets an unverified account send itself a verification email and check again", async () => {
       vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
       const sendVerification = vi.fn().mockResolvedValue(undefined);
-      const checkVerification = vi.fn().mockResolvedValue(undefined);
+      const checkVerification = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
       const { rerender } = renderLa({
         accountEmail: null,
         onSendVerification: sendVerification,
@@ -382,7 +382,9 @@ describe("BuilderLeadPanel", () => {
       expect(checkVerification).toHaveBeenCalledTimes(1);
       expect(await screen.findByText(/Not verified yet/)).toBeInTheDocument();
 
-      // Verified: the notice goes and the email locks to the account address.
+      // Verified: the notice goes, the email locks to the account address,
+      // focus moves there and the change is announced.
+      await userEvent.click(screen.getByRole("button", { name: "I've verified it" }));
       rerender(
         <StatefulPanel
           parcelKey="elm-street"
@@ -394,6 +396,8 @@ describe("BuilderLeadPanel", () => {
       );
       expect(screen.queryByText(/Verify your account email to send this/)).not.toBeInTheDocument();
       expect(screen.getByLabelText("Email")).toHaveValue("owner@example.com");
+      await waitFor(() => expect(screen.getByLabelText("Email")).toHaveFocus());
+      expect(screen.getByText("Email verified.")).toBeInTheDocument();
     });
 
     it("says so when the verification email can't be sent", async () => {
@@ -407,7 +411,7 @@ describe("BuilderLeadPanel", () => {
 
     describe("with phone verification on", () => {
       const fakeVerifier = () => ({
-        sendCode: vi.fn().mockResolvedValue(undefined),
+        sendCode: vi.fn().mockResolvedValue({ alreadyVerified: false }),
         confirmCode: vi.fn().mockResolvedValue("+16265550100"),
         reset: vi.fn(),
       });
@@ -434,7 +438,7 @@ describe("BuilderLeadPanel", () => {
         expect(verifier.sendCode).toHaveBeenCalledWith("+16265550100");
         await userEvent.type(await screen.findByLabelText("6-digit code"), "123456");
         await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
-        expect(await screen.findByText("Number verified.")).toBeInTheDocument();
+        expect(await screen.findByText("Number verified.", { selector: "span" })).toBeInTheDocument();
 
         await userEvent.click(screen.getByRole("button", { name: /Submit snapshot/i }));
         expect(submit).toHaveBeenCalledWith(expect.objectContaining({ smsConsent: true }));
@@ -452,7 +456,7 @@ describe("BuilderLeadPanel", () => {
         });
 
         await tickTextBox();
-        expect(screen.getByText("Number verified.")).toBeInTheDocument();
+        expect(screen.getByText("Number verified.", { selector: "span" })).toBeInTheDocument();
         await userEvent.click(screen.getByRole("button", { name: /Submit snapshot/i }));
         expect(submit).toHaveBeenCalledWith(expect.objectContaining({ smsConsent: true }));
       });

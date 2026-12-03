@@ -212,7 +212,8 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
   const checkEmailVerification = useCallback(async () => {
     await refreshProfile();
     rereadUser();
-  }, [refreshProfile]);
+    return Boolean(user?.emailVerified);
+  }, [refreshProfile, user]);
   // One verifier for the session; only built when the phone check is on.
   const phoneVerifier = useMemo(
     () => (isPartnerPhoneVerificationEnabled() ? createFirebasePhoneVerifier(PHONE_RECAPTCHA_CONTAINER_ID) : undefined),

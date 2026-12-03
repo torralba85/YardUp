@@ -154,8 +154,11 @@ export default function BuilderLeadPanel({
   accountEmail?: string | null;
   /** Emails the signed-in account a verification link. */
   onSendVerification?: () => Promise<void>;
-  /** Reloads the account after the person opened the link, so `accountEmail` updates. */
-  onCheckVerification?: () => Promise<void>;
+  /**
+   * Reloads the account after the person opened the link, so `accountEmail`
+   * updates. Resolves true when the email is now verified.
+   */
+  onCheckVerification?: () => Promise<boolean>;
   /** The account's SMS-verified phone in E.164, or null. */
   accountPhone?: string | null;
   /**
@@ -175,13 +178,14 @@ export default function BuilderLeadPanel({
   const [success, setSuccess] = useState<{ message: string; next: string } | null>(null);
   // Progress of the "verify your email" step a partner send needs.
   const [verifyState, setVerifyState] = useState<
-    "idle" | "sending" | "sent" | "checking" | "not-yet" | "send-failed" | "check-failed"
+    "idle" | "sending" | "sent" | "checking" | "not-yet" | "send-failed" | "check-failed" | "verified"
   >("idle");
   // A number verified in this form, ahead of the account prop catching up.
   const [verifiedHere, setVerifiedHere] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const successRef = useRef<HTMLDivElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
 
   // The button that opened the form is gone; start keyboard and screen-reader
   // users at the form's heading rather than at the top of the page.
@@ -198,6 +202,12 @@ export default function BuilderLeadPanel({
   useEffect(() => {
     if (error?.field) document.getElementById(`builder-lead-${error.field}`)?.focus();
   }, [error]);
+
+  // The verify-email notice (and the focused button in it) unmounts once the
+  // email is verified; land on the email field, which now shows the address.
+  useEffect(() => {
+    if (verifyState === "verified" && accountEmail) emailRef.current?.focus();
+  }, [verifyState, accountEmail]);
 
   if (!open) return null;
   const snapshot = buildConnectionSnapshot({ parcelKey, parcel, config, assumptions, result });
@@ -238,7 +248,7 @@ export default function BuilderLeadPanel({
     setVerifyState("checking");
     // Once verified, `accountEmail` arrives and this whole notice goes away.
     onCheckVerification().then(
-      () => setVerifyState("not-yet"),
+      (verified) => setVerifyState(verified ? "verified" : "not-yet"),
       () => setVerifyState("check-failed"),
     );
   }
@@ -445,6 +455,7 @@ export default function BuilderLeadPanel({
             <div>
               <FieldLabel htmlFor="builder-lead-email">Email</FieldLabel>
               <Input
+                ref={emailRef}
                 id="builder-lead-email"
                 name="email"
                 type="email"
@@ -462,6 +473,12 @@ export default function BuilderLeadPanel({
               {partnerEmail !== null && (
                 <p id="builder-lead-email-note" className="mt-1 text-sm text-lot-stone">
                   Your account email. The introduction copies you here.
+                </p>
+              )}
+              {toPartner && signedIn && (
+                // Outside the notice so it is still mounted when the notice goes.
+                <p aria-live="polite" className="sr-only">
+                  {verifyState === "verified" && partnerEmail !== null ? "Email verified." : ""}
                 </p>
               )}
               {needsVerifiedEmail && partner && (
