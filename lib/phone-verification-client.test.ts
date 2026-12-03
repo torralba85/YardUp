@@ -327,6 +327,21 @@ describe("createFirebasePhoneVerifier", () => {
     expect(getIdToken).toHaveBeenCalledWith(true);
   });
 
+  it("won't confirm a code for an account other than the one that asked for it", async () => {
+    const first = makeMockUser();
+    mockAuthState.currentUser = first;
+    const confirm = vi.fn();
+    linkWithPhoneNumberMock.mockResolvedValue({ confirm } as unknown as ConfirmationResult);
+
+    const verifier = createFirebasePhoneVerifier("partner-phone-recaptcha");
+    await verifier.sendCode("+14155550123");
+    mockAuthState.currentUser = { ...makeMockUser(), uid: "user-456" } as unknown as User;
+
+    await expect(verifier.confirmCode("123456")).rejects.toThrow(/request a verification code/i);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(updatePhoneNumberMock).not.toHaveBeenCalled();
+  });
+
   it("throws when signed out or anonymous", async () => {
     const verifier = createFirebasePhoneVerifier("partner-phone-recaptcha");
 

@@ -269,10 +269,30 @@ describe("PhoneVerificationField", () => {
     await user.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(onVerified).toHaveBeenCalled());
     rerender(<PhoneVerificationField phone="415-555-0123" verifiedPhone="+14155550123" {...props} />);
-    expect(screen.getAllByText("Number verified.")).toHaveLength(2); // the line and its announcement
+    // Said once: focus on the line reads it, so the live region stays quiet.
+    expect(screen.getAllByText("Number verified.")).toHaveLength(1);
+    await waitFor(() => expect(screen.getByText("Number verified.").closest("p")).toHaveFocus());
 
     rerender(<PhoneVerificationField phone="626-555-0199" verifiedPhone="+14155550123" {...props} />);
     expect(screen.queryByText("Number verified.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Text me a code" })).toBeInTheDocument();
+  });
+
+  it("goes back to the send step when a resend fails, since the old code is gone", async () => {
+    const user = userEvent.setup();
+    const sendCode = vi
+      .fn<PhoneVerifier["sendCode"]>()
+      .mockResolvedValueOnce({ alreadyVerified: false })
+      .mockRejectedValueOnce({ code: "auth/too-many-requests" });
+    const { verifier } = createFakeVerifier({ sendCode });
+    render(<PhoneVerificationField phone="415-555-0123" verifiedPhone={null} verifier={verifier} onVerified={vi.fn()} />);
+
+    await user.click(screen.getByRole("button", { name: "Text me a code" }));
+    await screen.findByLabelText("6-digit code");
+    await user.click(screen.getByRole("button", { name: "Send a new code" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Too many attempts/);
+    expect(screen.queryByLabelText("6-digit code")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Text me a code" })).toBeInTheDocument();
   });
 

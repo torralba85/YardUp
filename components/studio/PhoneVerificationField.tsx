@@ -132,9 +132,10 @@ export function PhoneVerificationField({
     } catch (err) {
       if (requestIdRef.current !== requestId) return;
       setBusy(null);
-      if (!isResend && step === "idle") {
-        setSentForPhone(null);
-      }
+      // A failed send has dropped any earlier code, so go back to "Text me a code".
+      setStep("idle");
+      setSentForPhone(null);
+      setCode("");
       setStatus(null);
       setErrorState({
         forPhone: normalizedPhone,
@@ -192,7 +193,7 @@ export function PhoneVerificationField({
       </p>
 
       {isVerified ? (
-        // Not a live region itself: the persistent one below announces it.
+        // Focus lands here after verifying, which reads it out; not a live region.
         <p
           ref={verifiedRef}
           tabIndex={-1}
@@ -286,8 +287,9 @@ export function PhoneVerificationField({
         aria-live="polite"
         className={statusMessage && !isVerified ? "mt-2 text-xs leading-5 text-lot-stone" : "sr-only"}
       >
-        {/* Always mounted, so changes are announced; hidden once the line above shows it. */}
-        {statusMessage}
+        {/* Always mounted, so changes are announced. Once verified, focus on the line
+            above reads it out, so this stays quiet rather than saying it twice. */}
+        {isVerified ? "" : statusMessage}
       </p>
 
       <div id={PHONE_RECAPTCHA_CONTAINER_ID} />

@@ -26,9 +26,10 @@ export interface SendCodeResult {
   alreadyVerified: boolean;
 }
 
+/** A code in flight, tied to the account that asked for it. */
 type PendingVerification =
-  | { kind: "link"; confirmationResult: ConfirmationResult; e164: string }
-  | { kind: "update"; verificationId: string; e164: string };
+  | { kind: "link"; uid: string; confirmationResult: ConfirmationResult; e164: string }
+  | { kind: "update"; uid: string; verificationId: string; e164: string };
 
 const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   "auth/invalid-verification-code": "That code didn't match. Check the text and try again.",
@@ -152,10 +153,10 @@ export function createFirebasePhoneVerifier(recaptchaContainerId: string): Phone
       if (hasPhoneProvider(user)) {
         const provider = new PhoneAuthProvider(auth);
         const verificationId = await provider.verifyPhoneNumber(e164, verifier);
-        next = { kind: "update", verificationId, e164 };
+        next = { kind: "update", uid: user.uid, verificationId, e164 };
       } else {
         const confirmationResult = await linkWithPhoneNumber(user, e164, verifier);
-        next = { kind: "link", confirmationResult, e164 };
+        next = { kind: "link", uid: user.uid, confirmationResult, e164 };
       }
       if (current === generation) pending = next;
       return { alreadyVerified: false };
@@ -172,6 +173,11 @@ export function createFirebasePhoneVerifier(recaptchaContainerId: string): Phone
     }
 
     const active = pending;
+    // Signed in as someone else since the code was sent: it isn't theirs.
+    if (active.uid !== user.uid) {
+      reset();
+      throw new Error("Request a verification code first.");
+    }
     const current = generation;
     const trimmedCode = code.trim();
 
