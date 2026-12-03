@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../lib/auth/AuthProvider";
 import { authErrorMessage } from "../lib/auth/auth-errors";
 import { DELETE_ACCOUNT_WARNING, REACCEPT_CONSENT_LABEL } from "../lib/auth/copy";
+import { LEGAL_EFFECTIVE_DATE } from "../lib/shared-core";
 import { THEME } from "../lib/theme";
 import { Button } from "./Button";
 import { ConsentCheckbox } from "./ConsentCheckbox";
@@ -48,8 +49,8 @@ export function LegalReacceptGate() {
             We updated our Terms and Privacy Policy
           </Text>
           <Text style={styles.body}>
-            Please review and accept the updated Terms &amp; Conditions and Privacy Policy (effective
-            December 3, 2026) to keep using your account. They include an arbitration agreement with a
+            Please review and accept the updated Terms &amp; Conditions and Privacy Policy (effective{" "}
+            {LEGAL_EFFECTIVE_DATE}) to keep using your account. They include an arbitration agreement with a
             30-day opt-out, a class action waiver, limits on our liability, and a release of claims for
             disputes with builders and other third parties. This update names GreatBuildz, a
             contractor-matching service you can choose to send your project to, and says what it receives

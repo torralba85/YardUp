@@ -6,6 +6,25 @@ export const CURRENT_LEGAL_CONSENT = {
 
 export type LegalConsent = typeof CURRENT_LEGAL_CONSENT;
 
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+] as const;
+
+/**
+ * "2026-12-03" as "December 3, 2026". Parsed by hand, not with `Date`, so the
+ * day never shifts with the reader's time zone.
+ */
+export function formatLegalVersionDate(version: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(version);
+  const month = match ? MONTHS[Number(match[2]) - 1] : undefined;
+  if (!match || !month) throw new Error(`Not a legal version date: ${version}`);
+  return `${month} ${Number(match[3])}, ${match[1]}`;
+}
+
+/** The effective date the re-acceptance dialogs show, from the current version. */
+export const LEGAL_EFFECTIVE_DATE = formatLegalVersionDate(CURRENT_LEGAL_CONSENT.termsVersion);
+
 /**
  * Validate that an untrusted payload matches the active legal consent receipt.
  */
