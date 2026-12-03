@@ -225,7 +225,8 @@ more. Put "Test referral, please don't schedule a consultation" in the message.
       and test a code on the dry-run deployment. Then set the repository variable
       `NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION=true` and redeploy. Each code is a billed SMS.
 - [ ] Optional, for the automatic consent purge: enable the Cloud Scheduler API on `yardup-2026`, then set the
-      repository variable `ENABLE_PARTNER_CONSENT_PURGE=true` and redeploy. Until then, run
+      repository variable `ENABLE_PARTNER_CONSENT_PURGE=true` and redeploy (CI then deploys
+      `purgeExpiredPartnerConsent` too). Until then, run
       `node scripts/ops/purge-partner-consent.mjs` (dry run) and `--apply` by hand; the first records expire in
       2030.
 
@@ -236,7 +237,8 @@ more. Put "Test referral, please don't schedule a consultation" in the message.
 
 - **County is re-checked; the budget is not.** The route re-resolves the property's county from its address with
   the US Census geocoder and refuses a mismatch (422). When Census has no match or times out, the referral goes
-  through and the ledger records `attribution.locationCheck: "unverified"`. The $100K build band still comes
+  through and the ledger records `attribution.locationCheck: "unverified"`, so a crafted request with an
+  address Census can't place still gets through; the ledger shows which ones did. The $100K build band still comes
   from the Studio: it depends on cost assumptions the homeowner can change, which the server never sees.
   GreatBuildz can decline an under-minimum lead.
 - **Phone verification is off by default.** With `NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION=true`, ticking the text
