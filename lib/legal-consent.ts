@@ -19,7 +19,9 @@ export function formatLegalVersionDate(version: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(version);
   const month = match ? MONTHS[Number(match[2]) - 1] : undefined;
   const day = match ? Number(match[3]) : 0;
-  if (!match || !month || day < 1 || day > 31) throw new Error(`Not a legal version date: ${version}`);
+  // Day 0 rolls back a month, so this also rejects February 31 and a 29th outside leap years.
+  const daysInMonth = match ? new Date(Date.UTC(Number(match[1]), Number(match[2]), 0)).getUTCDate() : 0;
+  if (!match || !month || day < 1 || day > daysInMonth) throw new Error(`Not a legal version date: ${version}`);
   return `${month} ${day}, ${match[1]}`;
 }
 
