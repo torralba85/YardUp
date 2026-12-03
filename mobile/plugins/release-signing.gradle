@@ -19,6 +19,20 @@ android.signingConfigs.create("release") {
 }
 android.buildTypes.release.signingConfig = android.signingConfigs.release
 
+// Debug builds default to the public React Native debug.keystore from the Expo
+// template. Its certificate must never be registered in Firebase, so device
+// tests of Google sign-in use a private per-machine debug keystore instead.
+def localDebugKeystore = project.findProperty("LOTFOUNDRY_DEBUG_STORE_FILE")?.toString()?.trim()
+if (localDebugKeystore) {
+    if (!file(localDebugKeystore).isFile()) {
+        throw new GradleException("LOTFOUNDRY_DEBUG_STORE_FILE does not point to a keystore file.")
+    }
+    android.signingConfigs.debug.storeFile = file(localDebugKeystore)
+    android.signingConfigs.debug.storePassword = "android"
+    android.signingConfigs.debug.keyAlias = "androiddebugkey"
+    android.signingConfigs.debug.keyPassword = "android"
+}
+
 def verifyUploadSigning = tasks.register("verifyReleaseSigning") {
     doLast {
         if (!missingUploadProperties.isEmpty()) {

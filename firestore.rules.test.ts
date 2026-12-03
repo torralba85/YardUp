@@ -16,8 +16,13 @@ import {
   Timestamp,
   updateDoc,
 } from "firebase/firestore";
-import { afterAll, afterEach, beforeAll, describe, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { CURRENT_LEGAL_CONSENT } from "./lib/legal-consent";
+import {
+  ensureProfile,
+  recordCurrentLegalConsent,
+  type ProfileDocs,
+} from "./mobile/lib/auth/profile";
 import { SAMPLE_LIVE_PARCEL, SAMPLE_LIVE_PARCEL_MAX } from "./test/fixtures/live-parcel";
 
 const PROJECT_ID = "demo-lotfoundry-rules";
@@ -390,6 +395,126 @@ describe.skipIf(!hasFirestoreEmulator)("users/{uid} legal consent receipts", () 
         updatedAt: serverTimestamp(),
       }),
     );
+  });
+});
+
+describe.skipIf(!hasFirestoreEmulator)("users/{uid} native Android profile payloads", () => {
+  const identity = { uid: OWNER_ID, email: "native.tester@example.com", displayName: "Native Tester" };
+  const profileFields = { email: identity.email, displayName: identity.displayName, role: "user" };
+  const originalTimestamp = Timestamp.fromDate(new Date("2026-11-19T00:00:00Z"));
+  const staleReceipt = {
+    ...currentConsent(originalTimestamp),
+    termsVersion: "2026-11-19",
+    privacyVersion: "2026-11-19",
+  };
+
+  function googleProfileDocs(uid: string = identity.uid, email: string = identity.email): ProfileDocs {
+    const db = rulesEnv().authenticatedContext(uid, {
+      email,
+      firebase: { sign_in_provider: "google.com" },
+    }).firestore();
+
+    return {
+      async read(profileUid) {
+        return (await getDoc(doc(db, "users", profileUid))).data() ?? null;
+      },
+      write(profileUid, data) {
+        return setDoc(doc(db, "users", profileUid), data, { merge: true });
+      },
+      serverTimestamp,
+    };
+  }
+
+  function seedNativeProfile(legalConsent: Record<string, unknown>) {
+    return seedProfile({
+      ...profileFields,
+      createdAt: originalTimestamp,
+      updatedAt: originalTimestamp,
+      legalConsent,
+    });
+  }
+
+  async function expectStoredProfile(expected: Record<string, unknown>) {
+    await rulesEnv().withSecurityRulesDisabled(async (context) => {
+      const snapshot = await getDoc(doc(context.firestore(), "users", identity.uid));
+      expect(snapshot.data()).toEqual({ ...profileFields, ...expected });
+    });
+  }
+
+  it("creates a Google profile with the current receipt and server timestamps", async () => {
+    const result = await assertSucceeds(ensureProfile(googleProfileDocs(), identity, {
+      role: "user",
+      legalConsent: CURRENT_LEGAL_CONSENT,
+    }));
+
+    expect(result.created).toBe(true);
+    await expectStoredProfile({
+      legalConsent: currentConsent(expect.any(Timestamp)),
+      createdAt: expect.any(Timestamp),
+      updatedAt: expect.any(Timestamp),
+    });
+  });
+
+  it("upgrades a returning Google user's stale receipt and preserves createdAt", async () => {
+    await seedNativeProfile(staleReceipt);
+
+    const result = await assertSucceeds(ensureProfile(googleProfileDocs(), identity, {
+      role: "user",
+      legalConsent: CURRENT_LEGAL_CONSENT,
+    }));
+
+    expect(result.created).toBe(false);
+    expect(result.profile.legalConsentCurrent).toBe(true);
+    await expectStoredProfile({
+      legalConsent: currentConsent(expect.any(Timestamp)),
+      createdAt: originalTimestamp,
+      updatedAt: expect.any(Timestamp),
+    });
+  });
+
+  it("records the current receipt on a stale profile without changing its identity or createdAt", async () => {
+    await seedNativeProfile(staleReceipt);
+
+    await assertSucceeds(recordCurrentLegalConsent(googleProfileDocs(), identity.uid));
+
+    await expectStoredProfile({
+      legalConsent: currentConsent(expect.any(Timestamp)),
+      createdAt: originalTimestamp,
+      updatedAt: expect.any(Timestamp),
+    });
+  });
+
+  it("rejects refreshing the timestamp on an already-current receipt", async () => {
+    const legalConsent = currentConsent(originalTimestamp);
+    await seedNativeProfile(legalConsent);
+
+    // The rules preserve an identical receipt and only allow a new acceptance
+    // timestamp when consent is missing or at least one stored version is stale.
+    await assertFails(recordCurrentLegalConsent(googleProfileDocs(), identity.uid));
+    await expectStoredProfile({
+      legalConsent,
+      createdAt: originalTimestamp,
+      updatedAt: originalTimestamp,
+    });
+  });
+
+  it("denies a different Google user writing the owner's receipt", async () => {
+    await seedNativeProfile(staleReceipt);
+    const otherDocs = googleProfileDocs("other-user", "other.user@example.com");
+
+    await assertFails(recordCurrentLegalConsent(otherDocs, identity.uid));
+  });
+
+  it("allows the auth listener to create a first profile without consent", async () => {
+    // This mirrors the web auth listener: when neither document has a
+    // receipt, the rules allow profile creation without one.
+    const result = await assertSucceeds(ensureProfile(googleProfileDocs(), identity));
+
+    expect(result.created).toBe(true);
+    await expectStoredProfile({
+      createdAt: expect.any(Timestamp),
+      updatedAt: expect.any(Timestamp),
+    });
   });
 });
 

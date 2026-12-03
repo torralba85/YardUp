@@ -26,6 +26,11 @@ function nextStaticImages(): Plugin {
 
 export default defineConfig({
   plugins: [nextStaticImages(), react()],
+  // Transform every file with the root tsconfig. Without this, Vite picks the
+  // nearest tsconfig per file, so `firestore.rules.test.ts` importing
+  // `mobile/lib/auth/*` would load `mobile/tsconfig.json`, whose `expo/tsconfig.base`
+  // exists only where the mobile package is installed (not in web CI).
+  tsconfig: "./tsconfig.json",
   test: {
     environment: "jsdom",
     setupFiles: ["test/setup.ts"],
