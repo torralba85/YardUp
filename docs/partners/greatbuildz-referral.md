@@ -1,17 +1,17 @@
 # GreatBuildz referral partnership
 
 **Status:** Built behind a flag. Not live. Launch waits on the signed pilot agreement and the coordinated test.
-**Terms:** GreatBuildz's email of 2026-11-09 (summarized below). The written pilot agreement governs once signed;
-the draft sent to Jon on 2026-11-12 sets the consent design (Exhibit A), the relay times and the consent-record
-retention described here.
+**Terms:** the pilot agreement as Jon accepted it by email on 2026-12-02 (summarized below), which builds on
+GreatBuildz's email of 2026-11-09. The signed agreement governs; it sets the consent design (Exhibit A), the
+reporting fields (Exhibit B), the relay times and the consent-record retention described here.
 **Code:** `lib/partner-referrals.ts`, `lib/server/partner-referrals.ts`,
 `app/api/partners/referral/route.ts`, `components/studio/BuilderLeadPanel.tsx`
-**Legal:** `/privacy` Sections 5 and 6 and `/terms` Section 7 name GreatBuildz from version 2026-11-10.
+**Legal:** `/privacy` Sections 1, 5 and 6 and `/terms` Section 7 name GreatBuildz from version 2026-12-03.
 
 Merging this ships the legal version bump and the named clauses even with the flag off, so merge on launch day
 and re-date the version to that day if it has moved.
 
-## Pilot terms (GreatBuildz, 2026-11-09)
+## Pilot terms (agreed 2026-12-02)
 
 - **Handoff:** an introduction email to the GreatBuildz team inbox, Jon on Cc, the homeowner copied. Their team
   replies all on first contact, so LotFoundry sees each lead land.
@@ -24,10 +24,22 @@ and re-date the version to that day if it has moved.
 - **Attribution:** 12 months from the intro. A homeowner GreatBuildz talked to about the same project in the 90
   days before the intro doesn't count; earliest source wins; GreatBuildz flags duplicates.
 - **Payment:** in installments as GreatBuildz is paid, within 30 days after month end. Paid by GreatBuildz Inc.
-  to VeriShare LLC from the shared sheet; no invoice; W-9 before the first payment. For cancellations or
-  nonpayment, fees apply only to what GreatBuildz receives. Jon will confirm contract price in writing on request.
-- **Tracking:** a GreatBuildz-hosted Google Sheet, one row per LFR number, shared with support@lotfoundry.net.
-  Monthly reconciliation.
+  to VeriShare LLC (dba Lot Foundry) by ACH from the shared sheet; no invoice. Jon (Co-CEO) is the billing
+  contact. After signing, LotFoundry sends the W-9 and ACH details through a secure link, never as an email
+  attachment, before the first payment. For cancellations or nonpayment, fees apply only to what GreatBuildz
+  receives. Jon will confirm contract price in writing on request.
+- **Tracking:** a GreatBuildz-hosted Google Sheet, one row per LFR number, shared with support@lotfoundry.net
+  once both sides have signed. Monthly reconciliation. GreatBuildz reports the share of its own project fee
+  received to date as a percentage, not a dollar amount (agreement § 7.3, Exhibit B item 11).
+- **Licensing (§ 5.2):** before an introduction GreatBuildz checks a contractor's CSLB license and required
+  insurance; a designer needs a license only where the law requires one (§ 5.2(b)). Its representation that its
+  contractor fee arrangements comply with California law is "to its knowledge" (§ 5.2(c)). These are
+  GreatBuildz's promises to LotFoundry. LotFoundry copy still says it doesn't screen or vet anyone.
+- **Contractor-work claims (§ 12.1(b)):** GreatBuildz covers claims against LotFoundry over a matched
+  contractor's or designer's work, within the liability cap. LotFoundry notifies GreatBuildz right away when one
+  arrives; GreatBuildz handles it, including with the contractor's insurance.
+- **Outside the cap (§ 13.3):** fees, each side's consent records and homeowner communications, and the § 8
+  homeowner-data obligations. Keep the `consent` record complete for that reason.
 - **Pilot:** two months from the coordinated test, no volume cap, then a joint review.
 
 ## What the homeowner sees
@@ -51,7 +63,9 @@ so consent always names whoever receives the details. GreatBuildz gets two boxes
   to be matched with and reports status and contract price back, links the GreatBuildz privacy policy and terms,
   discloses the referral fee, and says LotFoundry doesn't screen anyone.
 - **Optional** (`partnerSmsConsentText`): calls and texts from GreatBuildz Inc., including automated, at the
-  number given. Shown only once a phone number is typed, never required, and cleared on a network switch like
+  number given, with "Message frequency varies", "Message and data rates may apply", "Reply HELP for help" and
+  "Reply STOP to opt out" (the wording Jon accepted on 2-Dec, pinned by a unit test). Shown only once a phone
+  number is typed, never required, and cleared on a network switch like
   the required box. It names GreatBuildz only: contractors and architects get no consent from our form, so
   GreatBuildz collects any it needs after the intake call.
 
@@ -60,11 +74,14 @@ calls the network "screened" or "vetted".
 
 ## Handoff
 
-`POST /api/partners/referral` (signed-in only, 5 per account per hour, 404 while the flag is off):
+`POST /api/partners/referral` (signed-in accounts with a verified email only, 5 per account per hour on the
+shared Firestore-backed limiter, 404 while the flag is off):
 
 1. Re-validates the body from known fields only, and re-checks the consent version, county coverage and the
-   $100K minimum (`validatePartnerReferralRequest`).
+   $100K minimum (`validatePartnerReferralRequest`). The homeowner email sent on is the account's verified
+   email, never the one in the request body; the Studio shows it read-only.
 2. Creates the ledger row **before** anything leaves LotFoundry, with the consent text and version accepted.
+   Two submits racing for the same row resolve to one referral; the second gets the duplicate answer.
 3. Emails the introduction through Resend from `support@lotfoundry.net`:
    - **To:** `GREATBUILDZ_REFERRAL_EMAIL` (the team inbox).
    - **Cc:** `GREATBUILDZ_REFERRAL_CC` (Jon) and the homeowner.
@@ -74,7 +91,9 @@ calls the network "screened" or "vetted".
 4. Records the delivery outcome. Without `RESEND_API_KEY` or `GREATBUILDZ_REFERRAL_EMAIL`, or on a provider
    error, the row stays `queued` and ops sends the same email by hand (same recipients, same subject). Each
    queued referral logs `[partner-referral] LFR-XXXXXXXX queued for manual handoff` at error severity; search
-   Cloud Logging for it. The Studio tells the homeowner the request was received, not that it was sent.
+   Cloud Logging for it. The Studio tells the homeowner the request was received, not that it was sent. If the
+   email went out but the ledger update after it failed, the homeowner still sees "sent" and the log line
+   `ledger update failed after delivery` names the LFR number and Resend id: set the row's status by hand.
 
 A second submit for the same homeowner, partner and address returns the existing referral (`duplicate: true`)
 and sends nothing, including when the existing row is `queued` or `closed_lost`. A new project at the same
@@ -122,8 +141,9 @@ a note naming the sheet row.
 
 **Shared sheet columns** (GreatBuildz hosts it): LFR number; intro date; county and ZIP; homeowner last name (no
 other contact details); status; earlier-contact date if duplicate; contract type (design or construction);
-contract signed date; contract price excluding permits, government fees and taxes; change orders; amount
-GreatBuildz received that month; fee due (1%); fee paid date; notes.
+contract signed date; contract price excluding permits, government fees and taxes; change orders; share of
+GreatBuildz's own project fee received to date, as a percentage (Exhibit B item 11); fee due (1%); fee paid
+date; notes.
 
 **Monthly reconciliation:** after each month end, match the sheet to `partnerReferrals` by LFR number, update
 statuses, check fee due against amounts received, and record payments (due within 30 days after month end).
@@ -170,24 +190,41 @@ more. Put "Test referral, please don't schedule a consultation" in the message.
 
 ## Go-live checklist
 
-- [ ] Pilot agreement signed by GreatBuildz Inc. and VeriShare LLC, after counsel review.
+- [ ] Pilot agreement signed by GreatBuildz Inc. and VeriShare LLC, after counsel review, with the 2-Dec edits
+      (§ 5.2(b) and (c), § 7.3 and Exhibit B item 11, § 12.1(b) under the cap, § 13.3) in the signed copy.
 - [ ] Counsel reviews `partnerConsentText`, `partnerSmsConsentText`, `/privacy` Sections 1, 5 and 6 and
       `/terms` Section 7, and the four-year consent-record retention.
 - [ ] GreatBuildz confirms that the two-box consent works for its texting platform (agreement § 9.3), and that
       it is OK being named in the Studio and on `/privacy` and `/terms`.
 - [ ] Play Console: submit the Data safety update in `docs/play-declarations.md` (design summary now shared) and
       Publish it on launch day. No new Android build is needed.
-- [ ] W-9 for VeriShare LLC to GreatBuildz before the first payment.
+- [ ] W-9 and ACH details for VeriShare LLC to Jon through a secure link, before the first payment.
+- [ ] GreatBuildz shares the tracking sheet with support@lotfoundry.net after both sign.
 - [x] Wire `GREATBUILDZ_REFERRAL_EMAIL` and `GREATBUILDZ_REFERRAL_CC` into the Functions environment and
       `NEXT_PUBLIC_GREATBUILDZ_REFERRAL` into the deploy build in `.github/workflows/ci.yml`.
 - [ ] Configure repository variables: `GREATBUILDZ_REFERRAL_EMAIL=team@mail.greatbuildz.com` and
       `GREATBUILDZ_REFERRAL_CC=jon@greatbuildz.com`. Leave `NEXT_PUBLIC_GREATBUILDZ_REFERRAL` unset until launch.
       Verify the existing runtime `RESEND_API_KEY` binding and sender delivery in the controlled test.
 - [ ] Confirm shared-sheet access and name the operator for queued handoffs and coordinated deletion requests.
-- [ ] Merge on launch day; re-date the legal version (2026-11-10) and `PARTNER_REFERRAL_CONSENT_VERSION`
-      (2026-11-12) to that day. The legal bump asks signed-in users to accept again.
-      Rules and app deploy together.
+- [ ] Merge on launch day. If that is after 2026-12-03, re-date the legal version to that day in
+      `lib/legal-consent.ts`, `firestore.rules` (current and transition rules, plus the previous-version list),
+      `firestore.rules.test.ts`, `scripts/firebase-signup-smoke.mjs`, the `/terms` and `/privacy` kickers,
+      `app/sitemap.ts`, both `LegalReacceptGate` dates, and the fixtures in `CertificatePanel.test.tsx` and
+      `e2e/stripe-checkout.spec.ts`; re-date `PARTNER_REFERRAL_CONSENT_VERSION` too.
+      `lib/legal-consent-version-sync.test.ts` fails if the rules, smoke script or page kickers are missed. Also
+      re-merge master first if another legal version landed in the meantime. The bump asks signed-in users to
+      accept again. Rules and app deploy together.
 - [ ] Dry run, then the coordinated test, as above.
 
 **Rollback:** unset `NEXT_PUBLIC_GREATBUILDZ_REFERRAL` and redeploy. The option disappears and the API returns
 404. Existing ledger rows are untouched. The named legal clauses stay until a new legal version removes them.
+
+## Known limitations
+
+- **Coverage and budget checks trust the Studio's parcel data.** The server re-checks county, state and the build
+  band from the request, not from a fresh parcel lookup. A tampered request could send an out-of-area lead;
+  GreatBuildz can decline it under the coverage terms.
+- **Phone and text consent can't be verified.** There is no one-time code, so a homeowner could type someone
+  else's number. The consent record keeps what was accepted and when; GreatBuildz should confirm on the intake call.
+- **Consent-record purge is manual.** `consent.retainUntil` is an ISO string and nothing deletes expired records;
+  ops removes them by hand (see Account deletion above).

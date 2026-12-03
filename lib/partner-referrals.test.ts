@@ -120,9 +120,21 @@ describe("partner referral handoff", () => {
   it("asks for texts separately, naming only the partner (Exhibit A, box 2)", () => {
     const text = partnerSmsConsentText(GREATBUILDZ);
     expect(text.startsWith("Optional: GreatBuildz Inc. may also call and text me about this project at the phone number I provided, including with automated technology.")).toBe(true);
-    expect(text).toContain("This isn't required to get an introduction or to buy anything.");
-    expect(text).toContain("Reply STOP to opt out.");
+    // Word for word as signed, including GreatBuildz's carrier lines.
+    expect(text).toBe(
+      "Optional: GreatBuildz Inc. may also call and text me about this project at the phone number I provided, including with automated technology. This isn't required to get an introduction or to buy anything. Message frequency varies. Message and data rates may apply. Reply HELP for help. Reply STOP to opt out.",
+    );
     expect(text).not.toMatch(/contractor|architect/);
+  });
+
+  it("takes the ZIP from the parcel data and caps long zoning text so the request still validates", () => {
+    const snapshot = laSnapshot();
+    Object.assign(snapshot.parcel, { zip: "91106", zoning: `R1 ${"single-family residential ".repeat(10)}` });
+    const handoff = buildPartnerReferralHandoff({ ...contact }, snapshot, false);
+    expect(handoff.property.zip).toBe("91106");
+    expect(handoff.property.zoning).toHaveLength(120);
+    const result = validatePartnerReferralRequest({ partnerId: "greatbuildz", consentVersion: PARTNER_REFERRAL_CONSENT_VERSION, handoff });
+    expect(result.ok).toBe(true);
   });
 });
 

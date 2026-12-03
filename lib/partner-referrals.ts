@@ -80,7 +80,7 @@ export const PARTNER_NETWORKS: Record<PartnerNetworkId, PartnerNetwork> = {
  * Bump whenever the partner consent wording changes. Each referral stores the
  * version and the exact text the homeowner agreed to. Re-date to launch day.
  */
-export const PARTNER_REFERRAL_CONSENT_VERSION = "2026-11-12";
+export const PARTNER_REFERRAL_CONSENT_VERSION = "2026-12-03";
 
 /**
  * The required consent, shown beside the first checkbox and stored on the
@@ -93,12 +93,13 @@ export function partnerConsentText(partner: PartnerNetwork): string {
 }
 
 /**
- * The optional text-message consent (Exhibit A, box 2). It names only the
+ * The optional text-message consent (Exhibit A, box 2, as signed: GreatBuildz
+ * added the frequency and HELP lines carriers expect). It names only the
  * partner, is never a condition of the referral, and is offered only when the
  * homeowner gave a phone number.
  */
 export function partnerSmsConsentText(partner: PartnerNetwork): string {
-  return `Optional: ${partner.legalName} may also call and text me about this project at the phone number I provided, including with automated technology. This isn't required to get an introduction or to buy anything. Message and data rates may apply. Reply STOP to opt out.`;
+  return `Optional: ${partner.legalName} may also call and text me about this project at the phone number I provided, including with automated technology. This isn't required to get an introduction or to buy anything. Message frequency varies. Message and data rates may apply. Reply HELP for help. Reply STOP to opt out.`;
 }
 
 /**
@@ -194,6 +195,9 @@ export interface PartnerReferralHandoff {
   };
 }
 
+/** Longest zoning string the handoff carries. */
+const PARTNER_ZONING_MAX = 120;
+
 /** Assemble the handoff from the validated contact and the studio snapshot. */
 export function buildPartnerReferralHandoff(
   contact: OwnerContact,
@@ -210,10 +214,12 @@ export function buildPartnerReferralHandoff(
       city: snapshot.parcelCity,
       county: parcelCounty(snapshot.parcel) ?? "",
       state: snapshot.parcelState,
-      zip: preview.zip,
+      // The parcel source's ZIP when it has one; the address string otherwise.
+      zip: (typeof live.zip === "string" && live.zip.trim()) || preview.zip,
       lotSqft: preview.lotSqft,
       existingFootprintSqft: snapshot.advisorIntake?.existingFootprintSqft ?? null,
-      zoning: live.zoning || null,
+      // Some sources report long district descriptions; the server caps the field at 120.
+      zoning: live.zoning ? live.zoning.slice(0, PARTNER_ZONING_MAX) : null,
       fireHazard: snapshot.advisorIntake?.fireHazard ?? live.fireHazard?.zone ?? "unknown",
     },
     project: {
@@ -295,7 +301,7 @@ export function validatePartnerReferralRequest(body: unknown): PartnerReferralVa
   const lotSqft = boundedNumber(property.lotSqft, 10_000_000);
   const existingFootprintSqft =
     property.existingFootprintSqft == null ? null : boundedNumber(property.existingFootprintSqft, 10_000_000);
-  const zoning = property.zoning == null ? null : boundedString(property.zoning, 120);
+  const zoning = property.zoning == null ? null : boundedString(property.zoning, PARTNER_ZONING_MAX);
   const fireHazard = boundedString(property.fireHazard, 40);
   if (!address || city === null || !county || !state || zip === null || lotSqft === null) {
     return { ok: false, error: "A resolved property address is required." };
