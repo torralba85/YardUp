@@ -123,6 +123,8 @@ export default function BuilderLeadPanel({
   onSubmit,
   onRequestSignIn,
   accountEmail = null,
+  onSendVerification,
+  onCheckVerification,
 }: {
   open: boolean;
   draft: BuilderLeadDraft;
@@ -144,6 +146,10 @@ export default function BuilderLeadPanel({
    * always copies this address (the server enforces it), so the form shows it.
    */
   accountEmail?: string | null;
+  /** Emails the signed-in account a verification link. */
+  onSendVerification?: () => Promise<void>;
+  /** Reloads the account after the person opened the link, so `accountEmail` updates. */
+  onCheckVerification?: () => Promise<void>;
 }) {
   // The network the box was ticked for. Consent counts only while that network
   // is still the one selected, so it never follows the details to someone else.
@@ -154,6 +160,10 @@ export default function BuilderLeadPanel({
   // `field` is null for a failed send, which is reported beside Submit.
   const [error, setError] = useState<{ field: ContactField | null; message: string } | null>(null);
   const [success, setSuccess] = useState<{ message: string; next: string } | null>(null);
+  // Progress of the "verify your email" step a partner send needs.
+  const [verifyState, setVerifyState] = useState<
+    "idle" | "sending" | "sent" | "checking" | "not-yet" | "send-failed" | "check-failed"
+  >("idle");
   const [isPending, startTransition] = useTransition();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const successRef = useRef<HTMLDivElement>(null);
@@ -193,6 +203,26 @@ export default function BuilderLeadPanel({
   const smsConsent = smsOffered && smsConsentFor === activeNetwork;
   // A partner introduction goes to the verified account email, not a typed one.
   const partnerEmail = toPartner && signedIn ? accountEmail : null;
+  const needsVerifiedEmail = toPartner && signedIn && !accountEmail;
+
+  function sendVerification() {
+    if (!onSendVerification) return;
+    setVerifyState("sending");
+    onSendVerification().then(
+      () => setVerifyState("sent"),
+      () => setVerifyState("send-failed"),
+    );
+  }
+
+  function checkVerification() {
+    if (!onCheckVerification) return;
+    setVerifyState("checking");
+    // Once verified, `accountEmail` arrives and this whole notice goes away.
+    onCheckVerification().then(
+      () => setVerifyState("not-yet"),
+      () => setVerifyState("check-failed"),
+    );
+  }
   const matchNote =
     matches.status === "guest"
       ? "Sign in or create a free account to send it."
@@ -407,6 +437,51 @@ export default function BuilderLeadPanel({
                 <p id="builder-lead-email-note" className="mt-1 text-sm text-lot-stone">
                   Your account email. The introduction copies you here.
                 </p>
+              )}
+              {needsVerifiedEmail && partner && (
+                <div className="mt-2 border border-lot-line bg-lot-surface px-3 py-2 text-sm text-lot-ink">
+                  <p>
+                    Verify your account email to send this to {partner.name}. The introduction copies you at
+                    that address.
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {onSendVerification && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        loading={verifyState === "sending"}
+                        disabled={verifyState === "checking"}
+                        onClick={sendVerification}
+                      >
+                        {verifyState === "sent" ? "Send it again" : "Send verification email"}
+                      </Button>
+                    )}
+                    {onCheckVerification && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        loading={verifyState === "checking"}
+                        disabled={verifyState === "sending"}
+                        onClick={checkVerification}
+                      >
+                        I&apos;ve verified it
+                      </Button>
+                    )}
+                  </div>
+                  <p aria-live="polite" className="mt-1 text-lot-stone">
+                    {verifyState === "sent"
+                      ? "Check your inbox for the link, open it, then come back and choose “I’ve verified it”."
+                      : verifyState === "not-yet"
+                        ? "Not verified yet. Open the link in the email, then try again."
+                        : verifyState === "send-failed"
+                          ? "Couldn't send the email. Try again in a minute."
+                          : verifyState === "check-failed"
+                            ? "Couldn't check right now. Try again."
+                            : null}
+                  </p>
+                </div>
               )}
               {fieldError("email")}
             </div>

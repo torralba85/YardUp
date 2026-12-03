@@ -358,6 +358,53 @@ describe("BuilderLeadPanel", () => {
       expect(submit).not.toHaveBeenCalled();
     });
 
+    it("lets an unverified account send itself a verification email and check again", async () => {
+      vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
+      const sendVerification = vi.fn().mockResolvedValue(undefined);
+      const checkVerification = vi.fn().mockResolvedValue(undefined);
+      const { rerender } = renderLa({
+        accountEmail: null,
+        onSendVerification: sendVerification,
+        onCheckVerification: checkVerification,
+      });
+
+      expect(screen.queryByText(/Verify your account email to send this/)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("radio", { name: "GreatBuildz" }));
+      expect(screen.getByText(/Verify your account email to send this to GreatBuildz/)).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Send verification email" }));
+      expect(sendVerification).toHaveBeenCalledTimes(1);
+      expect(await screen.findByText(/Check your inbox for the link/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Send it again" })).toBeInTheDocument();
+
+      // Still unverified after the check: say so.
+      await userEvent.click(screen.getByRole("button", { name: "I've verified it" }));
+      expect(checkVerification).toHaveBeenCalledTimes(1);
+      expect(await screen.findByText(/Not verified yet/)).toBeInTheDocument();
+
+      // Verified: the notice goes and the email locks to the account address.
+      rerender(
+        <StatefulPanel
+          parcelKey="elm-street"
+          parcel={laParcel}
+          accountEmail="owner@example.com"
+          onSendVerification={sendVerification}
+          onCheckVerification={checkVerification}
+        />,
+      );
+      expect(screen.queryByText(/Verify your account email to send this/)).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Email")).toHaveValue("owner@example.com");
+    });
+
+    it("says so when the verification email can't be sent", async () => {
+      vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
+      renderLa({ accountEmail: null, onSendVerification: vi.fn().mockRejectedValue(new Error("quota")) });
+
+      await userEvent.click(screen.getByRole("radio", { name: "GreatBuildz" }));
+      await userEvent.click(screen.getByRole("button", { name: "Send verification email" }));
+      expect(await screen.findByText("Couldn't send the email. Try again in a minute.")).toBeInTheDocument();
+    });
+
     it("offers the optional text box only for GreatBuildz, once a phone number is given", async () => {
       vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
       renderLa();
