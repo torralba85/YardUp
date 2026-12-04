@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../lib/auth/AuthProvider";
 import { authErrorMessage } from "../lib/auth/auth-errors";
 import { DELETE_ACCOUNT_WARNING, REACCEPT_CONSENT_LABEL } from "../lib/auth/copy";
@@ -17,6 +17,7 @@ const surface = THEME.surfaces.chalk;
  * The hardware back button cannot dismiss it.
  */
 export function LegalReacceptGate() {
+  const insets = useSafeAreaInsets();
   const { status, profile, acceptCurrentLegalTerms, logout, deleteAccount } = useAuth();
   const [checked, setChecked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -41,8 +42,13 @@ export function LegalReacceptGate() {
 
   return (
     <Modal visible={visible} animationType="fade" onRequestClose={() => undefined}>
-      <SafeAreaView style={styles.screen}>
-        <ScrollView contentContainerStyle={styles.content}>
+      <SafeAreaView edges={["top", "left", "right"]} style={styles.screen}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: THEME.spacing.section + insets.bottom },
+          ]}
+        >
           <Text style={styles.kicker}>Legal update</Text>
           <Text accessibilityRole="header" style={styles.title}>
             We updated our Terms and Privacy Policy

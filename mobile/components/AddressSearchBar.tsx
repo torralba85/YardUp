@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
@@ -53,6 +53,7 @@ export function AddressSearchBar({
   const [suggestLoading, setSuggestLoading] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [emptyError, setEmptyError] = useState(false);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const pickedTextRef = useRef("");
 
   const readiness = useMemo(() => evaluateClientInputReadiness(query), [query]);
@@ -103,6 +104,7 @@ export function AddressSearchBar({
     const trimmed = query.trim();
     if (!trimmed) {
       setEmptyError(true);
+      inputRef.current?.focus();
       return;
     }
     setEmptyError(false);
@@ -145,6 +147,7 @@ export function AddressSearchBar({
         ]}
       >
         <TextInput
+          ref={inputRef}
           accessibilityLabel="Property street address"
           accessibilityLabelledBy="address-input-label"
           accessibilityHint="Enter street number, street name, city, and state to check backyard home feasibility."
@@ -174,7 +177,7 @@ export function AddressSearchBar({
           <View style={styles.trailingSlot}>
             <ActivityIndicator size="small" color={chalk.muted} />
           </View>
-        ) : query.length > 0 ? (
+        ) : !loading && query.length > 0 ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Clear address"
@@ -185,14 +188,16 @@ export function AddressSearchBar({
               pressed && styles.clearButtonPressed,
             ]}
           >
-            <Text style={styles.clearText}>×</Text>
+            <Text aria-hidden style={styles.clearText}>
+              ×
+            </Text>
           </Pressable>
         ) : null}
       </View>
 
       {emptyError ? (
         <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.errorText}>
-          Enter a street address with city and state first.
+          ! Enter a street address with city and state first.
         </Text>
       ) : query.trim().length > 0 && !readiness.isCompleteCandidate ? (
         <Text accessibilityLiveRegion="polite" style={styles.hintText}>
