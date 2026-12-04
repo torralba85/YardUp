@@ -107,6 +107,9 @@ export function AddressSearchBar({
     }
     setEmptyError(false);
     setDropdownOpen(false);
+    // Treat submitted text like a pick: the suggestion effect re-runs when `loading`
+    // flips back, and must not spend another metered /api/suggest call on it.
+    pickedTextRef.current = trimmed;
     Keyboard.dismiss();
     onSubmitAddress(trimmed);
   };
