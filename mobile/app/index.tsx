@@ -1,6 +1,6 @@
 import { router } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { AddressSearchBar } from "../components/AddressSearchBar";
 import { Button } from "../components/Button";
 import { StateCard } from "../components/StateCard";
@@ -13,6 +13,7 @@ import { THEME } from "../lib/theme";
 const surface = THEME.surfaces.chalk;
 
 export default function Home() {
+  const insets = useSafeAreaInsets();
   const { status, profile } = useAuth();
   const {
     parcel,
@@ -66,11 +67,19 @@ export default function Home() {
         : "review";
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.screen}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: THEME.spacing.section + insets.bottom },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
         <View style={styles.topBar}>
           <View style={styles.brandBlock}>
             <Text style={styles.kicker}>A LOT MORE</Text>
@@ -237,7 +246,8 @@ export default function Home() {
             ))}
           </View>
         </View>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -246,6 +256,9 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: surface.ground,
+  },
+  flex: {
+    flex: 1,
   },
   content: {
     padding: THEME.spacing.lg,

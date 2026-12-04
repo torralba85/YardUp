@@ -2,7 +2,7 @@
 
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
-import { useId, useRef, useState, useSyncExternalStore, type MouseEventHandler, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type MouseEventHandler, type ReactNode } from "react";
 import { WebBuilderOnly } from "@/components/builder/WebBuilderOnly";
 import { Button } from "@/components/ui/Button";
 import { BrandLockup } from "@/components/ui/BrandLockup";
@@ -52,7 +52,29 @@ export function SiteHeader({
   const pathname = useSyncExternalStore(noSubscribe, readPathname, serverPathname);
   const [open, setOpen] = useState(false);
   const menuId = useId();
+  const headerRef = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    }
+    function onPointerDown(event: MouseEvent) {
+      if (headerRef.current && !headerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onPointerDown);
+    };
+  }, [open]);
 
   const linkClass = (current: boolean, onDark = false) =>
     cn(
@@ -67,28 +89,23 @@ export function SiteHeader({
         : "font-medium",
     );
 
-  const builderLink = (onDark = false) => (
+  const builderLink = (onDark = false, mobile = false) => (
     <WebBuilderOnly>
-      <li><Link href="/signup?role=builder" prefetch={false} className={linkClass(false, onDark)} onClick={() => setOpen(false)}>Register as a builder</Link></li>
+      <li><Link href="/signup?role=builder" prefetch={false} className={cn(linkClass(false, onDark), mobile && "flex w-full text-base")} onClick={() => setOpen(false)}>Register as a builder</Link></li>
     </WebBuilderOnly>
   );
-  const signIn = (onDark = false) =>
+  const signIn = (onDark = false, mobile = false) =>
     !actions && !member && pathname !== "/login" && (
-      <Link href={signInHref} prefetch={false} className={linkClass(false, onDark)} onClick={() => setOpen(false)}>Sign in</Link>
+      <Link href={signInHref} prefetch={false} className={cn(linkClass(false, onDark), mobile && "flex w-full text-base")} onClick={() => setOpen(false)}>Sign in</Link>
     );
 
   return (
     <header
+      ref={headerRef}
       className={cn(
         "relative border-b border-lot-line bg-lot-chalk",
         landing && "absolute inset-x-0 top-0 z-20 border-lot-chalk/30 bg-transparent text-lot-chalk",
       )}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && open) {
-          setOpen(false);
-          trigger.current?.focus();
-        }
-      }}
     >
       <div className={cn("mx-auto flex h-16 items-center justify-between gap-2 px-3 sm:px-6", width)}>
         <Link
@@ -163,9 +180,12 @@ export function SiteHeader({
         <nav
           id={menuId}
           aria-label="Mobile navigation"
-          className="border-t border-lot-line bg-lot-chalk text-lot-ink min-[1100px]:hidden"
+          className="max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-lot-line bg-lot-chalk text-lot-ink min-[1100px]:hidden"
         >
-          <ul className={cn("mx-auto flex flex-col divide-y divide-lot-line px-4 py-2 sm:px-6", width)}>
+          <ul
+            className={cn("mx-auto flex flex-col divide-y divide-lot-line px-4 pt-2 sm:px-6", width)}
+            style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom, 0px))" }}
+          >
             {SITE_NAV_LINKS.map((link) => {
               const current = isCurrent(pathname, link.href);
               return (
@@ -181,11 +201,11 @@ export function SiteHeader({
                 </li>
               );
             })}
-            {builderLink(false)}
-            {signIn(false) && <li>{signIn(false)}</li>}
+            {builderLink(false, true)}
+            {signIn(false, true) && <li>{signIn(false, true)}</li>}
             {showLotAction && (landing || member) && (
               <li className={landing ? "min-[800px]:hidden" : "min-[440px]:hidden"}>
-                <Link href={landing ? "#start" : "/studio"} prefetch={false} className={linkClass(false)}
+                <Link href={landing ? "#start" : "/studio"} prefetch={false} className={cn(linkClass(false), "flex w-full text-base")}
                   onClick={event => { setOpen(false); onStart?.(event); }}>{PRIMARY_CTA_LABEL}</Link>
               </li>
             )}

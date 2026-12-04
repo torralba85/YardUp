@@ -1,7 +1,7 @@
 import { Redirect, router } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { CURRENT_LEGAL_CONSENT } from "../../lib/legal-consent";
 import { Button } from "../components/Button";
 import { ConsentCheckbox } from "../components/ConsentCheckbox";
@@ -14,6 +14,7 @@ import { THEME } from "../lib/theme";
 const surface = THEME.surfaces.chalk;
 
 export default function SignIn() {
+  const insets = useSafeAreaInsets();
   const { status, signInWithGoogle } = useAuth();
   const [accepted, setAccepted] = useState(false);
   const [consentInvalid, setConsentInvalid] = useState(false);
@@ -42,9 +43,31 @@ export default function SignIn() {
     }
   };
 
+  const handleBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/");
+  };
+
   return (
-    <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: THEME.spacing.section + insets.bottom },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
+        <View style={styles.navBar}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            onPress={handleBack}
+            style={({ pressed }) => [styles.navButton, pressed && styles.navButtonPressed]}
+          >
+            <Text style={styles.navButtonText}>← Back</Text>
+          </Pressable>
+        </View>
         <Text style={styles.kicker}>Account</Text>
         <Text accessibilityRole="header" style={styles.title}>
           Sign in to LotFoundry
@@ -90,6 +113,28 @@ const styles = StyleSheet.create({
   content: {
     padding: THEME.spacing.lg,
     gap: THEME.spacing.sm,
+  },
+  navBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: THEME.spacing.sm,
+  },
+  navButton: {
+    minHeight: THEME.minTouchTargetDp,
+    justifyContent: "center",
+    paddingHorizontal: THEME.spacing.md,
+    borderWidth: 1,
+    borderColor: surface.muted,
+    borderRadius: THEME.radii.control,
+    backgroundColor: surface.ground,
+  },
+  navButtonPressed: {
+    backgroundColor: surface.surface,
+  },
+  navButtonText: {
+    ...THEME.typography.body,
+    fontWeight: "600",
+    color: surface.ink,
   },
   kicker: {
     ...THEME.typography.label,

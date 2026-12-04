@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "../components/Button";
 import { ParcelPlan2D } from "../components/ParcelPlan2D";
 import { StateCard } from "../components/StateCard";
@@ -47,6 +47,7 @@ function verdictAccentColor(verdict: "Likely Feasible" | "Needs Review" | "Unlik
 }
 
 export default function ParcelResultScreen() {
+  const insets = useSafeAreaInsets();
   const { status: authStatus } = useAuth();
   const {
     parcel,
@@ -97,8 +98,13 @@ export default function ParcelResultScreen() {
   const verdictStripe = verdictAccentColor(viewModel.summary.verdict);
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: THEME.spacing.section + insets.bottom },
+        ]}
+      >
         <View style={styles.navBar}>
           <Pressable
             accessibilityRole="button"
@@ -135,6 +141,7 @@ export default function ParcelResultScreen() {
             accessibilityLiveRegion="polite"
             style={styles.noticeBanner}
           >
+            <Text style={styles.noticeKicker}>! DATA NOTE</Text>
             <Text style={styles.noticeText}>{viewModel.dataNotice}</Text>
           </View>
         ) : null}
@@ -169,7 +176,11 @@ export default function ParcelResultScreen() {
 
         <View style={styles.selectorSection}>
           <Text style={styles.sectionKicker}>PROPOSED BACKYARD HOME SIZE</Text>
-          <View style={styles.segmentGrid} accessibilityRole="radiogroup">
+          <View
+            style={styles.segmentGrid}
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Proposed backyard home size"
+          >
             {footprintOptions.map((opt) => {
               const selected = aduConfig.footprint === opt.value;
               return (
@@ -287,7 +298,11 @@ export default function ParcelResultScreen() {
 
         <View style={styles.infoCard}>
           <Text style={styles.sectionKicker}>RENT SCENARIO</Text>
-          <View style={styles.scenarioRow} accessibilityRole="radiogroup">
+          <View
+            style={styles.scenarioRow}
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Rent scenario"
+          >
             {RENT_SCENARIOS.map((option) => {
               const selected = assumptions.rentScenario === option.value;
               return (
@@ -367,14 +382,19 @@ function ConstraintRow({ item }: { item: ConstraintItem }) {
       </View>
       <View style={styles.constraintTrailing}>
         {item.value ? (
-          <Text
-            style={[
-              styles.constraintValue,
-              item.status === "blocked" && styles.constraintValueBlocked,
-            ]}
-          >
-            {item.value}
-          </Text>
+          <>
+            <Text
+              style={[
+                styles.constraintValue,
+                item.status === "blocked" && styles.constraintValueBlocked,
+              ]}
+            >
+              {item.value}
+            </Text>
+            {item.status === "blocked" || item.status === "review" ? (
+              <StatusPill status={item.status} label={statusLabel} />
+            ) : null}
+          </>
         ) : (
           <StatusPill status={item.status} label={statusLabel} />
         )}
@@ -444,6 +464,12 @@ const styles = StyleSheet.create({
     borderRadius: THEME.radii.surface,
     backgroundColor: surface.status.reviewSoft,
     padding: THEME.spacing.md,
+    gap: THEME.spacing.xs,
+  },
+  noticeKicker: {
+    ...THEME.typography.label,
+    color: surface.status.review,
+    textTransform: "uppercase",
   },
   noticeText: {
     ...THEME.typography.micro,
@@ -490,8 +516,7 @@ const styles = StyleSheet.create({
     color: surface.muted,
   },
   metricValue: {
-    ...THEME.typography.title,
-    fontWeight: "600",
+    ...THEME.typography.metric,
     color: surface.money,
     fontVariant: ["tabular-nums"],
   },
@@ -642,6 +667,7 @@ const styles = StyleSheet.create({
   constraintTrailing: {
     alignItems: "flex-end",
     justifyContent: "center",
+    gap: THEME.spacing.xs,
     flexShrink: 1,
     maxWidth: "45%",
   },

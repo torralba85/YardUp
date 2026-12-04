@@ -5,6 +5,7 @@ import type { AnyParcel } from "../lib/parcel/feasibility-presentation";
 import { buildParcelPlanModel } from "../lib/parcel/plan-geometry";
 import type { ADUConfig, Pose2D } from "../lib/shared-core";
 import { THEME } from "../lib/theme";
+import { StatusPill } from "./StatusPill";
 
 const chalk = THEME.surfaces.chalk;
 
@@ -44,14 +45,29 @@ export function ParcelPlan2D({ parcel, config, pose }: ParcelPlan2DProps) {
       : plan.placementStatus === "blocked" || plan.placementStatus === "invalid"
         ? chalk.status.blocked
         : chalk.status.review;
+  const planPillStatus =
+    plan.placementStatus === "fits"
+      ? "clear"
+      : plan.placementStatus === "blocked" || plan.placementStatus === "invalid"
+        ? "blocked"
+        : "review";
+  const planPillLabel =
+    plan.placementStatus === "fits"
+      ? "Fits lot"
+      : plan.placementStatus === "blocked" || plan.placementStatus === "invalid"
+        ? "Conflict"
+        : "Check fit";
 
   return (
     <View style={styles.frame}>
       <View style={styles.headerRow}>
-        <Text style={styles.eyebrow}>2D CONCEPT PLAN</Text>
-        <Text style={styles.dimensions}>
-          {Math.round(parcel.lotWidth)} × {Math.round(parcel.lotLength)} ft
-        </Text>
+        <View style={styles.headerMeta}>
+          <Text style={styles.eyebrow}>ILLUSTRATIVE 2D CONCEPT</Text>
+          <Text style={styles.dimensions}>
+            {Math.round(parcel.lotWidth)} × {Math.round(parcel.lotLength)} ft
+          </Text>
+        </View>
+        <StatusPill status={planPillStatus} label={planPillLabel} />
       </View>
 
       <View
@@ -180,6 +196,8 @@ function LegendItem({
   return (
     <View style={styles.legendItem}>
       <View
+        aria-hidden
+        importantForAccessibility="no-hide-descendants"
         style={[
           styles.swatch,
           {
@@ -205,7 +223,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     flexWrap: "wrap",
-    gap: THEME.spacing.xs,
+    gap: THEME.spacing.sm,
+  },
+  headerMeta: {
+    gap: 2,
   },
   eyebrow: {
     ...THEME.typography.label,

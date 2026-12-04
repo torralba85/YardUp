@@ -2250,6 +2250,13 @@
   color: var(--chalk);
   font-size: 15px;
 }
+/* Keep the hero address input at 16px on phones so iOS Safari never auto-zooms
+   on focus (overrides the 15px cinematic hero rule above). */
+@media (max-width: 480px) {
+  .hero .inputRow input {
+    font-size: 16px;
+  }
+}
 .hero .inputRow input::placeholder {
   color: var(--hero-text-muted);
 }
