@@ -150,6 +150,18 @@ export function validateOwnerContact(
 }
 
 /**
+ * The city and two-letter state a connection request uses for a parcel: its
+ * `state` field when set, else the "City, ST" in its city line. The Builders
+ * step reads the state through this too, so it offers a partner exactly when
+ * the connect form will.
+ */
+export function connectionArea(parcel: Parcel): ServiceArea | null {
+  return "state" in parcel && typeof parcel.state === "string" && parcel.state.trim()
+    ? normalizeServiceArea(parcel.city.split(",")[0], parcel.state)
+    : parseParcelCityState(parcel.city);
+}
+
+/**
  * Assemble a full {@link ConnectionSnapshot} (the PII-bearing, gated payload)
  * from a parcel, config, assumptions, and result, including a rendered
  * certificate `reportText`.
@@ -164,9 +176,7 @@ export function buildConnectionSnapshot(input: {
   assumptions: FinancialAssumptions;
   result: FeasibilityResult;
 }): ConnectionSnapshot {
-  const area = "state" in input.parcel && typeof input.parcel.state === "string" && input.parcel.state
-    ? normalizeServiceArea(input.parcel.city.split(",")[0], input.parcel.state)
-    : parseParcelCityState(input.parcel.city);
+  const area = connectionArea(input.parcel);
 
   const snapshot: ConnectionSnapshot = {
     parcel: input.parcel,

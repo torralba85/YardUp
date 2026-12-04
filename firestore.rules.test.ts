@@ -305,7 +305,7 @@ describe.skipIf(!hasFirestoreEmulator)("users/{uid} legal consent receipts", () 
     );
   });
 
-  it.each(["2026-11-19", "2026-11-06", "2026-10-30"])("accepts the %s versions on a new profile while stale pages roll over", async version => {
+  it.each(["2026-11-25", "2026-11-19", "2026-11-06"])("accepts the %s versions on a new profile while stale pages roll over", async version => {
     const db = rulesEnv().authenticatedContext(OWNER_ID).firestore();
 
     await assertSucceeds(
@@ -322,7 +322,7 @@ describe.skipIf(!hasFirestoreEmulator)("users/{uid} legal consent receipts", () 
     );
   });
 
-  it("rejects the retired 2026-08-26 versions on a new profile", async () => {
+  it.each(["2026-10-30", "2026-08-26"])("rejects the retired %s versions on a new profile", async version => {
     const db = rulesEnv().authenticatedContext(OWNER_ID).firestore();
 
     await assertFails(
@@ -331,8 +331,8 @@ describe.skipIf(!hasFirestoreEmulator)("users/{uid} legal consent receipts", () 
         ownerProfile({
           legalConsent: {
             ...currentConsent(),
-            termsVersion: "2026-08-26",
-            privacyVersion: "2026-08-26",
+            termsVersion: version,
+            privacyVersion: version,
           },
         }),
       ),

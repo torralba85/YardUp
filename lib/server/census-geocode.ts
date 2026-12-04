@@ -66,6 +66,19 @@ export async function fetchCensusLocation(input: {
   return await lookupByCoordinates(input.lat, input.lng, budget);
 }
 
+/**
+ * Resolve state/ZIP/county from a street address alone, without falling back
+ * to coordinates. Returns null on blank input, no match, error, or timeout.
+ */
+export async function fetchCensusLocationByAddress(
+  address: string,
+  timeoutMs = TIMEOUT_MS,
+): Promise<CensusLocation | null> {
+  const trimmed = address.trim();
+  if (!trimmed) return null;
+  return await lookupByAddress(trimmed, timeoutMs);
+}
+
 async function lookupByAddress(
   address: string,
   timeoutMs: number,

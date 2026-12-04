@@ -47,9 +47,10 @@ function getAdminAuth() {
  * from the `Authorization` header and verifies it with the Firebase Admin SDK.
  *
  * @param request - The incoming Next.js request.
- * @returns `{ uid, email?, emailVerified? }` on success (email fields only when
- *   the token carries an email), or a 401 {@link NextResponse} the route should
- *   return as-is when authentication is missing or invalid.
+ * @returns `{ uid, email?, emailVerified? }` on success (email fields only
+ *   when carried on the token), or a 401
+ *   {@link NextResponse} the route should return as-is when authentication is
+ *   missing or invalid.
  */
 export async function requireApiAuth(
   request: NextRequest,
@@ -83,14 +84,12 @@ export async function requireApiAuth(
       }
       return { uid: decoded.uid, isAnonymous: true };
     }
-    if (typeof decoded.email !== "string" || !decoded.email) {
-      return { uid: decoded.uid };
+    const result: AuthResult = { uid: decoded.uid };
+    if (typeof decoded.email === "string" && decoded.email) {
+      result.email = decoded.email;
+      result.emailVerified = decoded.email_verified === true;
     }
-    return {
-      uid: decoded.uid,
-      email: decoded.email,
-      emailVerified: decoded.email_verified === true,
-    };
+    return result;
   } catch (err) {
     console.warn("[api-auth] Firebase ID token verification failed:", err);
     return NextResponse.json(

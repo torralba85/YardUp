@@ -255,6 +255,10 @@ jobs:
           ENABLE_GOOGLE_PLAY_VERIFICATION="${{ secrets.ENABLE_GOOGLE_PLAY_VERIFICATION }}"
           TYPESAFE_GEOCODE_PICKER="${{ secrets.TYPESAFE_GEOCODE_PICKER }}"
           TYPESAFE_ZONING_SHADOW="${{ vars.TYPESAFE_ZONING_SHADOW }}"
+          GREATBUILDZ_REFERRAL_EMAIL="${{ vars.GREATBUILDZ_REFERRAL_EMAIL }}"
+          GREATBUILDZ_REFERRAL_CC="${{ vars.GREATBUILDZ_REFERRAL_CC }}"
+          # "true" registers the daily partner consent purge (needs the Cloud Scheduler API).
+          ENABLE_PARTNER_CONSENT_PURGE="${{ vars.ENABLE_PARTNER_CONSENT_PURGE }}"
           EOF
           cat > .env.production.local <<EOF
           NEXT_PUBLIC_FIREBASE_API_KEY="${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}"
@@ -269,6 +273,9 @@ jobs:
           NEXT_PUBLIC_GOOGLE_PLACES_KEY="${{ secrets.NEXT_PUBLIC_GOOGLE_PLACES_KEY }}"
           NEXT_PUBLIC_GOOGLE_MAP_TILES_KEY="${{ secrets.NEXT_PUBLIC_GOOGLE_MAP_TILES_KEY }}"
           NEXT_PUBLIC_GA_MEASUREMENT_ID="${{ secrets.NEXT_PUBLIC_GA_MEASUREMENT_ID }}"
+          # GreatBuildz referral launch switch. Unset keeps the option and its API off.
+          NEXT_PUBLIC_GREATBUILDZ_REFERRAL="${{ vars.NEXT_PUBLIC_GREATBUILDZ_REFERRAL }}"
+          NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION="${{ vars.NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION }}"
           EOF
       - name: Install functions dependencies
         run: npm ci --prefix functions
@@ -434,6 +441,11 @@ jobs:
           # fields, and Hosting must publish hashed assets before the SSR app
           # starts rendering URLs that reference them.
           deploy_target "functions:app,functions:api,functions:apiAi,functions:apiStripe" || exit $?
+          # The consent purge only exists when its flag is on (functions/index.js),
+          # and the named targets above never include it.
+          if [ "${{ vars.ENABLE_PARTNER_CONSENT_PURGE }}" = "true" ]; then
+            deploy_target functions:purgeExpiredPartnerConsent || exit $?
+          fi
           # ACTIVE can still mean zero traffic when a recovery revision is pinned.
           # Fail this same step so deployment records cannot report false success.
           node scripts/ci/serving-revision.mjs

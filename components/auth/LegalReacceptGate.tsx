@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Checkbox } from "@/components/ui/Field";
+import { LEGAL_EFFECTIVE_DATE } from "@/lib/legal-consent";
 
 /**
  * Routes the gate never covers: account deletion must work without accepting,
@@ -81,12 +82,11 @@ export function LegalReacceptGate() {
       }
     >
       <p className="lf-body-sm mb-6 text-lot-stone">
-        Please review and accept the updated Terms &amp; Conditions and Privacy Policy (effective
-        November 25, 2026) to keep using your account. They include an arbitration agreement with a 30-day
+        Please review and accept the updated Terms &amp; Conditions and Privacy Policy (effective{" "}
+        {LEGAL_EFFECTIVE_DATE}) to keep using your account. They include an arbitration agreement with a 30-day
         opt-out, a class action waiver, limits on our liability, and a release of claims for disputes with
-        builders and other third parties. This update says that property notes send the property address
-        and estimates to OpenAI, explains guest purchases and agent passes, and describes what we keep
-        after you delete your account.
+        builders and other third parties. This update names GreatBuildz, a contractor-matching service
+        you can choose to send your project to, and says what it receives and reports back to us.
       </p>
 
       <div className="mb-6">

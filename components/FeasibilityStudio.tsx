@@ -44,7 +44,7 @@ import type { Pose2D } from "@/lib/scene-model";
 import type { SavedScenario } from "@/lib/saved-scenarios";
 import { useAuth } from "@/lib/auth-context";
 import { AuthModal, type AuthModalCloseReason } from "@/components/auth/AuthModal";
-import { getMatchedBuilders } from "@/lib/marketplace";
+import { connectionArea, getMatchedBuilders } from "@/lib/marketplace";
 import {
   createConnectionRequest,
   fetchActiveBuilders,
@@ -74,6 +74,7 @@ import BuildersPanel from "./studio/BuildersPanel";
 import BuilderLeadPanel, {
   type BuilderLeadDraft,
   type BuilderLeadSubmitInput,
+  type BuilderLeadSubmitResult,
 } from "./studio/BuilderLeadPanel";
 import PermitGuidePanel from "./studio/PermitGuidePanel";
 import InspirationGalleryPanel from "./studio/InspirationGalleryPanel";
@@ -122,6 +123,7 @@ import {
   trackScenarioSaved,
   trackReportOpened,
   trackBuilderConnectionSubmitted,
+  trackPartnerReferralSubmitted,
   mapFeasibilityVerdict,
   mapParcelSource,
   getLotSizeBucket,
@@ -130,6 +132,15 @@ import {
   extractStateCode,
   type AuthPromptSource,
 } from "@/lib/analytics/events";
+import {
+  PARTNER_NETWORKS,
+  availablePartnerNetwork,
+  buildPartnerReferralHandoff,
+  isPartnerPhoneVerificationEnabled,
+} from "@/lib/partner-referrals";
+import { createFirebasePhoneVerifier } from "@/lib/phone-verification-client";
+import { PHONE_RECAPTCHA_CONTAINER_ID } from "@/components/studio/PhoneVerificationField";
+import { submitPartnerReferral } from "@/lib/partner-referral-api";
 
 import { getSplatSceneForParcel } from "@/lib/splat-registry";
 import SplatCalibrationPanel from "./studio/SplatCalibrationPanel";
@@ -194,7 +205,20 @@ export default function FeasibilityStudio({ demoChosen = false, nativeShell = fa
 }
 
 function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { demoChosen: boolean; nativeShell: boolean; initialScenario?: SavedScenario }) {
-  const { user, checkoutUser, loading: authLoading } = useAuth();
+  const { user, checkoutUser, loading: authLoading, sendVerification, refreshProfile } = useAuth();
+  // `refreshProfile` reloads the same User object in place, so re-render to read
+  // its new `emailVerified` (the builder form unlocks a partner send on it).
+  const [, rereadUser] = useReducer((n: number) => n + 1, 0);
+  const checkEmailVerification = useCallback(async () => {
+    await refreshProfile();
+    rereadUser();
+    return Boolean(user?.emailVerified);
+  }, [refreshProfile, user]);
+  // One verifier for the session; only built when the phone check is on.
+  const phoneVerifier = useMemo(
+    () => (isPartnerPhoneVerificationEnabled() ? createFirebasePhoneVerifier(PHONE_RECAPTCHA_CONTAINER_ID) : undefined),
+    [],
+  );
   const activeCheckoutUser = checkoutUser ?? user;
   const {
     parcel: liveParcel,
@@ -1119,6 +1143,13 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
   }
 
   const builderMatches = useBuilderMatches(Boolean(user), activeParcel, builderLeadOpen);
+  // The same check the connect form makes, so the Builders step never closes
+  // a door the form would open.
+  const builderPartner = availablePartnerNetwork({
+    parcel: activeParcel,
+    parcelState: connectionArea(activeParcel)?.state ?? "",
+    result,
+  });
   // Kept here, not in the form, so closing it or leaving the step loses nothing.
   const [builderLeadDraft, setBuilderLeadDraft] = useState<BuilderLeadDraft | null>(null);
   // Builders counts as done only once a request is sent, never for a visit.
@@ -1140,9 +1171,37 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
     setBuilderLeadOpen(false);
   }
 
-  async function handleBuilderLeadSubmit(input: BuilderLeadSubmitInput) {
+  async function handleBuilderLeadSubmit(
+    input: BuilderLeadSubmitInput,
+  ): Promise<BuilderLeadSubmitResult> {
     if (!user) {
       throw new Error("Sign in before connecting with builders.");
+    }
+
+    if (input.network !== "lotfoundry") {
+      const partner = PARTNER_NETWORKS[input.network];
+      const referral = await submitPartnerReferral({
+        partnerId: partner.id,
+        handoff: buildPartnerReferralHandoff(input.contact, input.snapshot, input.smsConsent),
+        phoneProof: input.phoneProof,
+      });
+      setBuilderLeadDraft(null);
+      // A resubmit returns the existing referral; it isn't a new one.
+      if (!referral.duplicate) {
+        const summary = summarizeFeasibility(activeParcel, result, config, result.placement);
+        trackPartnerReferralSubmitted({
+          partner_id: partner.id,
+          feasibility_status: mapFeasibilityVerdict(summary.verdict),
+          adu_sqft_bucket: getAduSqftBucket(config.footprint),
+          state_code: extractStateCode({ state: input.snapshot.parcelState, city: input.snapshot.parcelCity }),
+        });
+      }
+      return {
+        partnerName: partner.name,
+        referralId: referral.referralId,
+        status: referral.status,
+        duplicate: referral.duplicate,
+      };
     }
 
     const builders = await fetchActiveBuilders();
@@ -1480,6 +1539,10 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
           onClose={closeBuilderLead}
           onSubmit={handleBuilderLeadSubmit}
           onRequestSignIn={() => openSignup("builder_connect")}
+          accountEmail={user?.emailVerified ? user.email : null}
+          onSendVerification={sendVerification}
+          onCheckVerification={checkEmailVerification}
+          phoneVerifier={phoneVerifier}
         />
       ) : (
         <BuildersPanel
@@ -1489,6 +1552,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
           feasibilityStatus={feasibilityStatus}
           onConnect={() => setBuilderLeadOpen(true)}
           connectRef={connectTriggerRef}
+          partnerName={builderPartner?.name}
         />
       );
     } else {
@@ -1833,6 +1897,10 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
               onClose={closeBuilderLead}
               onSubmit={handleBuilderLeadSubmit}
               onRequestSignIn={() => openSignup("builder_connect")}
+              accountEmail={user?.emailVerified ? user.email : null}
+              onSendVerification={sendVerification}
+              onCheckVerification={checkEmailVerification}
+              phoneVerifier={phoneVerifier}
             />
           </div>
         ) : (
@@ -1844,6 +1912,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
               feasibilityStatus={feasibilityStatus}
               onConnect={() => setBuilderLeadOpen(true)}
               connectRef={connectTriggerRef}
+              partnerName={builderPartner?.name}
             />
           </div>
         )}
