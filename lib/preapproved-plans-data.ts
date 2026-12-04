@@ -20,8 +20,8 @@ export const preapprovedPrograms: readonly PreapprovedProgram[] = [
     "state": "CA",
     "authority": "city",
     "status": "verified",
-    "sourceUrl": "https://www.chulavistaca.gov/departments/development-services/permit-information/city-permits/accessory-dwelling-units",
-    "catalogUrl": "https://www.chulavistaca.gov/departments/development-services/permit-information/city-permits/accessory-dwelling-units",
+    "sourceUrl": "https://www.chulavistaca.gov/287/Accessory-Dwelling-Units-ADU",
+    "catalogUrl": "https://www.chulavistaca.gov/287/Accessory-Dwelling-Units-ADU",
     "verifiedAt": "2026-11-05",
     "reviewedAt": "2026-11-05",
     "notes": "The City's standard ADU plans, from 498 to 1,199 sq ft, are reviewed in 14 business days instead of 21, with about $1,000 less in plan review fees. Using one requires a contract with its designer. Individual plans are not listed here yet; use the City's page."
@@ -218,7 +218,7 @@ export const preapprovedPrograms: readonly PreapprovedProgram[] = [
     "state": "CA",
     "authority": "city",
     "status": "needs-verification",
-    "sourceUrl": "https://www.cityofvista.com/",
+    "sourceUrl": "https://www.vista.gov/",
     "reviewedAt": "2026-11-06",
     "notes": "Individual plans and current program availability need verification. Check with the permitting authority; an empty catalog does not mean no program exists."
   },

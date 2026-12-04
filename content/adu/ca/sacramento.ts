@@ -130,7 +130,7 @@ export const sacramento: JurisdictionContent = {
   ],
   permitPortal: {
     label: "City of Sacramento ADU Resource Center",
-    url: "https://adu.cityofsacramento.org/plan/step-1.html",
+    url: "https://adu.cityofsacramento.org/plan/step-1",
   },
   faqs: [
     {
@@ -187,23 +187,23 @@ export const sacramento: JurisdictionContent = {
     },
     {
       label: "City of Sacramento ADU Resource Center — Step 1: Is an ADU allowed on my property?",
-      url: "https://adu.cityofsacramento.org/plan/step-1.html",
+      url: "https://adu.cityofsacramento.org/plan/step-1",
     },
     {
       label: "City of Sacramento ADU Resource Center — Step 4: Costs and permit fees",
-      url: "https://adu.cityofsacramento.org/design/step-4.html",
+      url: "https://adu.cityofsacramento.org/design/step-4",
     },
     {
       label: "City of Sacramento ADU Resource Center — Step 5: Application submittal and review times",
-      url: "https://adu.cityofsacramento.org/design/step-5-application-submittal.html",
+      url: "https://adu.cityofsacramento.org/design/step-5-application-submittal",
     },
     {
       label: "City of Sacramento Shelf Ready ADU Plans",
-      url: "https://adu.cityofsacramento.org/Shelf-ready-plans.html",
+      url: "https://adu.cityofsacramento.org/Shelf-ready-plans",
     },
     {
       label: "City of Sacramento ADU Resource Center — Utilities and stormwater",
-      url: "https://adu.cityofsacramento.org/design/step-3/additional-considerations.html",
+      url: "https://adu.cityofsacramento.org/design/step-3/additional-considerations",
     },
     {
       label: "City of Sacramento — Parking revisions (2040 General Plan ended parking minimums)",
