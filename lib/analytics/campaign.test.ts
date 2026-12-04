@@ -31,6 +31,13 @@ describe("approved campaign labels", () => {
   });
 
   it.each([
+    ["utm_source=linkedin&utm_medium=organic_social&utm_campaign=sd_permits_20261205", "sd_permits_20261205"],
+    ["utm_source=facebook&utm_medium=organic_social&utm_campaign=sample_certificate_20261210", "sample_certificate_20261210"],
+  ])("maps the December social campaign labels: %s", (query, name) => {
+    expect(approvedCampaign(query)).toMatchObject({ campaign_medium: "organic_social", campaign_name: name });
+  });
+
+  it.each([
     ["utm_source=agent_smith-elm&utm_medium=referral&utm_campaign=sd_agent_pilot_202611", "agent_referral"],
     ["utm_source=some_builder&utm_medium=referral&utm_campaign=organic_sd_builder_202610", "builder_referral"],
   ])("replaces a per-partner source with a generic label: %s", (query, source) => {
