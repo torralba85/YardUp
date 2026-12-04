@@ -305,4 +305,17 @@ describe("A LOT MORE shared design contract", () => {
     expect(report).toContain(".ledger tr.balance td.amt { color: var(--ink); }");
     expect(report).not.toMatch(/Cormorant|Libre Franklin|IBM Plex Mono/);
   });
+
+  it("keeps the landing hero address input at 16px on phones after the cinematic 15px rule", () => {
+    const landingCss = readFileSync(
+      resolve(root, "components/landing/lot-more/LotMoreLanding.module.css"),
+      "utf8",
+    );
+    const desktopRule = landingCss.indexOf(".hero .inputRow input {\n  color: var(--chalk);\n  font-size: 15px;");
+    const desktopRuleCrlf = landingCss.indexOf(".hero .inputRow input {\r\n  color: var(--chalk);\r\n  font-size: 15px;");
+    const desktopIndex = Math.max(desktopRule, desktopRuleCrlf);
+    expect(desktopIndex).toBeGreaterThan(-1);
+    const afterDesktop = landingCss.slice(desktopIndex);
+    expect(afterDesktop).toMatch(/@media\s*\(max-width:\s*480px\)\s*\{\s*\.hero\s+\.inputRow\s+input\s*\{\s*font-size:\s*16px;/);
+  });
 });

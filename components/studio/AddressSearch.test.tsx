@@ -342,4 +342,18 @@ describe("AddressSearch", () => {
     await user.clear(input);
     expect(onQueryChange).toHaveBeenLastCalledWith("");
   });
+
+  it("uses 16px mobile text to prevent iOS Safari zoom and renders a wired empty-submit alert", async () => {
+    const user = userEvent.setup();
+    render(<AddressSearch onSelect={vi.fn()} onSubmitText={vi.fn()} showPrivacyNote />);
+
+    const input = screen.getByLabelText("Search property address");
+    expect(input).toHaveClass("text-base", "sm:text-sm");
+
+    await user.click(screen.getByRole("button", { name: /search/i }));
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveAttribute("id", "address-search-error");
+    expect(input).toHaveAttribute("aria-describedby", "address-search-error");
+    expect(input).toHaveFocus();
+  });
 });

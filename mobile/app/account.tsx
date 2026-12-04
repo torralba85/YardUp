@@ -1,7 +1,7 @@
 import { Redirect, router } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "../components/Button";
 import { useAuth } from "../lib/auth/AuthProvider";
 import { authErrorMessage } from "../lib/auth/auth-errors";
@@ -11,6 +11,7 @@ import { THEME } from "../lib/theme";
 const surface = THEME.surfaces.chalk;
 
 export default function Account() {
+  const insets = useSafeAreaInsets();
   const { status, user, profile, logout, deleteAccount } = useAuth();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [pending, setPending] = useState<"logout" | "delete" | null>(null);
@@ -34,9 +35,29 @@ export default function Account() {
   const name = profile?.displayName ?? user?.displayName ?? null;
   const email = profile?.email || user?.email || "";
 
+  const handleBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/");
+  };
+
   return (
-    <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: THEME.spacing.section + insets.bottom },
+        ]}
+      >
+        <View style={styles.navBar}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            onPress={handleBack}
+            style={({ pressed }) => [styles.navButton, pressed && styles.navButtonPressed]}
+          >
+            <Text style={styles.navButtonText}>← Back</Text>
+          </Pressable>
+        </View>
         <Text style={styles.kicker}>Account</Text>
         <Text accessibilityRole="header" style={styles.title}>
           {name ?? "Your account"}
@@ -100,6 +121,28 @@ const styles = StyleSheet.create({
   content: {
     padding: THEME.spacing.lg,
     gap: THEME.spacing.sm,
+  },
+  navBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: THEME.spacing.sm,
+  },
+  navButton: {
+    minHeight: THEME.minTouchTargetDp,
+    justifyContent: "center",
+    paddingHorizontal: THEME.spacing.md,
+    borderWidth: 1,
+    borderColor: surface.muted,
+    borderRadius: THEME.radii.control,
+    backgroundColor: surface.ground,
+  },
+  navButtonPressed: {
+    backgroundColor: surface.surface,
+  },
+  navButtonText: {
+    ...THEME.typography.body,
+    fontWeight: "600",
+    color: surface.ink,
   },
   kicker: {
     ...THEME.typography.label,

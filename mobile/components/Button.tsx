@@ -47,7 +47,7 @@ export function Button({
           borderColor: chalk.accentEdge,
         },
         variant === "secondary" && {
-          backgroundColor: pressed ? chalk.line : chalk.ground,
+          backgroundColor: pressed ? chalk.surface : chalk.ground,
           borderColor: chalk.muted,
         },
         variant === "destructive" && {
@@ -58,17 +58,16 @@ export function Button({
         style,
       ]}
     >
-      {loading ? (
-        <ActivityIndicator color={textColor} />
-      ) : (
-        <Text style={[styles.label, { color: textColor }]}>{label}</Text>
-      )}
+      {loading ? <ActivityIndicator size="small" color={textColor} /> : null}
+      <Text style={[styles.label, { color: textColor }]}>{label}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
+    flexDirection: "row",
+    gap: THEME.spacing.sm,
     minHeight: THEME.minTouchTargetDp,
     borderWidth: 1,
     borderRadius: THEME.radii.control,

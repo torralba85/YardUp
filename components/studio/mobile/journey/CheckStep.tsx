@@ -151,8 +151,9 @@ export default function CheckStep({
 
         <div className="mt-5 space-y-2">
           {conflict ? (
-            <p role="alert" className="border-l-2 border-status-blocked pl-3 text-sm leading-5 text-status-blocked">
-              <strong>Current layout conflict.</strong> {conflict}
+            <p role="alert" className="flex items-start gap-2 border-l-2 border-status-blocked pl-3 text-sm leading-5 text-status-blocked">
+              <XCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span><strong>Current layout conflict.</strong> {conflict}</span>
             </p>
           ) : fits ? (
             <p className="flex items-start gap-2 text-sm leading-5 text-lot-ink">
@@ -161,8 +162,9 @@ export default function CheckStep({
             </p>
           ) : null}
           {result.heightReviewRequired && (
-            <p role="alert" className="text-sm leading-5 text-status-review">
-              Modeled roof height needs confirmation against local limits. Lower the design or confirm the allowed height.
+            <p role="alert" className="flex items-start gap-2 border-l-2 border-status-review pl-3 text-sm leading-5 text-status-review">
+              <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span>Modeled roof height needs confirmation against local limits. Lower the design or confirm the allowed height.</span>
             </p>
           )}
           <p className="text-xs leading-5 text-lot-stone">Early planning estimates. {caveat} Not permit approval or guaranteed income.</p>
@@ -229,11 +231,11 @@ export default function CheckStep({
         surface="light"
       />
 
-      <div className="mt-5 grid grid-cols-3 gap-px border border-lot-line bg-lot-line">
+      <div className="mt-5 grid grid-cols-1 gap-px border border-lot-line bg-lot-line min-[375px]:grid-cols-3">
         {metrics.map((metric) => (
-          <div key={metric.label} className="bg-lot-chalk px-2.5 py-3">
+          <div key={metric.label} className="min-w-0 bg-lot-chalk px-2.5 py-3">
             <p className="lf-dataprint text-lot-stone">{metric.label}</p>
-            <p className="mt-1 font-display text-lg font-semibold tabular-nums text-lot-ink">
+            <p className="mt-1 whitespace-nowrap font-display text-base font-semibold tabular-nums text-lot-ink min-[400px]:text-lg">
               {metric.value}
             </p>
           </div>

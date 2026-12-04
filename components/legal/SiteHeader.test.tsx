@@ -60,4 +60,22 @@ describe("SiteHeader", () => {
 
     expect(screen.queryByRole("link", { name: "Check my lot" })).toBeNull();
   });
+
+  it("closes the mobile menu when clicking outside and gives mobile links full-width text-base styling", async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <SiteHeader landing />
+        <button type="button">Outside target</button>
+      </div>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    const menu = screen.getByRole("navigation", { name: "Mobile navigation" });
+    const signIn = menu.querySelector('a[href="/login"]');
+    expect(signIn).toHaveClass("w-full", "text-base");
+
+    await user.click(screen.getByRole("button", { name: "Outside target" }));
+    expect(screen.queryByRole("navigation", { name: "Mobile navigation" })).toBeNull();
+  });
 });

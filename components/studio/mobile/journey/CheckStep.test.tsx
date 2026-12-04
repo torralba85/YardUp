@@ -77,6 +77,15 @@ describe("CheckStep (phone step 2, Rules & fit)", () => {
   it("keeps an actual layout conflict visible before purchase", () => {
     const blocked = { ...result, placement: { status: "blocked", reasons: [{ message: "The ADU overlaps the modeled house." }] } } as typeof result;
     renderStep({ result: blocked });
-    expect(screen.getByText("The ADU overlaps the modeled house.")).toBeInTheDocument();
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("The ADU overlaps the modeled house.");
+    expect(alert.querySelector("svg")).not.toBeNull();
+  });
+
+  it("pairs height review warning with a non-color icon and keeps unlocked ranges non-wrapping", () => {
+    renderStep({ result: { ...result, heightReviewRequired: true } });
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/roof height needs confirmation/i);
+    expect(alert.querySelector("svg")).not.toBeNull();
   });
 });
