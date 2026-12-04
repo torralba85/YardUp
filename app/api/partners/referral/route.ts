@@ -25,7 +25,7 @@ const headers = { "Cache-Control": "private, no-store" };
  *
  * The homeowner email is the account's verified email, never the one in the
  * body: the introduction copies it, and the consent record kept against it
- * sits outside the pilot agreement's liability cap (§ 13.3).
+ * sits outside the pilot agreement's liability cap (Section 13.4).
  */
 export async function POST(request: NextRequest) {
   if (!isGreatBuildzReferralEnabled()) {

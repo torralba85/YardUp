@@ -38,8 +38,9 @@ and re-date the version to that day if it has moved.
 - **Contractor-work claims (§ 12.1(b)):** GreatBuildz covers claims against LotFoundry over a matched
   contractor's or designer's work, within the liability cap. LotFoundry notifies GreatBuildz right away when one
   arrives; GreatBuildz handles it, including with the contractor's insurance.
-- **Outside the cap (§ 13.3):** fees, each side's consent records and homeowner communications, and the § 8
-  homeowner-data obligations. Keep the `consent` record complete for that reason.
+- **Liability exceptions (Sections 13.3 and 13.4):** Section 13.3 covers fees owed and fraud, gross negligence or
+  willful misconduct. Section 13.4 excludes the specified homeowner-communications and consent indemnities and
+  Section 8 breaches from the cap.
 - **Pilot:** two months from the coordinated test, no volume cap, then a joint review.
 
 ## What the homeowner sees
@@ -195,11 +196,11 @@ more. Put "Test referral, please don't schedule a consultation" in the message.
 ## Go-live checklist
 
 - [ ] Pilot agreement signed by GreatBuildz Inc. and VeriShare LLC, after counsel review, with the 2-Dec edits
-      (§ 5.2(b) and (c), § 7.3 and Exhibit B item 11, § 12.1(b) under the cap, § 13.3) in the signed copy.
+      (§ 5.2(b) and (c), § 7.3 and Exhibit B item 11, § 12.1(b) under the cap, Sections 13.3 and 13.4) in the signed copy.
 - [ ] Counsel reviews `partnerConsentText`, `partnerSmsConsentText`, `/privacy` Sections 1, 5 and 6 and
       `/terms` Section 7, and the four-year consent-record retention.
-- [ ] GreatBuildz confirms that the two-box consent works for its texting platform (agreement § 9.3), and that
-      it is OK being named in the Studio and on `/privacy` and `/terms`.
+- [x] Jon confirmed on November 30 that GreatBuildz will text only after Box 2 or its own later consent.
+- [ ] Verify Section 10 in the signed copy before naming GreatBuildz in plain text in the Studio and legal pages.
 - [ ] Play Console: submit the Data safety update in `docs/play-declarations.md` (design summary now shared) and
       Publish it on launch day. No new Android build is needed.
 - [ ] W-9 and ACH details for VeriShare LLC to Jon through a secure link, before the first payment.
