@@ -185,6 +185,8 @@ export async function dispatchPartnerReferral(
 export interface CreatePartnerReferralInput extends PartnerReferralRequest {
   /** Result of the server-side Census address county/state re-check, when run. */
   locationCheck?: ReferralLocationCheck;
+  /** When the homeowner confirmed the SMS code for a texts opt-in (ISO 8601), or null. */
+  phoneVerifiedAt?: string | null;
 }
 
 export interface CreatePartnerReferralResult {
@@ -228,6 +230,8 @@ export async function createPartnerReferral(
       smsConsent: request.handoff.smsConsent,
       smsText: request.handoff.smsConsent ? partnerSmsConsentText(partner) : null,
       phone: request.handoff.homeowner.phone,
+      // Set only for a texts opt-in: when an SMS code proved the number was theirs.
+      phoneVerifiedAt: request.phoneVerifiedAt ?? null,
       acceptedAt: FieldValue.serverTimestamp(),
       retainUntil: retainUntil.toISOString(),
     },

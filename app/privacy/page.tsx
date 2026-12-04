@@ -324,7 +324,10 @@ export default function PrivacyPage() {
           . A GreatBuildz project advisor may contact you by phone or email to set up the free
           consultation GreatBuildz offers. GreatBuildz calls or texts you using automated technology
           only if you also check the separate, optional text box, and it shares your project with
-          contractors or architects only after you agree to be matched with them.
+          contractors or architects only after you agree to be matched with them. Before that box
+          counts, we text a one-time code to the number you gave, through Firebase Authentication,
+          to confirm the number is yours; the check isn&rsquo;t added to your LotFoundry account, and
+          we keep only the number and when it was confirmed with your consent record.
         </p>
         <p>
           GreatBuildz reports each referral&rsquo;s status to us by its referral number (introduced,

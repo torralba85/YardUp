@@ -9,8 +9,13 @@ const requireApiAuth = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server/api-auth", () => ({ requireApiAuth }));
 const verifyReferralLocation = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server/partner-referral-location", () => ({ verifyReferralLocation }));
-const currentAccountPhone = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/server/account-phone", () => ({ currentAccountPhone }));
+const verifyPhoneProof = vi.hoisted(() => vi.fn());
+const discardPhoneProofUser = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/server/phone-proof", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/server/phone-proof")>()),
+  verifyPhoneProof,
+  discardPhoneProofUser,
+}));
 
 import { POST } from "./route";
 
@@ -152,9 +157,10 @@ describe("POST /api/partners/referral", () => {
   });
 
   describe("phone verification for text consent", () => {
-    function withSms(phone: string | null, smsConsent: boolean) {
+    function withSms(phone: string | null, smsConsent: boolean, phoneProof?: string) {
       return {
         ...body,
+        ...(phoneProof ? { phoneProof } : {}),
         handoff: {
           ...body.handoff,
           smsConsent,
@@ -162,6 +168,14 @@ describe("POST /api/partners/referral", () => {
         },
       };
     }
+
+    const proof = { uid: "phone-check-1", phone: "+16265550100", verifiedAt: "2026-12-07T18:00:00.000Z" };
+
+    beforeEach(() => {
+      verifyPhoneProof.mockReset();
+      discardPhoneProofUser.mockReset();
+      discardPhoneProofUser.mockResolvedValue(undefined);
+    });
 
     it("drops a texts opt-in while NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION is off, since the number is unproven", async () => {
       vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "");
@@ -172,87 +186,62 @@ describe("POST /api/partners/referral", () => {
       expect(request.handoff.smsConsent).toBe(false);
       // The typed number still goes along for email or a manually dialed call.
       expect(request.handoff.homeowner.phone).toBe("(626) 555-0100");
-      expect(currentAccountPhone).not.toHaveBeenCalled();
+      expect(verifyPhoneProof).not.toHaveBeenCalled();
     });
 
-    it("allows smsConsent when the flag is on and the token phone matches", async () => {
+    it("takes a texts opt-in with a valid proof, records when it was verified, then discards the check's user", async () => {
       vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "true");
-      requireApiAuth.mockResolvedValue({
-        uid: "owner-1",
-        email: "jane@example.com",
-        emailVerified: true,
-        phoneNumber: "+16265550100",
-      });
+      verifyPhoneProof.mockResolvedValue(proof);
 
-      currentAccountPhone.mockResolvedValue("+16265550100");
-      const res = await POST(post(withSms("(626) 555-0100", true)));
+      const res = await POST(post(withSms("(626) 555-0100", true, "proof-token")));
 
       expect(res.status).toBe(200);
-      expect(currentAccountPhone).toHaveBeenCalledWith("owner-1");
+      expect(verifyPhoneProof).toHaveBeenCalledWith("proof-token", "+16265550100");
       expect(createPartnerReferral).toHaveBeenCalledOnce();
+      const [, request] = createPartnerReferral.mock.calls[0];
+      expect(request.handoff.smsConsent).toBe(true);
       // The verified number is what gets stored and sent, not the typed text.
-      expect(createPartnerReferral.mock.calls[0][1].handoff.homeowner.phone).toBe("+16265550100");
+      expect(request.handoff.homeowner.phone).toBe("+16265550100");
+      expect(request.phoneVerifiedAt).toBe("2026-12-07T18:00:00.000Z");
+      // The proof is a credential: it never reaches the ledger.
+      expect(JSON.stringify(request)).not.toContain("proof-token");
+      expect(discardPhoneProofUser).toHaveBeenCalledWith("phone-check-1");
     });
 
-    it("rejects smsConsent with 403 and writes nothing when the token phone is missing or differs", async () => {
+    it("rejects a texts opt-in with 403 and writes nothing when the proof is missing or doesn't check out", async () => {
       vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "true");
 
       const missingRes = await POST(post(withSms("(626) 555-0100", true)));
       expect(missingRes.status).toBe(403);
-      expect(await missingRes.json()).toEqual({
-        error: "Verify your phone number before agreeing to texts.",
-      });
+      expect(await missingRes.json()).toEqual({ error: "Verify your phone number before agreeing to texts." });
+      expect(verifyPhoneProof).not.toHaveBeenCalled();
 
-      requireApiAuth.mockResolvedValue({
-        uid: "owner-1",
-        email: "jane@example.com",
-        emailVerified: true,
-        phoneNumber: "+16265550199",
-      });
-      const mismatchRes = await POST(post(withSms("(626) 555-0100", true)));
-      expect(mismatchRes.status).toBe(403);
-      expect(await mismatchRes.json()).toEqual({
-        error: "Verify your phone number before agreeing to texts.",
-      });
+      verifyPhoneProof.mockResolvedValue(null);
+      const badRes = await POST(post(withSms("(626) 555-0100", true, "someone-elses-token")));
+      expect(badRes.status).toBe(403);
+
       expect(createPartnerReferral).not.toHaveBeenCalled();
+      expect(discardPhoneProofUser).not.toHaveBeenCalled();
     });
 
-    it("rejects a token whose number the account no longer has", async () => {
+    it("keeps the check's user when the referral fails, so a retry can reuse the proof", async () => {
       vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "true");
-      requireApiAuth.mockResolvedValue({
-        uid: "owner-1",
-        email: "jane@example.com",
-        emailVerified: true,
-        phoneNumber: "+16265550100",
-      });
-      currentAccountPhone.mockResolvedValue("+16265550199");
-
-      const res = await POST(post(withSms("(626) 555-0100", true)));
-      expect(res.status).toBe(403);
-      expect(createPartnerReferral).not.toHaveBeenCalled();
-    });
-
-    it("says so, rather than blaming the number, when the account record can't be read", async () => {
-      vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "true");
-      requireApiAuth.mockResolvedValue({
-        uid: "owner-1",
-        email: "jane@example.com",
-        emailVerified: true,
-        phoneNumber: "+16265550100",
-      });
-      currentAccountPhone.mockRejectedValue(Object.assign(new Error("denied"), { code: "auth/insufficient-permission" }));
+      verifyPhoneProof.mockResolvedValue(proof);
+      createPartnerReferral.mockRejectedValue(new Error("firestore down"));
       vi.spyOn(console, "error").mockImplementation(() => {});
 
-      const res = await POST(post(withSms("(626) 555-0100", true)));
-      expect(res.status).toBe(503);
-      expect(createPartnerReferral).not.toHaveBeenCalled();
+      const res = await POST(post(withSms("(626) 555-0100", true, "proof-token")));
+      expect(res.status).toBe(500);
+      expect(discardPhoneProofUser).not.toHaveBeenCalled();
     });
 
-    it("allows requests without smsConsent when the flag is on and no phone is verified", async () => {
+    it("needs no proof when the text box is left unticked", async () => {
       vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "true");
       const res = await POST(post(withSms("(626) 555-0100", false)));
       expect(res.status).toBe(200);
       expect(createPartnerReferral).toHaveBeenCalledOnce();
+      expect(createPartnerReferral.mock.calls[0][1].phoneVerifiedAt).toBeNull();
+      expect(verifyPhoneProof).not.toHaveBeenCalled();
     });
   });
 });

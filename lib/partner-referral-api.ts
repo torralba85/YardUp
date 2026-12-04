@@ -19,6 +19,8 @@ export interface PartnerReferralResponse {
 export async function submitPartnerReferral(input: {
   partnerId: PartnerNetworkId;
   handoff: PartnerReferralHandoff;
+  /** The SMS-check proof for a texts opt-in (see `lib/phone-verification-client.ts`). */
+  phoneProof?: string;
 }): Promise<PartnerReferralResponse> {
   const user = auth.currentUser;
   if (!user) throw new Error("Sign in before connecting with builders.");
@@ -33,6 +35,7 @@ export async function submitPartnerReferral(input: {
       partnerId: input.partnerId,
       consentVersion: PARTNER_REFERRAL_CONSENT_VERSION,
       handoff: input.handoff,
+      ...(input.phoneProof ? { phoneProof: input.phoneProof } : {}),
     }),
   });
   const payload = (await response.json().catch(() => null)) as

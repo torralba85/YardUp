@@ -5,11 +5,16 @@ import {
   validatePartnerReferralRequest,
 } from "@/lib/partner-referrals";
 import { toE164US } from "@/lib/phone-e164";
-import { currentAccountPhone } from "@/lib/server/account-phone";
 import { checkAIRateLimit } from "@/lib/server/ai-rate-limit";
 import { requireApiAuth } from "@/lib/server/api-auth";
 import { verifyReferralLocation } from "@/lib/server/partner-referral-location";
 import { createPartnerReferral } from "@/lib/server/partner-referrals";
+import {
+  discardPhoneProofUser,
+  readPhoneProofToken,
+  verifyPhoneProof,
+  type PhoneProof,
+} from "@/lib/server/phone-proof";
 
 /** Run on the Node.js runtime: the Admin SDK is not Edge-compatible. */
 export const runtime = "nodejs";
@@ -64,29 +69,21 @@ export async function POST(request: NextRequest) {
   // neither the consent record nor the introduction claims it.
   const smsConsent = isPartnerPhoneVerificationEnabled() && handoff.smsConsent;
 
+  let phoneProof: PhoneProof | null = null;
   if (smsConsent) {
-    const normalizedPhone = handoff.homeowner.phone
-      ? toE164US(handoff.homeowner.phone)
-      : null;
-    const unverified = NextResponse.json(
-      { error: "Verify your phone number before agreeing to texts." },
-      { status: 403, headers },
-    );
-    if (!normalizedPhone || auth.phoneNumber !== normalizedPhone) return unverified;
-    // The token can predate a change of number; the account record can't.
-    let accountPhone: string | null;
-    try {
-      accountPhone = await currentAccountPhone(auth.uid);
-    } catch (err) {
-      console.error("[partners/referral] could not read the account phone for uid", auth.uid, err);
+    // The proof is a phone-only session's ID token, sent beside the request and
+    // never stored: it shows the homeowner entered an SMS code sent to this number.
+    const normalizedPhone = handoff.homeowner.phone ? toE164US(handoff.homeowner.phone) : null;
+    const token = readPhoneProofToken(body);
+    phoneProof = normalizedPhone && token ? await verifyPhoneProof(token, normalizedPhone) : null;
+    if (!phoneProof) {
       return NextResponse.json(
-        { error: "We couldn't confirm your phone number right now. Please try again." },
-        { status: 503, headers },
+        { error: "Verify your phone number before agreeing to texts." },
+        { status: 403, headers },
       );
     }
-    if (accountPhone !== normalizedPhone) return unverified;
     // Store and send the number that was verified, not the typed text.
-    homeownerPhone = normalizedPhone;
+    homeownerPhone = phoneProof.phone;
   }
 
   const locationCheck = await verifyReferralLocation({
@@ -112,7 +109,10 @@ export async function POST(request: NextRequest) {
         homeowner: { ...handoff.homeowner, email: auth.email, phone: homeownerPhone },
       },
       locationCheck,
+      phoneVerifiedAt: phoneProof?.verifiedAt ?? null,
     });
+    // The throwaway phone-only user has done its job; the ledger keeps the proof's time.
+    if (phoneProof) await discardPhoneProofUser(phoneProof.uid);
     return NextResponse.json(referral, { headers });
   } catch (err) {
     console.error("[partners/referral] failed for uid", auth.uid, err);

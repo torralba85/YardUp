@@ -202,18 +202,19 @@ describe("createPartnerReferral", () => {
       delivery: { channel: "email", outcome: "sent", resendId: "email-1" },
     });
     expect((record.consent as { text: string }).text).toMatch(/GreatBuildz/);
-    expect(record.consent).toMatchObject({ smsConsent: false, smsText: null, phone: null });
+    expect(record.consent).toMatchObject({ smsConsent: false, smsText: null, phone: null, phoneVerifiedAt: null });
   });
 
-  it("keeps a four-year consent record naming the boxes and the number they covered", async () => {
-    const optedIn = { ...handoff, homeowner: { ...handoff.homeowner, phone: "626-555-0100" }, smsConsent: true };
-    await createPartnerReferral("owner-1", { ...request, handoff: optedIn });
+  it("keeps a four-year consent record naming the boxes, the number they covered and when it was verified", async () => {
+    const optedIn = { ...handoff, homeowner: { ...handoff.homeowner, phone: "+16265550100" }, smsConsent: true };
+    await createPartnerReferral("owner-1", { ...request, handoff: optedIn, phoneVerifiedAt: "2026-12-07T18:00:00.000Z" });
     const [record] = Array.from(store.docs.values());
     const consent = record.consent as Record<string, unknown>;
     expect(consent).toMatchObject({
       smsConsent: true,
       smsText: expect.stringContaining("GreatBuildz Inc. may also call and text me"),
-      phone: "626-555-0100",
+      phone: "+16265550100",
+      phoneVerifiedAt: "2026-12-07T18:00:00.000Z",
     });
     const years = (Date.parse(consent.retainUntil as string) - Date.now()) / (365.25 * 24 * 3600 * 1000);
     expect(years).toBeGreaterThan(3.99);

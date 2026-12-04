@@ -85,8 +85,8 @@ shared Firestore-backed limiter, 404 while the flag is off):
    $100K minimum (`validatePartnerReferralRequest`). The homeowner email sent on is the account's verified
    email, never the one in the request body; the Studio shows it read-only, and an unverified account can send
    itself a verification email from the form. The property's county is re-checked against the Census
-   geocoder (a mismatch is refused with 422), and with phone verification on, text consent needs the account's
-   SMS-verified number (403 otherwise). See Known limitations.
+   geocoder (a mismatch is refused with 422), and with phone verification on, text consent needs a fresh
+   phone-check proof for exactly that number (403 otherwise). See Known limitations.
 2. Creates the ledger row **before** anything leaves LotFoundry, with the consent text and version accepted.
    Two submits racing for the same row resolve to one referral; the second gets the duplicate answer.
 3. Emails the introduction through Resend from `support@lotfoundry.net`:
@@ -135,7 +135,7 @@ The doc id is a hash of uid, partner and address, so it cannot be guessed and do
 | `ownerUid` | Homeowner account. Removed on account deletion. |
 | `status` | See lifecycle below. |
 | `handoff` | Exactly what was sent. Removed on account deletion. |
-| `consent` | `{ version, text, smsConsent, smsText, phone, acceptedAt, retainUntil }`. Kept after account deletion until `retainUntil` (four years, agreement § 9.4). |
+| `consent` | `{ version, text, smsConsent, smsText, phone, phoneVerifiedAt, acceptedAt, retainUntil }` (`phoneVerifiedAt` only for a texts opt-in). Kept after account deletion until `retainUntil` (four years, agreement § 9.4). |
 | `delivery` | `{ channel: "email", outcome, resendId?, error?, attemptedAt }` |
 | `attribution` | `{ source, state, county, aduSqft }`. Kept for fee reconciliation. |
 | `history` | `[{ status, at, note? }]`, append-only. |
@@ -226,13 +226,13 @@ more. Put "Test referral, please don't schedule a consultation" in the message.
       re-merge master first if another legal version landed in the meantime. The bump asks signed-in users to
       accept again. Rules and app deploy together.
 - [ ] Dry run, then the coordinated test, as above.
-- [ ] Optional, before turning on phone verification: **decide on the sign-in side effect first** (Known
-      limitations, "Verifying a phone also lets it sign in"). Then enable the Phone sign-in provider in Firebase
-      Authentication, limit SMS regions to the United States, add `lotfoundry.net` to its authorized domains,
-      and test a code on the dry-run deployment. The `api` function's service account needs
-      `firebaseauth.users.get` (its custom `accountSelfDeletion` role has only `users.delete`); without it the route
-      answers 503 to every text-consent referral. Then set the repository variable
-      `NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION=true` and redeploy. Each code is a billed SMS.
+- [x] Firebase console (2026-12-04): SMS region policy set to **Allow: United States** only, then the **Phone**
+      sign-in provider enabled; `lotfoundry.net`, `www` and `auth` were already authorized domains. Base quota is
+      1,000 verification texts a day; each code is a billed SMS.
+- [ ] Set the repository variable `NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION=true` so the launch build offers the
+      text box with the code check, then test a code on the dry-run deployment. No IAM change is needed: the route
+      checks the proof against Google's public keys and deletes the throwaway user with the `firebaseauth.users.delete`
+      permission the `api` service account already has.
 - [ ] Optional, for the automatic consent purge: enable the Cloud Scheduler API on `yardup-2026`, then set the
       repository variable `ENABLE_PARTNER_CONSENT_PURGE=true` and redeploy (CI then deploys
       `purgeExpiredPartnerConsent` too). Until then, run
@@ -255,19 +255,21 @@ removes its Cloud Scheduler job), then check the job is gone under Cloud Schedul
   address Census can't place still gets through; the ledger shows which ones did. The $100K build band still comes
   from the Studio: it depends on cost assumptions the homeowner can change, which the server never sees.
   GreatBuildz can decline an under-minimum lead.
-- **No texts opt-in until phone verification is on.** With `NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION=true`, ticking
-  the text box asks for an SMS code, and the route requires both the ID token's number and the account's current
-  number to match. With the flag off (the launch default) the text box isn't offered and the route forces
+- **No texts opt-in without a proven number.** With `NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION=true`, ticking the
+  text box asks for an SMS code. The code is checked by signing in to a separate, in-memory Firebase app
+  (`getPhoneProofAuth`), so the number never touches the homeowner's LotFoundry account. That session's ID
+  token is the proof: the route accepts it only when it is a phone-only sign-in, for exactly that number, at most
+  30 minutes old (`lib/server/phone-proof.ts`). It stores the verified number and `consent.phoneVerifiedAt`
+  (never the token), then deletes the throwaway phone-only user. With the flag off the text box isn't offered and the route forces
   `smsConsent` to false, so no consent record or introduction can claim a texts opt-in for a number nobody
   proved (TCPA exposure for both companies, uncapped under agreement Section 13.4). The typed number still goes
   along for email follow-up or a manually dialed call, marked "not verified"; GreatBuildz confirms it on first
-  contact. Turning the flag on later also needs a note to Jon (agreement Section 9.1(b)).
-- **Verifying a phone also lets it sign in.** The check links the number to the LotFoundry account through
-  Firebase Phone Auth, which makes it a sign-in method once the Phone provider is on. If a carrier later gives
-  that number to someone else, they could sign in to the homeowner's account by SMS. Before turning the flag
-  on, pick one: block phone sign-ins with an Identity Platform `beforeSignIn` blocking function (needs the
-  Identity Platform upgrade), or replace the check with a referral-only SMS code from a separate provider (new
-  vendor and cost). Leaving the flag off has neither risk.
+  contact.
+- **Phone-only users from abandoned checks.** A homeowner who confirms a code but never sends leaves a
+  phone-only Firebase user holding no LotFoundry data (a used proof's user is deleted; a failed send keeps it so a
+  retry can reuse the proof). With the Phone provider on, anyone can also create such a user through the Auth
+  API, as anyone can already create an email account; the referral route still requires a verified email, so a
+  phone-only session can't send an introduction. The US-only SMS region policy and App Check limit SMS abuse.
 - **Consent purge needs switching on.** `functions/partner-consent-purge.js` removes the `consent` block after
   `retainUntil` and stamps `consentPurgedAt`. The daily job registers only with `ENABLE_PARTNER_CONSENT_PURGE=true`;
   otherwise use the ops script above. While the account exists, its `handoff` (including the phone and the

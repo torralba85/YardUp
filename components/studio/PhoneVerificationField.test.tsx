@@ -11,9 +11,11 @@ function createFakeVerifier(overrides: Partial<PhoneVerifier> = {}) {
   const sendCode = vi.fn<PhoneVerifier["sendCode"]>().mockResolvedValue({ alreadyVerified: false });
   const confirmCode = vi.fn<PhoneVerifier["confirmCode"]>().mockResolvedValue("+14155550123");
   const reset = vi.fn<PhoneVerifier["reset"]>();
+  const proofFor = vi.fn<PhoneVerifier["proofFor"]>().mockReturnValue(null);
   const verifier: PhoneVerifier = {
     sendCode,
     confirmCode,
+    proofFor,
     reset,
     ...overrides,
   };
@@ -233,7 +235,7 @@ describe("PhoneVerificationField", () => {
     });
   });
 
-  it("treats a number already on the account as verified, without a code step", async () => {
+  it("treats a number already proven on this page as verified, without a code step", async () => {
     const user = userEvent.setup();
     const { verifier, confirmCode } = createFakeVerifier({
       sendCode: vi.fn<PhoneVerifier["sendCode"]>().mockResolvedValue({ alreadyVerified: true }),

@@ -115,7 +115,7 @@ export function PhoneVerificationField({
       if (requestIdRef.current !== requestId) return;
       setBusy(null);
       if (alreadyVerified) {
-        // The account already has this number: no text was sent.
+        // This page already proved this number: no text was sent.
         setStep("idle");
         setSentForPhone(null);
         setStatus({ forPhone: normalizedPhone, message: "Number verified." });

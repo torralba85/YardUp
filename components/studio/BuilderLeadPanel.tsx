@@ -39,6 +39,8 @@ export interface BuilderLeadSubmitInput {
   network: BuilderNetworkChoice;
   /** The homeowner checked the optional partner text box (partner sends only). */
   smsConsent: boolean;
+  /** Proof that an SMS code reached the number, sent with a texts opt-in. */
+  phoneProof?: string;
 }
 
 /** What the submit handler reports back, per network. */
@@ -129,7 +131,6 @@ export default function BuilderLeadPanel({
   accountEmail = null,
   onSendVerification,
   onCheckVerification,
-  accountPhone = null,
   phoneVerifier,
 }: {
   open: boolean;
@@ -159,11 +160,9 @@ export default function BuilderLeadPanel({
    * updates. Resolves true when the email is now verified.
    */
   onCheckVerification?: () => Promise<boolean>;
-  /** The account's SMS-verified phone in E.164, or null. */
-  accountPhone?: string | null;
   /**
    * Verifies a phone by SMS code. With partner phone verification on, the text
-   * box counts only for a number verified this way.
+   * box counts only for a number verified this way, and the send carries its proof.
    */
   phoneVerifier?: PhoneVerifier;
 }) {
@@ -231,7 +230,7 @@ export default function BuilderLeadPanel({
   const smsConsent = smsOffered && smsConsentFor === activeNetwork;
   // Texts need a number proven to be the homeowner's (behind its own flag).
   const phoneCheck = smsConsent && signedIn && isPartnerPhoneVerificationEnabled() && phoneVerifier !== undefined;
-  const verifiedPhone = verifiedHere ?? accountPhone;
+  const verifiedPhone = verifiedHere;
   const phoneVerified = toE164US(draft.phone) !== null && toE164US(draft.phone) === verifiedPhone;
   // A partner introduction goes to the verified account email, not a typed one.
   const partnerEmail = toPartner && signedIn ? accountEmail : null;
@@ -319,6 +318,16 @@ export default function BuilderLeadPanel({
       });
       return;
     }
+    // The server only takes a texts opt-in with a fresh proof for this number.
+    const phoneProof = smsConsent && verifiedPhone ? phoneVerifier?.proofFor(verifiedPhone) ?? null : null;
+    if (phoneCheck && !phoneProof) {
+      setVerifiedHere(null);
+      setError({
+        field: null,
+        message: "Your phone check has expired. Text yourself a new code, or untick the text box.",
+      });
+      return;
+    }
     startTransition(async () => {
       try {
         const submitted = await onSubmit({
@@ -326,6 +335,7 @@ export default function BuilderLeadPanel({
           snapshot,
           network: activeNetwork,
           smsConsent,
+          ...(phoneProof ? { phoneProof } : {}),
         });
         if ("referralId" in submitted) {
           setSuccess(partnerOutcomeMessage(submitted));

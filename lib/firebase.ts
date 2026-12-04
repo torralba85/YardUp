@@ -1,10 +1,10 @@
-import { initializeApp } from "firebase/app";
+import { getApps, initializeApp } from "firebase/app";
 import {
   initializeAppCheck,
   ReCaptchaEnterpriseProvider,
   type AppCheck,
 } from "firebase/app-check";
-import { getAuth } from "firebase/auth";
+import { getAuth, inMemoryPersistence, initializeAuth, type Auth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getAI, GoogleAIBackend } from "firebase/ai";
 
@@ -118,6 +118,43 @@ export function getClientAppCheck(): AppCheck | undefined {
 
 /** The Firebase Authentication instance for the client app. */
 export const auth = getAuth(app);
+
+const PHONE_PROOF_APP_NAME = "partner-phone-proof";
+
+type PhoneProofGlobal = typeof globalThis & { __lotFoundryPhoneProofAuth?: Auth };
+
+/**
+ * A second Firebase app whose Auth session lives only in memory, used to prove
+ * that a homeowner controls a phone number before partner text consent counts.
+ *
+ * Signing in here with an SMS code never touches the homeowner's LotFoundry
+ * account, so the number never becomes a way into that account (a carrier can
+ * reassign a number). The referral route checks the phone-only session's ID
+ * token and then deletes that throwaway user. It gets its own App Check
+ * instance because Identity Toolkit enforces App Check.
+ */
+export function getPhoneProofAuth(): Auth {
+  const proofGlobal = globalThis as PhoneProofGlobal;
+  if (proofGlobal.__lotFoundryPhoneProofAuth) return proofGlobal.__lotFoundryPhoneProofAuth;
+
+  const existing = getApps().find((candidate) => candidate.name === PHONE_PROOF_APP_NAME);
+  const proofApp = existing ?? initializeApp(firebaseConfig, PHONE_PROOF_APP_NAME);
+  if (!existing && typeof window !== "undefined" && process.env.NODE_ENV !== "test") {
+    // Sets the shared debug-token global first on localhost.
+    initAppCheck();
+    try {
+      initializeAppCheck(proofApp, {
+        provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey),
+        isTokenAutoRefreshEnabled: true,
+      });
+    } catch (err) {
+      console.error("[LotFoundry] App Check failed to initialize for phone checks:", err);
+    }
+  }
+  const proofAuth = existing ? getAuth(proofApp) : initializeAuth(proofApp, { persistence: inMemoryPersistence });
+  proofGlobal.__lotFoundryPhoneProofAuth = proofAuth;
+  return proofAuth;
+}
 /** The Firestore database instance for the client app. */
 export const db = getFirestore(app);
 /** Firebase AI Logic handle (Gemini Developer API backend) for client-side AI calls. */

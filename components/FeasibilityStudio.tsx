@@ -1183,6 +1183,7 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
       const referral = await submitPartnerReferral({
         partnerId: partner.id,
         handoff: buildPartnerReferralHandoff(input.contact, input.snapshot, input.smsConsent),
+        phoneProof: input.phoneProof,
       });
       setBuilderLeadDraft(null);
       // A resubmit returns the existing referral; it isn't a new one.
@@ -1541,7 +1542,6 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
           accountEmail={user?.emailVerified ? user.email : null}
           onSendVerification={sendVerification}
           onCheckVerification={checkEmailVerification}
-          accountPhone={user?.phoneNumber ?? null}
           phoneVerifier={phoneVerifier}
         />
       ) : (
@@ -1900,7 +1900,6 @@ function FeasibilityStudioInner({ demoChosen, nativeShell, initialScenario }: { 
               accountEmail={user?.emailVerified ? user.email : null}
               onSendVerification={sendVerification}
               onCheckVerification={checkEmailVerification}
-              accountPhone={user?.phoneNumber ?? null}
               phoneVerifier={phoneVerifier}
             />
           </div>
