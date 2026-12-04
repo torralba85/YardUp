@@ -17,6 +17,7 @@ export * from "../../lib/estimated-parcel";
 export * from "../../lib/feasibility";
 export * from "../../lib/feasibility-disclosure";
 export * from "../../lib/feasibility-verdict";
+export * from "../../lib/fire-hazard";
 export * from "../../lib/geocode-api";
 export * from "../../lib/guest-lookup";
 export * from "../../lib/legal-consent";
@@ -25,12 +26,15 @@ export * from "../../lib/parcel-geometry";
 export * from "../../lib/parcel-terrain";
 export type {
   ExistingBuildingGeometry,
+  FireHazardZone,
   GeoJsonPolygon,
   LiveParcelData,
   ParcelDataQuality,
   ParcelEvidenceField,
   ParcelFireHazard,
+  ParcelPermitAuthority,
 } from "../../lib/parcel-types";
+export { enrichStreetAddress } from "../../lib/server/address-match";
 export * from "../../lib/placement-validation";
 export * from "../../lib/preapproved-plans";
 export * from "../../lib/regulations-data";

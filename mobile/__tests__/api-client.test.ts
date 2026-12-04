@@ -57,6 +57,8 @@ describe("LotFoundryApiClient", () => {
     expect(headers.Authorization).toBeUndefined();
     expect(headers.Origin).toBeUndefined();
     expect(headers.Cookie).toBeUndefined();
+    // The address is in the URL; Android's OkHttp disk cache must not keep it.
+    expect(headers["Cache-Control"]).toBe("no-store");
   });
 
   test("attaches Bearer ID token and google-play platform on purchase verification", async () => {
