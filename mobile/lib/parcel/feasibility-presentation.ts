@@ -4,8 +4,6 @@ import {
   calculateFeasibility,
   discloseFeasibility,
   fireZoneLabel,
-  formatCompactCurrency,
-  formatCurrency,
   parcelConfidence,
   parcelDataNotice,
   parcelFireHazard,
@@ -57,7 +55,6 @@ export interface ParcelFeasibilityViewModel {
   confidence: ReturnType<typeof parcelConfidence>;
   dataNotice: string | null;
   rentRangeLabel: string;
-  costRangeLabel: string;
   rentBasisLabel: string;
   disclosureText: string;
   setbacks: SetbackSummary;
@@ -123,12 +120,15 @@ export function describeFireHazard(parcel: AnyParcel): FireHazardSummary {
         ? "Local Responsibility Area"
         : null;
 
+  // A mapped fire zone adds requirements; it does not block a backyard home, so it is
+  // a review item. Setbacks stay with the shared setback rule (the Setbacks card), not
+  // a blanket figure here that could contradict it.
   if (hazard.zone === "very-high" || hazard.zone === "high") {
     return {
-      status: "blocked",
+      status: "review",
       badge: `${label} fire zone`,
       label: `${label} Fire Hazard Severity Zone`,
-      detail: `${area ? `${area}. ` : ""}Expect fire-resistant exterior materials, defensible space, and 4 ft minimum side/rear setbacks where local fire rules apply.`,
+      detail: `${area ? `${area}. ` : ""}Expect ignition-resistant exterior materials, defensible space and fire access review. Confirm local fire rules with the building department.`,
     };
   }
 
@@ -214,12 +214,18 @@ export function buildParcelFeasibilityViewModel(
   const confidence = parcelConfidence(parcel);
   const rawNotice = parcelDataNotice(parcel);
 
+  // Locked disclosure, as on the web before a Certificate: the rent range only. Build
+  // cost, net income and payback (the "Economics" rows) belong to the Certificate,
+  // which the native app cannot sell until Play Billing lands (Phase 6). Those rows
+  // are "info" status, so dropping them leaves the verdict and readiness unchanged.
   const sanitizedSummary: FeasibilitySummary = {
     ...summary,
-    constraints: summary.constraints.map((item) => ({
-      ...item,
-      detail: sanitizeUserCopy(item.detail),
-    })),
+    constraints: summary.constraints
+      .filter((item) => item.group !== "Economics")
+      .map((item) => ({
+        ...item,
+        detail: sanitizeUserCopy(item.detail),
+      })),
   };
 
   return {
@@ -231,10 +237,7 @@ export function buildParcelFeasibilityViewModel(
     confidence,
     dataNotice: rawNotice ? sanitizeUserCopy(rawNotice) : null,
     rentRangeLabel: disclosure.rentLabel,
-    costRangeLabel: `${formatCompactCurrency(result.costLow)}–${formatCompactCurrency(result.costHigh)}`,
-    rentBasisLabel: sanitizeUserCopy(
-      result.rentBasis || `${formatCurrency(result.monthlyRent)}/mo modeled estimate`,
-    ),
+    rentBasisLabel: sanitizeUserCopy(result.rentBasis || "Modeled estimate"),
     disclosureText:
       "Early planning estimates for a backyard home, not permit approval, a property survey, or guaranteed rental income. Verify parcel lines, setbacks, fire maps, utilities, and fees locally.",
     setbacks: describeSetbacks(parcel, config),

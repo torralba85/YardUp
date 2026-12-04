@@ -57,9 +57,12 @@ describe("describeFireHazard", () => {
         },
       }),
     );
-    expect(high.status).toBe("blocked");
+    // A fire zone adds requirements; it never blocks a backyard home.
+    expect(high.status).toBe("review");
     expect(high.badge).toBe("Very High fire zone");
     expect(high.detail).not.toMatch(/\bCAL FIRE\b/i);
+    // Setbacks come from the shared rule (Setbacks card), never a blanket fire figure.
+    expect(high.detail).not.toMatch(/\d+\s*ft/);
 
     const none = describeFireHazard(
       makeSanDiegoParcel({
@@ -164,6 +167,25 @@ describe("buildParcelFeasibilityViewModel", () => {
       constraints: fireVm.summary.constraints,
     });
     expect(serialized).not.toMatch(/\b(?:ATTOM|Regrid|ArcGIS|CAL FIRE|Realie|Nominatim|HUD)\b/i);
+  });
+
+  test("keeps Certificate-only economics out of the locked view", () => {
+    const vm = buildParcelFeasibilityViewModel(
+      makeSanDiegoParcel(),
+      defaultAduConfig,
+      defaultFinancialAssumptions,
+    );
+    // Same as the web's locked Check step: a rent range only. Build cost, net income
+    // and payback stay with the Certificate.
+    expect(vm.summary.constraints.some((item) => item.group === "Economics")).toBe(false);
+    expect(vm).not.toHaveProperty("costRangeLabel");
+    const shown = JSON.stringify({
+      constraints: vm.summary.constraints,
+      rentBasisLabel: vm.rentBasisLabel,
+      reviewNote: vm.summary.reviewNote,
+    });
+    expect(shown).not.toMatch(/NOI|payback/i);
+    expect(shown).not.toContain(`${vm.result.monthlyRent.toLocaleString("en-US")}/mo`);
   });
 
   test("marks estimated parcels as physically estimated with an explicit data notice", () => {

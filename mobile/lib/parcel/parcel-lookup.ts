@@ -210,13 +210,17 @@ export async function resolveParcelFromAddress(
           : { address: trimmed },
         options.signal,
       );
+      // Only a confirmed match may supply the coordinates. CONFIRM means Places matched a
+      // different house number (100 Oak St -> 102 Oak St); the web never swaps that in
+      // without an explicit "Use standardized" tap, so fall through to geocoding the
+      // user's own text. ADD_SUBPREMISES is the same parcel, missing only a unit.
       if (
         validation.location &&
         Number.isFinite(validation.location.lat) &&
         Number.isFinite(validation.location.lng) &&
-        (validation.deliverable ||
-          validation.action === ValidationAction.ACCEPT ||
-          validation.action === ValidationAction.CONFIRM)
+        validation.deliverable &&
+        (validation.action === ValidationAction.ACCEPT ||
+          validation.action === ValidationAction.ADD_SUBPREMISES)
       ) {
         coords = validation.location;
         formattedAddress = validation.formattedAddress || trimmed;
@@ -231,10 +235,7 @@ export async function resolveParcelFromAddress(
 
   if (!coords) {
     try {
-      geocode = await options.api.geocodeAddress(
-        validation?.standardizedSuggestion || trimmed,
-        options.signal,
-      );
+      geocode = await options.api.geocodeAddress(trimmed, options.signal);
     } catch (err) {
       if (err instanceof ApiClientError && err.code === "ABORTED") {
         throw err;

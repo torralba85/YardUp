@@ -42,7 +42,7 @@ import {
 } from "./parcel-lookup";
 
 export const GUEST_LIMIT_MESSAGE =
-  `You've used your ${GUEST_LOOKUP_LIMIT} free address checks. Sign in with Google for unlimited checks and address autocomplete.`;
+  `You've used your ${GUEST_LOOKUP_LIMIT} free address checks. Sign in with Google to check more addresses and get address autocomplete.`;
 
 export interface LastLookupRequest {
   query: string;
@@ -92,7 +92,8 @@ export interface ParcelProviderProps {
  * - Guests get `GUEST_LOOKUP_LIMIT` (3) real address lookups persisted locally
  *   (count only, never the searched address). Failed lookups never consume a try.
  * - Signing in resets the guest counter so a member who signs out is never stuck.
- * - Generation counters cancel stale in-flight lookups on re-search or auth change.
+ * - Generation counters cancel stale in-flight lookups on re-search, preset pick or clear.
+ *   A guest lookup still in flight when the user signs in never spends a try.
  */
 export function ParcelProvider({
   children,
@@ -120,6 +121,12 @@ export function ParcelProvider({
   const generationRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const lastRequestRef = useRef<LastLookupRequest | null>(null);
+  // Current auth state for lookups that resolve after it changed (see consume below).
+  const signedInRef = useRef(signedIn);
+
+  useEffect(() => {
+    signedInRef.current = signedIn;
+  }, [signedIn]);
 
   useEffect(() => {
     void guestStore.hydrate();
@@ -193,8 +200,9 @@ export function ParcelProvider({
           signal: controller.signal,
         });
         if (generation !== generationRef.current) return false;
-        // Consume a guest try only after the lookup resolves cleanly.
-        if (!signedIn) {
+        // Consume a guest try only after the lookup resolves cleanly, and not if the user
+        // signed in while it was in flight (sign-in has already reset the allowance).
+        if (!signedIn && !signedInRef.current) {
           guestStore.consume();
         }
         setParcel(resolved.parcel);

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "@jest/globals";
 import { buildParcelPlanModel } from "../lib/parcel/plan-geometry";
 import {
+  aduSetbacks,
   buildEstimatedParcel,
   defaultAduConfig,
   footprintOptions,
@@ -85,5 +86,17 @@ describe("buildParcelPlanModel", () => {
       rotationDeg: 0,
     });
     expect(plan.valid).toBe(false);
+  });
+
+  test("draws no setback line when the setbacks leave no buildable area", () => {
+    const base = parcelPresets[0];
+    const side = aduSetbacks(base, defaultAduConfig).side;
+    expect(side).toBeGreaterThan(0);
+    // Side setbacks consume the full width: the envelope collapses to a line.
+    const narrow = { ...base, lotWidth: side * 2 };
+    const plan = buildParcelPlanModel(narrow, defaultAduConfig, { x: 0, z: 0, rotationDeg: 0 });
+    expect(plan.valid).toBe(true);
+    if (!plan.valid) return;
+    expect(plan.envelopePoints).toBeNull();
   });
 });

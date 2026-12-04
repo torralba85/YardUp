@@ -153,7 +153,9 @@ export function ParcelPlan2D({ parcel, config, pose }: ParcelPlan2DProps) {
         ) : (
           <LegendItem swatchColor={chalk.ground} swatchBorder={chalk.muted} label="Existing home unknown" dashed />
         )}
-        <LegendItem swatchColor="transparent" swatchBorder={chalk.muted} label="Setback line" dashed />
+        {plan.envelopePoints ? (
+          <LegendItem swatchColor="transparent" swatchBorder={chalk.muted} label="Setback line" dashed />
+        ) : null}
       </View>
 
       <Text style={styles.caption}>

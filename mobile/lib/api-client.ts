@@ -205,6 +205,10 @@ export class LotFoundryApiClient {
 
     const headers: Record<string, string> = {
       Accept: "application/json",
+      // React Native's Android OkHttp client keeps a disk cache, and the API marks
+      // geocode/parcel answers `private, max-age=3600`. A request-side no-store keeps
+      // searched addresses (in the URL) and their answers off the device.
+      "Cache-Control": "no-store",
     };
     if (token) {
       headers.Authorization = `Bearer ${token}`;

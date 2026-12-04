@@ -109,6 +109,37 @@ describe("resolveParcelFromAddress", () => {
     expect(res.parcel.address).toBe("4200 Clairemont Dr");
   });
 
+  test("never silently swaps in a different house number from a CONFIRM validation", async () => {
+    // The user typed 100 Oak St; Places matched 102 Oak St (house-number mismatch).
+    const api = makeApi({
+      validateAddress: jest.fn(async (): Promise<AddressValidationResult> => ({
+        status: "needs_confirmation",
+        action: ValidationAction.CONFIRM,
+        deliverable: true,
+        formattedAddress: "102 Oak St, San Diego, CA 92117",
+        location: { lat: 32.9, lng: -117.3 },
+        granularity: "PREMISE",
+        components: { streetNumber: "102", route: "Oak St" },
+        missingComponents: [],
+        unconfirmedComponents: ["street_number"],
+        standardizedSuggestion: "102 Oak St, San Diego, CA 92117",
+        message: "Confirm standardized address: 102 Oak St, San Diego, CA 92117",
+        source: "places_new",
+      })),
+    });
+    await resolveParcelFromAddress({
+      api,
+      query: "100 Oak St, San Diego, CA",
+      signedIn: true,
+    });
+
+    // Geocodes the user's own text, not the substituted address, and never uses the
+    // substituted coordinates for the parcel lookup.
+    expect(api.geocodeAddress).toHaveBeenCalledWith("100 Oak St, San Diego, CA", undefined);
+    const parcelCall = (api.lookupParcel as jest.Mock).mock.calls[0][0] as { lat: number };
+    expect(parcelCall.lat).toBe(32.821);
+  });
+
   test("guest lookup skips metered validateAddress and attaches geocode reconciliation warnings", async () => {
     const parcelWithQuality = makeLiveParcel({
       zip: "92111",

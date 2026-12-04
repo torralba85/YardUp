@@ -47,6 +47,9 @@ export function AddressSearchBar({
   const [query, setQuery] = useState(initialValue);
   const [focused, setFocused] = useState(false);
   const [suggestions, setSuggestions] = useState<StructuredAddressPrediction[]>([]);
+  // The text the shown suggestions were fetched for. Rows from an older query are
+  // hidden as soon as the input changes, so a tap can't submit a stale place.
+  const [suggestionsFor, setSuggestionsFor] = useState("");
   const [suggestLoading, setSuggestLoading] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [emptyError, setEmptyError] = useState(false);
@@ -76,6 +79,7 @@ export function AddressSearchBar({
               ? response.predictions
               : response.suggestions.map((text) => ({ text }));
           setSuggestions(items);
+          setSuggestionsFor(trimmed);
           setDropdownOpen(items.length > 0);
         })
         .catch(() => {
@@ -193,7 +197,7 @@ export function AddressSearchBar({
         </Text>
       ) : null}
 
-      {dropdownOpen && suggestions.length > 0 ? (
+      {dropdownOpen && suggestions.length > 0 && suggestionsFor === query.trim() ? (
         <View
           accessibilityRole="list"
           accessibilityLabel="Address suggestions"

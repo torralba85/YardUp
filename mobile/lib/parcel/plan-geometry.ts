@@ -36,9 +36,25 @@ export interface InvalidParcelPlanGeometry {
 
 export type ParcelPlanModel = ParcelPlanGeometry | InvalidParcelPlanGeometry;
 
+/** Polygons under this area (sq ft) are drawn as nothing: e.g. setbacks that consume the lot. */
+const MIN_POLYGON_AREA_SQFT = 1;
+
+function polygonArea(corners: LocalPoint[]): number {
+  let twiceArea = 0;
+  for (let i = 0; i < corners.length; i += 1) {
+    const a = corners[i];
+    const b = corners[(i + 1) % corners.length];
+    twiceArea += a.x * b.z - b.x * a.z;
+  }
+  return Math.abs(twiceArea) / 2;
+}
+
 function pointsToSvgString(corners: LocalPoint[] | null | undefined): string | null {
   if (!corners || corners.length < 3) return null;
   if (corners.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.z))) return null;
+  // A collapsed envelope (20 ft lot, 10 ft side setbacks) comes back as points on one
+  // line; drawing it would label a "Setback line" around no buildable area.
+  if (polygonArea(corners) < MIN_POLYGON_AREA_SQFT) return null;
   return corners.map((p) => `${p.x.toFixed(2)},${p.z.toFixed(2)}`).join(" ");
 }
 

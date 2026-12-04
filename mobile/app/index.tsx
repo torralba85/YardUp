@@ -85,7 +85,7 @@ export default function Home() {
             accessibilityHint={
               signedIn
                 ? "Opens your account settings."
-                : "Sign in with Google for unlimited checks and address autocomplete."
+                : "Sign in with Google to check more addresses and get address autocomplete."
             }
             onPress={() => router.push(signedIn ? "/account" : "/sign-in")}
             style={styles.accountButton}
@@ -119,7 +119,7 @@ export default function Home() {
             title="Sign in to check another address"
             body={
               error ??
-              "Create a free account with Google for unlimited parcel checks and address autocomplete."
+              "Create a free account with Google to check more addresses and get address autocomplete."
             }
             tone="review"
             primaryAction={{

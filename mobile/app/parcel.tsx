@@ -22,10 +22,10 @@ import { THEME } from "../lib/theme";
 
 const surface = THEME.surfaces.chalk;
 
+// "Economics" is Certificate-only and filtered out in the view model.
 const GROUP_ORDER: ConstraintGroup[] = [
   "Zoning & setbacks",
   "Site & utilities",
-  "Economics",
 ];
 
 const RENT_SCENARIOS: { value: RentScenario; label: string }[] = [
@@ -83,8 +83,11 @@ export default function ParcelResultScreen() {
     );
   }
 
+  // `/api/parcel` answers 200 with `source: "fallback"` (typical dimensions) when no
+  // official parcel matched; that is an estimate, not a live parcel record.
+  const unmatchedLot = "source" in parcel && parcel.source === "fallback";
   const modeLabel =
-    parcelMode === "estimated" || isEstimatedParcel(parcel)
+    parcelMode === "estimated" || isEstimatedParcel(parcel) || unmatchedLot
       ? "ESTIMATED PARCEL"
       : parcelMode === "preset" || isPresetParcel(parcel)
         ? "SAMPLE LOT"
@@ -153,11 +156,6 @@ export default function ParcelResultScreen() {
               <Text style={styles.metricLabel}>Est. monthly rent</Text>
               <Text style={styles.metricValue}>{viewModel.rentRangeLabel}</Text>
               <Text style={styles.metricSub}>per month</Text>
-            </View>
-            <View style={styles.metricCell}>
-              <Text style={styles.metricLabel}>Est. build range</Text>
-              <Text style={styles.metricValue}>{viewModel.costRangeLabel}</Text>
-              <Text style={styles.metricSub}>all-in planning range</Text>
             </View>
             <View style={styles.metricCell}>
               <Text style={styles.metricLabel}>Buildable envelope</Text>
@@ -278,10 +276,7 @@ export default function ParcelResultScreen() {
             if (rows.length === 0) return null;
             return (
               <View key={group} style={styles.constraintGroup}>
-                <Text style={styles.groupHeading}>
-                  {group}
-                  {group === "Economics" ? " · if built" : ""}
-                </Text>
+                <Text style={styles.groupHeading}>{group}</Text>
                 {rows.map((item) => (
                   <ConstraintRow key={item.id} item={item} />
                 ))}
@@ -329,7 +324,7 @@ export default function ParcelResultScreen() {
         <View style={styles.footerActions}>
           {!signedIn ? (
             <Button
-              label="Sign in for unlimited lot checks"
+              label="Sign in to check more lots"
               variant="primary"
               onPress={() => router.push("/sign-in")}
             />
