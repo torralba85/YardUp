@@ -3,6 +3,7 @@ const { defineSecret } = require("firebase-functions/params");
 const { onInit } = require("firebase-functions/core");
 const path = require("path");
 const { requestForNext } = require("./request-replay");
+const { aduIndexRedirectLocation } = require("./adu-redirect");
 
 // Stripe keys live in Secret Manager and are injected as process.env.* only in
 // the function they are bound to. Without this binding `process.env.STRIPE_*` is
@@ -123,10 +124,9 @@ const aiFnOpts = {
 // `apiStore`, the rest of /api/** to `api`, and everything else to `app`; all
 // resolve to the same handler and differ only in which secrets are bound.
 exports.app = onRequest(fnOpts, async (req, res) => {
-  // Next normalizes trailing slashes before its configured redirects. Send this
-  // legacy path straight to the hub while retaining the original query string.
-  if (req.path === "/adu/") {
-    return res.set("Location", `/adu/ca${req.url.slice(req.path.length)}`).status(308).end();
+  const redirectLocation = aduIndexRedirectLocation(req);
+  if (redirectLocation) {
+    return res.set("Location", redirectLocation).status(308).end();
   }
 
   const handle = await ready();
