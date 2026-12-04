@@ -133,7 +133,7 @@ export interface PartnerHandoffResult {
  * Email the introduction to the partner's team inbox, copying the partner
  * contacts in `GREATBUILDZ_REFERRAL_CC` and the homeowner. There is no
  * Reply-To, so the partner's reply-all on first contact reaches support@ as
- * well as the homeowner. Never throws: with no Resend key or no intake address
+ * well as the homeowner. Never throws: with no Resend key or missing partner recipients
  * configured, or on a provider error, the referral stays `queued` in the
  * ledger for ops to hand off manually.
  */
@@ -144,8 +144,9 @@ export async function dispatchPartnerReferral(
 ): Promise<PartnerHandoffResult> {
   const apiKey = process.env.RESEND_API_KEY;
   const intake = addressList(process.env.GREATBUILDZ_REFERRAL_EMAIL);
-  if (!apiKey || intake.length === 0) return { delivery: "queued" };
-  const cc = [...addressList(process.env.GREATBUILDZ_REFERRAL_CC), handoff.homeowner.email];
+  const partnerCc = addressList(process.env.GREATBUILDZ_REFERRAL_CC);
+  if (!apiKey || !intake.length || !partnerCc.length) return { delivery: "queued" };
+  const cc = [...partnerCc, handoff.homeowner.email];
 
   const message = renderPartnerReferralEmail(partner, referralId, handoff);
   try {
@@ -279,7 +280,7 @@ async function deliverReferral(
     // the introduction by hand (docs/partners/greatbuildz-referral.md).
     console.error(
       `[partner-referral] ${referralId} queued for manual handoff:`,
-      delivery.error ?? "no email sent; check RESEND_API_KEY and GREATBUILDZ_REFERRAL_EMAIL",
+      delivery.error ?? "no email sent; check RESEND_API_KEY, GREATBUILDZ_REFERRAL_EMAIL and GREATBUILDZ_REFERRAL_CC",
     );
   }
   try {

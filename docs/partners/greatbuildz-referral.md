@@ -1,12 +1,12 @@
 # GreatBuildz referral partnership
 
-**Status:** Built behind a flag. Not live. Launch waits on the signed pilot agreement and the coordinated test.
+**Status:** Proposed rollout Monday, December 7, 2026. Built behind a flag. Launch waits on the signed pilot agreement and the coordinated test.
 **Terms:** the pilot agreement as Jon accepted it by email on 2026-12-02 (summarized below), which builds on
 GreatBuildz's email of 2026-11-09. The signed agreement governs; it sets the consent design (Exhibit A), the
 reporting fields (Exhibit B), the relay times and the consent-record retention described here.
 **Code:** `lib/partner-referrals.ts`, `lib/server/partner-referrals.ts`,
 `app/api/partners/referral/route.ts`, `components/studio/BuilderLeadPanel.tsx`
-**Legal:** `/privacy` Sections 1, 5 and 6 and `/terms` Section 7 name GreatBuildz from version 2026-12-03.
+**Legal:** `/privacy` Sections 1, 5 and 6 and `/terms` Section 7 name GreatBuildz from version 2026-12-07.
 
 Merging this ships the legal version bump and the named clauses even with the flag off, so merge on launch day
 and re-date the version to that day if it has moved.
@@ -91,7 +91,7 @@ shared Firestore-backed limiter, 404 while the flag is off):
    - **No Reply-To**, so the team's reply-all reaches support@ as well as the homeowner and Jon.
    - **Subject:** "Introducing you to GreatBuildz Contractor Matching Service (LFR-XXXXXXXX)".
    - Idempotency key `partner-referral/<referralId>`; `X-Entity-Ref-ID` header.
-4. Records the delivery outcome. Without `RESEND_API_KEY` or `GREATBUILDZ_REFERRAL_EMAIL`, or on a provider
+4. Records the delivery outcome. With a missing Resend key, team inbox or partner Cc, or on a provider
    error, the row stays `queued` and ops sends the same email by hand (same recipients, same subject). Each
    queued referral logs `[partner-referral] LFR-XXXXXXXX queued for manual handoff` at error severity; search
    Cloud Logging for it. The Studio tells the homeowner the request was received, not that it was sent. If the
@@ -210,7 +210,7 @@ more. Put "Test referral, please don't schedule a consultation" in the message.
       `GREATBUILDZ_REFERRAL_CC=jon@greatbuildz.com`. Leave `NEXT_PUBLIC_GREATBUILDZ_REFERRAL` unset until launch.
       Verify the existing runtime `RESEND_API_KEY` binding and sender delivery in the controlled test.
 - [ ] Confirm shared-sheet access and name the operator for queued handoffs and coordinated deletion requests.
-- [ ] Merge on launch day. If that is after 2026-12-03, re-date the legal version to that day in
+- [ ] Merge on launch day. If that differs from 2026-12-07, re-date the legal version to that day in
       `lib/legal-consent.ts`, `firestore.rules` (current and transition rules, plus the previous-version list),
       `firestore.rules.test.ts`, `scripts/firebase-signup-smoke.mjs`, the `/terms` and `/privacy` kickers,
       `app/sitemap.ts`, and the fixtures in `CertificatePanel.test.tsx` and `e2e/stripe-checkout.spec.ts`;

@@ -69,6 +69,7 @@ const request = { partnerId: "greatbuildz" as const, consentVersion: PARTNER_REF
 let consoleError: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
+  vi.stubEnv("GREATBUILDZ_REFERRAL_CC", "jon@partner.example");
   store.docs.clear();
   store.updates = [];
   store.staleReads = 0;
@@ -146,13 +147,19 @@ describe("dispatchPartnerReferral", () => {
     expect(options).toMatchObject({ idempotencyKey: "partner-referral/LFR-1" });
   });
 
-  it("still copies the homeowner when no partner cc is configured", async () => {
+  it("queues an introduction for manual handoff when the partner Cc is missing", async () => {
     vi.stubEnv("RESEND_API_KEY", "re_test");
     vi.stubEnv("GREATBUILDZ_REFERRAL_EMAIL", "team@partner.example");
-    vi.stubEnv("GREATBUILDZ_REFERRAL_CC", "");
+    vi.stubEnv("GREATBUILDZ_REFERRAL_CC", " , ");
     resendMocks.send.mockResolvedValue({ data: { id: "email-2" }, error: null });
-    await dispatchPartnerReferral(GREATBUILDZ, "LFR-2", handoff);
-    expect(resendMocks.send.mock.calls[0][0]).toMatchObject({ cc: ["jane@example.com"] });
+
+    const result = await createPartnerReferral("owner-1", request);
+
+    expect(result.status).toBe("queued");
+    expect(Array.from(store.docs.values())[0]).toMatchObject({
+      referralId: result.referralId, status: "queued", delivery: { outcome: "queued" },
+    });
+    expect(resendMocks.send).not.toHaveBeenCalled();
   });
 
   it("keeps the referral queued when the provider fails", async () => {

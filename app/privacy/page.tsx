@@ -58,7 +58,7 @@ export default function PrivacyPage() {
   return (
     <LegalPageShell
       title="Privacy Policy"
-      kicker="Effective December 3, 2026 · Version 2026-12-03"
+      kicker="Effective December 7, 2026 · Version 2026-12-07"
     >
       <script
         type="application/ld+json"

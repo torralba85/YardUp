@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CURRENT_LEGAL_CONSENT, formatLegalVersionDate, LEGAL_EFFECTIVE_DATE } from "./legal-consent";
+import { CURRENT_LEGAL_CONSENT, formatLegalVersionDate, isValidCurrentLegalConsent, LEGAL_EFFECTIVE_DATE } from "./legal-consent";
 
 /**
  * A legal re-date touches several files that do not import the version. When one is
@@ -12,6 +12,10 @@ const read = (path: string) => readFileSync(resolve(path), "utf8");
 
 describe("legal consent version", () => {
   const { termsVersion, privacyVersion } = CURRENT_LEGAL_CONSENT;
+
+  it("requires fresh acceptance for a receipt from the December 3 pilot rehearsal", () => {
+    expect(isValidCurrentLegalConsent({ termsVersion: "2026-12-03", privacyVersion: "2026-12-03", adultConfirmed: true })).toBe(false);
+  });
 
   it("keeps the Terms and Privacy versions together", () => {
     expect(privacyVersion).toBe(termsVersion);

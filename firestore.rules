@@ -174,12 +174,12 @@ service cloud.firestore {
 
     function isCurrentLegalConsent(consent) {
       return isWellFormedLegalConsent(consent) &&
-        consent.termsVersion == "2026-12-03" &&
-        consent.privacyVersion == "2026-12-03" &&
+        consent.termsVersion == "2026-12-07" &&
+        consent.privacyVersion == "2026-12-07" &&
         consent.acceptedAt == request.time;
     }
 
-    // Pages loaded before the 2026-12-03 release (open tabs,
+    // Pages loaded before the 2026-12-07 release (open tabs,
     // the Android app) still send the previous versions when they register a
     // new account. Accept that receipt only where none exists yet, so a stale
     // page can still sign up during the rollout; LegalReacceptGate then asks
@@ -212,8 +212,8 @@ service cloud.firestore {
           isPreviousLegalConsent(request.resource.data.legalConsent)) ||
         (hasConsent && isCurrentLegalConsent(request.resource.data.legalConsent) &&
           (!hadConsent ||
-            resource.data.legalConsent.termsVersion != "2026-12-03" ||
-            resource.data.legalConsent.privacyVersion != "2026-12-03"));
+            resource.data.legalConsent.termsVersion != "2026-12-07" ||
+            resource.data.legalConsent.privacyVersion != "2026-12-07"));
     }
 
     function isValidUserProfile(userId) {

@@ -176,7 +176,7 @@ describe("validatePartnerReferralRequest", () => {
   });
 
   it("rejects stale consent, unknown partners, bad email, and uncovered counties", () => {
-    expect(validatePartnerReferralRequest({ ...valid(), consentVersion: "old" })).toMatchObject({ ok: false });
+    expect(validatePartnerReferralRequest({ ...valid(), consentVersion: "2026-12-03" })).toMatchObject({ ok: false });
     expect(validatePartnerReferralRequest({ ...valid(), partnerId: "other" })).toMatchObject({ ok: false });
     const badEmail = valid();
     badEmail.handoff.homeowner.email = "nope";

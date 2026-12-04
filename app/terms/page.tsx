@@ -58,7 +58,7 @@ export default function TermsPage() {
   return (
     <LegalPageShell
       title="Terms & Conditions"
-      kicker="Effective December 3, 2026 · Version 2026-12-03"
+      kicker="Effective December 7, 2026 · Version 2026-12-07"
     >
       <script
         type="application/ld+json"

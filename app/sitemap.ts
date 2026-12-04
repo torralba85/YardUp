@@ -33,7 +33,7 @@ const lastModified: Record<string, string> = {
   // #362 added processors to both policies on 2026-11-03 without a new
   // version, /privacy was retitled on 2026-11-06, /terms added pre-approved
   // municipal plan disclaimers on 2026-11-06 and was retitled on 2026-11-16. Version
-  // 2026-12-03 names the GreatBuildz referral partner in both.
+  // 2026-12-07 names the GreatBuildz referral partner in both.
   "/privacy": laterDate(CURRENT_LEGAL_CONSENT.privacyVersion, "2026-11-06"),
   "/terms": laterDate(CURRENT_LEGAL_CONSENT.termsVersion, "2026-11-16"),
 };

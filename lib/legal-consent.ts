@@ -1,6 +1,6 @@
 export const CURRENT_LEGAL_CONSENT = {
-  termsVersion: "2026-12-03",
-  privacyVersion: "2026-12-03",
+  termsVersion: "2026-12-07",
+  privacyVersion: "2026-12-07",
   adultConfirmed: true,
 } as const;
 
@@ -12,7 +12,7 @@ const MONTHS = [
 ] as const;
 
 /**
- * "2026-12-03" as "December 3, 2026". Parsed by hand, not with `Date`, so the
+ * "2026-12-07" as "December 7, 2026". Parsed by hand, not with `Date`, so the
  * day never shifts with the reader's time zone.
  */
 export function formatLegalVersionDate(version: string): string {

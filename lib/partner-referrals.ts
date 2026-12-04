@@ -80,7 +80,7 @@ export const PARTNER_NETWORKS: Record<PartnerNetworkId, PartnerNetwork> = {
  * Bump whenever the partner consent wording changes. Each referral stores the
  * version and the exact text the homeowner agreed to. Re-date to launch day.
  */
-export const PARTNER_REFERRAL_CONSENT_VERSION = "2026-12-03";
+export const PARTNER_REFERRAL_CONSENT_VERSION = "2026-12-07";
 
 /**
  * The required consent, shown beside the first checkbox and stored on the
