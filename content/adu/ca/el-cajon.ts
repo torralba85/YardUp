@@ -112,12 +112,12 @@ export const elCajon: JurisdictionContent = {
     paragraphs: [
       "Permitting an ADU in El Cajon incurs plan check, building permit, and inspection fees collected by the Community Development Department. Total municipal building permit fees generally range between $2,200 and $4,200 depending on total square footage and structural valuation.",
       "In compliance with California Government Code, El Cajon levies zero Development Impact Fees (DIF) for any ADU of 750 square feet or less. For units larger than 750 square feet, impact fees (including transportation, parks, and regional drainage) are assessed proportionately to the size of the main house.",
-      "School district impact fees apply once a project exceeds 500 square feet, and then on the whole assessable area, not just the area above 500 (a 700-square-foot ADU is assessed on 700 square feet). They are assessed by the Cajon Valley Union School District (elementary/middle) and the Grossmont Union High School District (high school). Water and sewer agency fees are determined by either Padre Dam Municipal Water District or Helix Water District.",
+      "State law exempts an ADU under 500 square feet from school district impact fees. Above that, they apply to the whole assessable area, not just the area above 500 (a 700-square-foot ADU is assessed on 700 square feet). They are assessed by the Cajon Valley Union School District (elementary/middle) and the Grossmont Union High School District (high school). Water and sewer agency fees are determined by either Padre Dam Municipal Water District or Helix Water District.",
     ],
     bullets: [
       "City permit fees: $2,200–$4,200 covering building, plumbing, electrical, and mechanical plan review",
       "Impact fees: 100% exempt for units of 750 sq ft or less; scaled proportionately for larger units",
-      "School district fees: projects of 500 sq ft or less are exempt; larger projects pay on their full square footage to Cajon Valley and Grossmont districts",
+      "School district fees: none for ADUs under 500 sq ft (state law); larger units pay on their full square footage to Cajon Valley and Grossmont districts",
       "Water & sewer fees: determined by Padre Dam or Helix Water District depending on parcel service area",
       "Fire review fees: assessed by Heartland Fire & Rescue for access and hydrants",
     ],
