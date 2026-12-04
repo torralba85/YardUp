@@ -158,7 +158,7 @@ export const encinitas: JurisdictionContent = {
   ],
   permitPortal: {
     label: "City of Encinitas Customer Self-Service (CSS) Permit Portal",
-    url: "https://www.encinitasca.gov/government/departments/development-services/permits",
+    url: "https://cityofencinitasca-energovweb.tylerhost.net/apps/selfservice",
   },
   faqs: [
     {
@@ -206,7 +206,7 @@ export const encinitas: JurisdictionContent = {
   sources: [
     {
       label: "Encinitas Municipal Code Chapter 30.48: Accessory Dwelling Units (§30.48.040.T)",
-      url: "https://www.qcode.us/codes/encinitas/",
+      url: "https://ecode360.com/44484217",
     },
     {
       label: "City of Encinitas Development Services — Accessory Dwelling Units & PRADU",

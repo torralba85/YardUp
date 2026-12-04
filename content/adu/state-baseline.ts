@@ -23,7 +23,7 @@ export const STATE_BASELINE_SOURCES: AduSource[] = [
   },
   {
     label: "HCD Accessory Dwelling Units policy page",
-    url: "https://www.hcd.ca.gov/policy-and-research/accessory-dwelling-units",
+    url: "https://www.hcd.ca.gov/building-standards/adu",
   },
   {
     label: "Cal. Gov. Code §§ 66310–66342 (ADU & JADU Law)",

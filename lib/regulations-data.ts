@@ -89,7 +89,7 @@ export const regulationGuides: Record<JurisdictionId, RegulationGuide> = {
     verifiedAt: "2026-11-21",
     confidence: "high",
     citations: [
-      { label: "Portland Permitting & Development ADU Guide", url: "https://www.portland.gov/ppd/residential-permitting/accessory-dwelling-units" }
+      { label: "Portland Permitting & Development ADU Guide", url: "https://www.portland.gov/ppd/residential-permitting/home-projects/accessory-dwelling-units" }
     ],
   },
   "compact-lot": {

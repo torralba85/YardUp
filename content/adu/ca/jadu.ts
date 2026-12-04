@@ -170,6 +170,6 @@ export const JADU_SOURCES: AduSource[] = [
   },
   {
     label: "HCD Accessory Dwelling Units policy page",
-    url: "https://www.hcd.ca.gov/policy-and-research/accessory-dwelling-units",
+    url: "https://www.hcd.ca.gov/building-standards/adu",
   },
 ];

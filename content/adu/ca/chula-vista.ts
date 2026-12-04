@@ -105,7 +105,7 @@ export const chulaVista: JurisdictionContent = {
   ],
   permitPortal: {
     label: "Chula Vista Development Services — ADU program",
-    url: "https://www.chulavistaca.gov/departments/development-services",
+    url: "https://www.chulavistaca.gov/287/Accessory-Dwelling-Units-ADU",
   },
   faqs: [
     {
@@ -148,7 +148,7 @@ export const chulaVista: JurisdictionContent = {
   sources: [
     {
       label: "City of Chula Vista — Ordinance No. 3592 (repealing CVMC 19.58.022–.023, deferring to state law)",
-      url: "https://www.chulavistaca.gov/departments/development-services",
+      url: "https://www.chulavistaca.gov/256/Development-Services",
     },
     {
       label: "Cal. Gov. Code §§ 66314–66323 (State ADU Standards)",

@@ -146,7 +146,7 @@ export const escondido: JurisdictionContent = {
   sources: [
     {
       label: "Escondido Zoning Code Article 70 — ADUs and JADUs",
-      url: "https://ecode360.com/43269719",
+      url: "https://ecode360.com/43269708",
     },
     {
       label: "City of Escondido ADU handout (PDF)",
@@ -154,7 +154,7 @@ export const escondido: JurisdictionContent = {
     },
     {
       label: "City of Escondido ADU submittal checklist (PDF)",
-      url: "https://police.escondido.org/DocumentCenter/View/545/ADU-submittal-checklist-PDF",
+      url: "https://www.escondido.gov/DocumentCenter/View/545/ADU-submittal-checklist-PDF",
     },
   ],
 };
