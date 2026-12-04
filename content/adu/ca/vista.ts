@@ -159,7 +159,7 @@ export const vista: JurisdictionContent = {
   ],
   permitPortal: {
     label: "City of Vista Community Development & Online Permitting",
-    url: "https://www.cityofvista.com/departments/community-development/building",
+    url: "https://www.vista.gov/departments/community-development/permits-forms",
   },
   faqs: [
     {
@@ -207,15 +207,15 @@ export const vista: JurisdictionContent = {
   sources: [
     {
       label: "Vista Municipal Code Chapter 18.31: Accessory Dwelling Units",
-      url: "https://www.qcode.us/codes/vista/",
+      url: "https://www.vista.gov/departments/community-development/municipal-dev-codes",
     },
     {
       label: "City of Vista Community Development — Planning & ADU Guidelines",
-      url: "https://www.cityofvista.com/departments/community-development/planning",
+      url: "https://www.vista.gov/city-services/community-development/permits-forms/accessory-dwelling-units",
     },
     {
       label: "City of Vista Housing Division — ADU Impact Fee Waiver Program",
-      url: "https://www.cityofvista.com/departments/community-development/housing",
+      url: "https://www.vista.gov/departments/housing-homeless-services/adu-fee-waiver-program",
     },
   ],
 };

@@ -206,7 +206,7 @@ export const elCajon: JurisdictionContent = {
   sources: [
     {
       label: "El Cajon Municipal Code Title 17, Chapter 17.140: Accessory Dwelling Units (§17.140.180)",
-      url: "https://www.ecode360.com/EL3698",
+      url: "https://ecode360.com/44375295",
     },
     {
       label: "City of El Cajon Community Development — Planning & Housing Resources",
