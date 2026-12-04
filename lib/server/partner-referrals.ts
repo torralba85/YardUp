@@ -78,7 +78,16 @@ export function renderPartnerReferralEmail(
     ["LotFoundry referral", referralId],
     ["Homeowner", homeowner.name],
     ["Email", homeowner.email],
-    ["Phone", homeowner.phone || "Not given"],
+    // Only a texts opt-in comes with a number proven by SMS code (the route
+    // enforces that), so flag every other number for GreatBuildz to confirm.
+    [
+      "Phone",
+      !homeowner.phone
+        ? "Not given"
+        : handoff.smsConsent
+          ? homeowner.phone
+          : `${homeowner.phone} (entered by the homeowner, not verified)`,
+    ],
     [
       "Texts and automated calls",
       handoff.smsConsent

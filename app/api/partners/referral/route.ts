@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import {
   isGreatBuildzReferralEnabled,
+  isPartnerPhoneVerificationEnabled,
   validatePartnerReferralRequest,
 } from "@/lib/partner-referrals";
 import { toE164US } from "@/lib/phone-e164";
@@ -58,11 +59,12 @@ export async function POST(request: NextRequest) {
 
   const { handoff } = validation.value;
   let homeownerPhone = handoff.homeowner.phone;
+  // Text consent counts only for a number proven to be the homeowner's. With the
+  // SMS check off, a typed number could be anyone's, so the opt-in is dropped and
+  // neither the consent record nor the introduction claims it.
+  const smsConsent = isPartnerPhoneVerificationEnabled() && handoff.smsConsent;
 
-  if (
-    process.env.NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION === "true" &&
-    handoff.smsConsent
-  ) {
+  if (smsConsent) {
     const normalizedPhone = handoff.homeowner.phone
       ? toE164US(handoff.homeowner.phone)
       : null;
@@ -106,6 +108,7 @@ export async function POST(request: NextRequest) {
       ...validation.value,
       handoff: {
         ...handoff,
+        smsConsent,
         homeowner: { ...handoff.homeowner, email: auth.email, phone: homeownerPhone },
       },
       locationCheck,

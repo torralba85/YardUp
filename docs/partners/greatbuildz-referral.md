@@ -65,13 +65,16 @@ so consent always names whoever receives the details. GreatBuildz gets two boxes
   discloses the referral fee, and says LotFoundry doesn't screen anyone.
 - **Optional** (`partnerSmsConsentText`): calls and texts from GreatBuildz Inc., including automated, at the
   number given, with "Message frequency varies", "Message and data rates may apply", "Reply HELP for help" and
-  "Reply STOP to opt out" (the wording Jon accepted on 2-Dec, pinned by a unit test). Shown only once a phone
-  number is typed, never required, and cleared on a network switch like
-  the required box. It names GreatBuildz only: contractors and architects get no consent from our form, so
-  GreatBuildz collects any it needs after the intake call.
+  "Reply STOP to opt out" (the wording Jon accepted on 2-Dec, pinned by a unit test). **Offered only while
+  `NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION=true`**, so every opt-in is for a number proven by SMS code; with the
+  flag off the box never appears and the route drops any `smsConsent` a request carries. When offered, it shows
+  once a phone number is typed, is never required, and clears on a network switch like the required box. It
+  names GreatBuildz only: contractors and architects get no consent from our form, so GreatBuildz collects any
+  it needs after the intake call.
 
-The intro email's "Texts and automated calls" line tells GreatBuildz which case applies. LotFoundry copy never
-calls the network "screened" or "vetted".
+The intro email's "Texts and automated calls" line tells GreatBuildz which case applies, and its "Phone" line
+marks any number that wasn't verified ("entered by the homeowner, not verified"). LotFoundry copy never calls
+the network "screened" or "vetted".
 
 ## Handoff
 
@@ -195,8 +198,10 @@ more. Put "Test referral, please don't schedule a consultation" in the message.
 
 ## Go-live checklist
 
-- [ ] Pilot agreement signed by GreatBuildz Inc. and VeriShare LLC, after counsel review, with the 2-Dec edits
-      (§ 5.2(b) and (c), § 7.3 and Exhibit B item 11, § 12.1(b) under the cap, Sections 13.3 and 13.4) in the signed copy.
+- [ ] Pilot agreement signed by GreatBuildz Inc. and VeriShare LLC, with the 2-Dec edits (§ 5.2(b) and (c),
+      § 7.3 and Exhibit B item 11, § 12.1(b) under the cap, Sections 13.3 and 13.4) and the 4-Dec Section 9.1(b)
+      change (text box offered only for a number verified by code) in the signed copy. Fee structure: Andrew
+      reports GreatBuildz's counsel cleared it (2026-12-04).
 - [ ] Counsel reviews `partnerConsentText`, `partnerSmsConsentText`, `/privacy` Sections 1, 5 and 6 and
       `/terms` Section 7, and the four-year consent-record retention.
 - [x] Jon confirmed on November 30 that GreatBuildz will text only after Box 2 or its own later consent.
@@ -250,10 +255,13 @@ removes its Cloud Scheduler job), then check the job is gone under Cloud Schedul
   address Census can't place still gets through; the ledger shows which ones did. The $100K build band still comes
   from the Studio: it depends on cost assumptions the homeowner can change, which the server never sees.
   GreatBuildz can decline an under-minimum lead.
-- **Phone verification is off by default.** With `NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION=true`, ticking the text
-  box asks for an SMS code, and the route requires both the ID token's number and the account's current number
-  to match. Until it is on, a homeowner could type someone else's number; GreatBuildz should confirm on the
-  intake call.
+- **No texts opt-in until phone verification is on.** With `NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION=true`, ticking
+  the text box asks for an SMS code, and the route requires both the ID token's number and the account's current
+  number to match. With the flag off (the launch default) the text box isn't offered and the route forces
+  `smsConsent` to false, so no consent record or introduction can claim a texts opt-in for a number nobody
+  proved (TCPA exposure for both companies, uncapped under agreement Section 13.4). The typed number still goes
+  along for email follow-up or a manually dialed call, marked "not verified"; GreatBuildz confirms it on first
+  contact. Turning the flag on later also needs a note to Jon (agreement Section 9.1(b)).
 - **Verifying a phone also lets it sign in.** The check links the number to the LotFoundry account through
   Firebase Phone Auth, which makes it a sign-in method once the Phone provider is on. If a carrier later gives
   that number to someone else, they could sign in to the homeowner's account by SMS. Before turning the flag

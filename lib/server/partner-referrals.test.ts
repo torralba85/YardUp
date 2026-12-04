@@ -120,6 +120,18 @@ describe("renderPartnerReferralEmail", () => {
       "Texts and automated calls: Yes, the homeowner opted in to calls and texts from GreatBuildz Inc.",
     );
   });
+
+  it("flags a phone number nobody verified, and shows a verified one plainly", () => {
+    const typed = { ...handoff, homeowner: { ...handoff.homeowner, phone: "626-555-0100" }, smsConsent: false };
+    expect(renderPartnerReferralEmail(GREATBUILDZ, "LFR-1", typed).text).toContain(
+      "Phone: 626-555-0100 (entered by the homeowner, not verified)",
+    );
+    // The route only lets a texts opt-in through with an SMS-verified number.
+    const verified = { ...handoff, homeowner: { ...handoff.homeowner, phone: "+16265550100" }, smsConsent: true };
+    const text = renderPartnerReferralEmail(GREATBUILDZ, "LFR-1", verified).text;
+    expect(text).toContain("Phone: +16265550100");
+    expect(text).not.toContain("not verified");
+  });
 });
 
 describe("dispatchPartnerReferral", () => {

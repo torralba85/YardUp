@@ -223,8 +223,11 @@ export default function BuilderLeadPanel({
   // The recipient changed after the box was ticked, e.g. a guest signed in and
   // the builder check found no LotFoundry builders here.
   const consentMoved = consentFor !== null && !consent;
-  // Offered only for a partner send with a number to text.
-  const smsOffered = toPartner && draft.phone.trim() !== "";
+  // Offered only for a partner send with a number to text, and only while the SMS
+  // check that proves the number is the homeowner's is on. Without it a typed
+  // number could be anyone's, so no text consent is collected at all.
+  const smsOffered =
+    toPartner && draft.phone.trim() !== "" && isPartnerPhoneVerificationEnabled() && phoneVerifier !== undefined;
   const smsConsent = smsOffered && smsConsentFor === activeNetwork;
   // Texts need a number proven to be the homeowner's (behind its own flag).
   const phoneCheck = smsConsent && signedIn && isPartnerPhoneVerificationEnabled() && phoneVerifier !== undefined;

@@ -473,45 +473,67 @@ describe("BuilderLeadPanel", () => {
         await userEvent.click(screen.getByRole("button", { name: /Submit snapshot/i }));
         expect(submit).toHaveBeenCalledWith(expect.objectContaining({ smsConsent: false }));
       });
+
+      it("offers the optional text box only for GreatBuildz, once a phone number is given", async () => {
+        vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
+        vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "true");
+        renderLa({ phoneVerifier: fakeVerifier() });
+        const textBox = () => screen.queryByRole("checkbox", { name: /may also call and text me/i });
+
+        await userEvent.click(screen.getByRole("radio", { name: "GreatBuildz" }));
+        expect(textBox()).not.toBeInTheDocument();
+        await userEvent.type(screen.getByRole("textbox", { name: "Phone (optional)" }), "626-555-0100");
+        expect(textBox()).not.toBeChecked();
+        expect(textBox()).toHaveAccessibleName(/^Optional: GreatBuildz Inc\. may also call and text me/);
+
+        await userEvent.click(screen.getByRole("radio", { name: "LotFoundry builders" }));
+        expect(textBox()).not.toBeInTheDocument();
+      });
+
+      it.each([false, true])("sends smsConsent: %s, since the text box is never required", async (ticked) => {
+        vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
+        vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "true");
+        const submit = vi.fn().mockResolvedValue(sent);
+        renderLa({
+          onSubmit: submit,
+          phoneVerifier: fakeVerifier(),
+          accountPhone: "+16265550100",
+          initialDraft: { ...janeDraft, phone: "626-555-0100" },
+        });
+
+        await userEvent.click(screen.getByRole("radio", { name: "GreatBuildz" }));
+        await userEvent.click(screen.getByRole("checkbox", { name: /to GreatBuildz Inc\./i }));
+        if (ticked) await userEvent.click(screen.getByRole("checkbox", { name: /may also call and text me/i }));
+        await userEvent.click(screen.getByRole("button", { name: /Submit snapshot/i }));
+
+        expect(submit).toHaveBeenCalledWith(expect.objectContaining({ network: "greatbuildz", smsConsent: ticked }));
+      });
+
+      it("clears the text box when the homeowner switches networks", async () => {
+        vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
+        vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "true");
+        renderLa({ phoneVerifier: fakeVerifier(), initialDraft: { ...janeDraft, phone: "626-555-0100" } });
+
+        await userEvent.click(screen.getByRole("radio", { name: "GreatBuildz" }));
+        await userEvent.click(screen.getByRole("checkbox", { name: /may also call and text me/i }));
+        await userEvent.click(screen.getByRole("radio", { name: "LotFoundry builders" }));
+        await userEvent.click(screen.getByRole("radio", { name: "GreatBuildz" }));
+        expect(screen.getByRole("checkbox", { name: /may also call and text me/i })).not.toBeChecked();
+      });
     });
 
-    it("offers the optional text box only for GreatBuildz, once a phone number is given", async () => {
+    it("collects no texts opt-in while phone verification is off, even with a phone number", async () => {
       vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
-      renderLa();
-      const textBox = () => screen.queryByRole("checkbox", { name: /may also call and text me/i });
-
-      await userEvent.click(screen.getByRole("radio", { name: "GreatBuildz" }));
-      expect(textBox()).not.toBeInTheDocument();
-      await userEvent.type(screen.getByRole("textbox", { name: "Phone (optional)" }), "626-555-0100");
-      expect(textBox()).not.toBeChecked();
-      expect(textBox()).toHaveAccessibleName(/^Optional: GreatBuildz Inc\. may also call and text me/);
-
-      await userEvent.click(screen.getByRole("radio", { name: "LotFoundry builders" }));
-      expect(textBox()).not.toBeInTheDocument();
-    });
-
-    it.each([false, true])("sends smsConsent: %s, since the text box is never required", async (ticked) => {
-      vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
+      vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "");
       const submit = vi.fn().mockResolvedValue(sent);
       renderLa({ onSubmit: submit, initialDraft: { ...janeDraft, phone: "626-555-0100" } });
 
       await userEvent.click(screen.getByRole("radio", { name: "GreatBuildz" }));
+      expect(screen.queryByRole("checkbox", { name: /may also call and text me/i })).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole("checkbox", { name: /to GreatBuildz Inc\./i }));
-      if (ticked) await userEvent.click(screen.getByRole("checkbox", { name: /may also call and text me/i }));
       await userEvent.click(screen.getByRole("button", { name: /Submit snapshot/i }));
 
-      expect(submit).toHaveBeenCalledWith(expect.objectContaining({ network: "greatbuildz", smsConsent: ticked }));
-    });
-
-    it("clears the text box when the homeowner switches networks", async () => {
-      vi.stubEnv("NEXT_PUBLIC_GREATBUILDZ_REFERRAL", "true");
-      renderLa({ initialDraft: { ...janeDraft, phone: "626-555-0100" } });
-
-      await userEvent.click(screen.getByRole("radio", { name: "GreatBuildz" }));
-      await userEvent.click(screen.getByRole("checkbox", { name: /may also call and text me/i }));
-      await userEvent.click(screen.getByRole("radio", { name: "LotFoundry builders" }));
-      await userEvent.click(screen.getByRole("radio", { name: "GreatBuildz" }));
-      expect(screen.getByRole("checkbox", { name: /may also call and text me/i })).not.toBeChecked();
+      expect(submit).toHaveBeenCalledWith(expect.objectContaining({ network: "greatbuildz", smsConsent: false }));
     });
 
     it("shows a queued referral as pending without claiming an email was sent", async () => {

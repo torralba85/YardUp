@@ -163,11 +163,16 @@ describe("POST /api/partners/referral", () => {
       };
     }
 
-    it("leaves smsConsent unchanged when NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION is off", async () => {
+    it("drops a texts opt-in while NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION is off, since the number is unproven", async () => {
       vi.stubEnv("NEXT_PUBLIC_PARTNER_PHONE_VERIFICATION", "");
       const res = await POST(post(withSms("(626) 555-0100", true)));
       expect(res.status).toBe(200);
       expect(createPartnerReferral).toHaveBeenCalledOnce();
+      const [, request] = createPartnerReferral.mock.calls[0];
+      expect(request.handoff.smsConsent).toBe(false);
+      // The typed number still goes along for email or a manually dialed call.
+      expect(request.handoff.homeowner.phone).toBe("(626) 555-0100");
+      expect(currentAccountPhone).not.toHaveBeenCalled();
     });
 
     it("allows smsConsent when the flag is on and the token phone matches", async () => {
