@@ -184,7 +184,7 @@ export function AccountMenu({
           href={href}
           role="menuitem"
           className={cn(
-            "flex min-h-11 w-full items-center gap-2 rounded-control px-3 text-sm motion-safe:transition focus-visible:outline-none focus-visible:ring-2",
+            "flex min-h-11 w-full items-center gap-2 rounded-control px-3 text-sm motion-safe:transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
             isDark
               ? "text-lot-chalk hover:bg-lot-surface-dark-hover focus-visible:ring-lot-chalk focus-visible:ring-offset-lot-ink"
               : "text-lot-ink hover:bg-lot-surface focus-visible:ring-lot-orange-ink focus-visible:ring-offset-lot-chalk",
@@ -203,9 +203,9 @@ export function AccountMenu({
           onSignOut();
         }}
         className={cn(
-          "flex min-h-11 w-full items-center gap-2 rounded-control px-3 text-sm motion-safe:transition focus-visible:outline-none focus-visible:ring-2",
+          "flex min-h-11 w-full items-center gap-2 rounded-control px-3 text-sm motion-safe:transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
           isDark
-            ? "text-lot-chalk hover:bg-lot-ink/60 focus-visible:ring-lot-chalk focus-visible:ring-offset-lot-ink"
+            ? "text-lot-chalk hover:bg-lot-surface-dark-hover focus-visible:ring-lot-chalk focus-visible:ring-offset-lot-ink"
             : "text-lot-ink hover:bg-lot-surface focus-visible:ring-lot-orange-ink focus-visible:ring-offset-lot-chalk",
         )}
       >
@@ -291,7 +291,7 @@ export function AccountMenu({
         aria-controls={menuId}
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "flex h-11 w-11 items-center justify-center rounded-control text-sm font-bold motion-safe:transition focus-visible:outline-none focus-visible:ring-2",
+          "flex h-11 w-11 items-center justify-center rounded-control text-sm font-bold motion-safe:transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
           isDark
             ? "bg-lot-orange text-lot-ink hover:bg-lot-orange-hover focus-visible:ring-lot-chalk focus-visible:ring-offset-lot-ink"
             : "bg-lot-orange text-lot-ink hover:bg-lot-orange-hover focus-visible:ring-lot-orange-ink focus-visible:ring-offset-lot-chalk",

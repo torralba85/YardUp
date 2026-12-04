@@ -485,121 +485,134 @@ export default function AddressSearch({
         Search property address
       </label>
 
-      {/* Search icon — anchored to the h-11 input's 22px midline (top-5.5), not
-          the form's center: helper text below the input stretches the form and
-          would drag top-1/2 children out of the pill. */}
-      <span className="pointer-events-none absolute left-3 top-5.5 -translate-y-1/2 text-lot-stone">
-        {loading ? (
-          <span
-            className="block h-4 w-4 motion-safe:animate-spin rounded-full border-2 border-lot-line border-t-lot-orange"
-            role="status"
-            aria-label="Loading address search"
-          />
-        ) : (
-          <Search size={16} aria-hidden="true" />
-        )}
-      </span>
+      <div className="relative">
+        {/* Search icon — anchored to the h-11 input's 22px midline (top-5.5), not
+            the form's center: helper text below the input stretches the form and
+            would drag top-1/2 children out of the pill. */}
+        <span className="pointer-events-none absolute left-3 top-5.5 -translate-y-1/2 text-lot-stone">
+          {loading ? (
+            <span
+              className="block h-4 w-4 motion-safe:animate-spin rounded-full border-2 border-lot-line border-t-lot-orange"
+              role="status"
+              aria-label="Loading address search"
+            />
+          ) : (
+            <Search size={16} aria-hidden="true" />
+          )}
+        </span>
 
-      <input
-        id="address-search"
-        name="address"
-        ref={inputRef}
-        type="search"
-        autoComplete="off"
-        value={inputValue}
-        onChange={(e) => {
-          setInputValue(e.target.value);
-          if (emptySubmitError && e.target.value.trim()) setEmptySubmitError(false);
-          onQueryChange?.(e.target.value);
-          setActiveIndex(-1);
-        }}
-        onKeyDown={handleKeyDown}
-        onBlur={() => {
-          setSuggestionsOpen(false);
-          setActiveIndex(-1);
-        }}
-        placeholder={placeholder}
-        disabled={isDisabled}
-        aria-label="Search property address"
-        aria-busy={loading}
-        aria-invalid={
-          emptySubmitError || (activeValidation ? !activeValidation.deliverable : undefined)
-        }
-        aria-describedby={emptySubmitError ? "address-search-error" : undefined}
-        role={dropdownEnabled ? "combobox" : undefined}
-        aria-autocomplete={dropdownEnabled ? "list" : undefined}
-        aria-expanded={dropdownEnabled ? suggestionsOpen : undefined}
-        aria-controls={dropdownEnabled ? "address-suggestions" : undefined}
-        aria-activedescendant={
-          activeIndex >= 0 ? `address-suggestion-${activeIndex}` : undefined
-        }
-        className={[
-          "h-11 w-full rounded-control border pl-9 pr-26 text-sm",
-          "bg-lot-chalk text-lot-ink placeholder:text-lot-stone",
-          "outline-none motion-safe:transition",
-          "focus-visible:border-lot-orange-ink focus-visible:ring-2 focus-visible:ring-lot-orange-ink",
-          isDisabled
-            ? "cursor-not-allowed border-lot-stone opacity-60"
-            : "border-lot-stone hover:border-lot-ink",
-        ].join(" ")}
-      />
+        <input
+          id="address-search"
+          name="address"
+          ref={inputRef}
+          type="search"
+          autoComplete="off"
+          value={inputValue}
+          onChange={(e) => {
+            setInputValue(e.target.value);
+            if (emptySubmitError && e.target.value.trim()) setEmptySubmitError(false);
+            onQueryChange?.(e.target.value);
+            setActiveIndex(-1);
+          }}
+          onKeyDown={handleKeyDown}
+          onBlur={() => {
+            setSuggestionsOpen(false);
+            setActiveIndex(-1);
+          }}
+          placeholder={placeholder}
+          disabled={isDisabled}
+          aria-label="Search property address"
+          aria-busy={loading}
+          aria-invalid={
+            emptySubmitError || (activeValidation ? !activeValidation.deliverable : undefined)
+          }
+          aria-describedby={emptySubmitError ? "address-search-error" : undefined}
+          role={dropdownEnabled ? "combobox" : undefined}
+          aria-autocomplete={dropdownEnabled ? "list" : undefined}
+          aria-expanded={dropdownEnabled ? suggestionsOpen : undefined}
+          aria-controls={dropdownEnabled ? "address-suggestions" : undefined}
+          aria-activedescendant={
+            activeIndex >= 0 ? `address-suggestion-${activeIndex}` : undefined
+          }
+          className={[
+            "h-11 w-full rounded-control border pl-9 pr-26 text-base sm:text-sm",
+            "bg-lot-chalk text-lot-ink placeholder:text-lot-stone",
+            "outline-none motion-safe:transition",
+            "focus-visible:border-lot-orange-ink focus-visible:ring-2 focus-visible:ring-lot-orange-ink",
+            isDisabled
+              ? "cursor-not-allowed border-lot-stone opacity-60"
+              : "border-lot-stone hover:border-lot-ink",
+          ].join(" ")}
+        />
 
-      <button
-        type="submit"
-        disabled={isDisabled}
-        className="absolute right-2.5 top-5.5 inline-flex h-7 -translate-y-1/2 items-center gap-1 rounded-control px-2.5 text-xs font-semibold motion-safe:transition before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] disabled:cursor-not-allowed disabled:border disabled:border-lot-line disabled:bg-lot-chalk disabled:text-lot-stone enabled:bg-lot-orange enabled:text-lot-ink enabled:hover:bg-lot-orange-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink focus-visible:ring-offset-1"
-      >
-        <MapPin size={13} aria-hidden="true" />
-        Search
-      </button>
-
-      {suggestionsOpen && suggestions.length > 0 && (
-        <ul
-          id="address-suggestions"
-          role="listbox"
-          aria-label="Address suggestions"
-          className="absolute left-0 right-0 top-full z-20 mt-1.5 overflow-hidden rounded-none border border-lot-line bg-lot-chalk shadow-none"
+        <button
+          type="submit"
+          disabled={isDisabled}
+          className="absolute right-2.5 top-5.5 inline-flex h-7 -translate-y-1/2 items-center gap-1 rounded-control px-2.5 text-xs font-semibold motion-safe:transition before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] disabled:cursor-not-allowed disabled:border disabled:border-lot-line disabled:bg-lot-chalk disabled:text-lot-stone enabled:bg-lot-orange enabled:text-lot-ink enabled:hover:bg-lot-orange-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink focus-visible:ring-offset-1"
         >
-          {suggestions.map((suggestion, index) => {
-            const deliverableCandidate = isSuggestionDeliverableCandidate(suggestion);
-            return (
-              <li
-                key={suggestion.prediction?.placeId ?? suggestion.placeId ?? suggestion.text}
-                id={`address-suggestion-${index}`}
-                role="option"
-                aria-selected={index === activeIndex}
-                // onMouseDown so the pick fires before the input's blur closes the list
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  void pickSuggestion(suggestion);
-                }}
-                onMouseEnter={() => setActiveIndex(index)}
-                className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-3 text-sm text-lot-ink ${
-                  index === activeIndex ? "bg-lot-surface" : ""
-                }`}
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <MapPin size={13} className="shrink-0 text-lot-orange-ink" aria-hidden="true" />
-                  <span className="truncate">{suggestion.text}</span>
-                </span>
-                <span
-                  className={`shrink-0 text-xs font-medium ${
-                    deliverableCandidate ? "text-status-eligible" : "text-status-review"
+          <MapPin size={13} aria-hidden="true" />
+          Search
+        </button>
+
+        {suggestionsOpen && suggestions.length > 0 && (
+          <ul
+            id="address-suggestions"
+            role="listbox"
+            aria-label="Address suggestions"
+            className="absolute left-0 right-0 top-full z-20 mt-1.5 overflow-hidden rounded-none border border-lot-ink bg-lot-chalk shadow-card"
+          >
+            {suggestions.map((suggestion, index) => {
+              const deliverableCandidate = isSuggestionDeliverableCandidate(suggestion);
+              return (
+                <li
+                  key={suggestion.prediction?.placeId ?? suggestion.placeId ?? suggestion.text}
+                  id={`address-suggestion-${index}`}
+                  role="option"
+                  aria-selected={index === activeIndex}
+                  // onMouseDown so the pick fires before the input's blur closes the list
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    void pickSuggestion(suggestion);
+                  }}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-sm text-lot-ink ${
+                    index === activeIndex ? "bg-lot-surface" : ""
                   }`}
                 >
-                  {deliverableCandidate ? "Deliverable" : "Add street #"}
-                </span>
-              </li>
-            );
-          })}
-          <li
-            role="presentation"
-            className="flex items-center justify-between border-t border-lot-line px-3 py-1.5 text-xs uppercase tracking-[0.08em] text-lot-stone"
-          >
-            <span>↑↓ to select · Tab/Enter to choose</span>
-            {googleEnabled && <span>Google Maps</span>}
-          </li>
-        </ul>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <MapPin size={13} className="shrink-0 text-lot-orange-ink" aria-hidden="true" />
+                    <span className="truncate">{suggestion.text}</span>
+                  </span>
+                  <span
+                    className={`shrink-0 text-xs font-medium ${
+                      deliverableCandidate ? "text-status-eligible" : "text-status-review"
+                    }`}
+                  >
+                    {deliverableCandidate ? "Deliverable" : "Add street #"}
+                  </span>
+                </li>
+              );
+            })}
+            <li
+              role="presentation"
+              className="flex items-center justify-between border-t border-lot-line px-3 py-1.5 text-xs uppercase tracking-[0.08em] text-lot-stone"
+            >
+              <span>↑↓ to select · Tab/Enter to choose</span>
+              {googleEnabled && <span>Google Maps</span>}
+            </li>
+          </ul>
+        )}
+      </div>
+
+      {emptySubmitError && (
+        <p
+          id="address-search-error"
+          role="alert"
+          className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-status-blocked"
+        >
+          <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>Enter a street address with city and state first.</span>
+        </p>
       )}
 
       {activeValidation ? (
@@ -745,7 +758,11 @@ export default function AddressSearch({
       {showPrivacyNote && (
         <p className="mt-2 text-xs leading-5 text-lot-stone">
           Enter an address to look up available parcel and zoning information. See our{" "}
-          <Link href="/privacy" prefetch={false} className="underline underline-offset-2">
+          <Link
+            href="/privacy"
+            prefetch={false}
+            className="relative inline-flex items-center rounded-control text-lot-orange-ink underline underline-offset-2 motion-safe:transition-colors hover:text-lot-ink before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lot-orange-ink"
+          >
             Privacy Policy
           </Link>{" "}
           for how we use address information.

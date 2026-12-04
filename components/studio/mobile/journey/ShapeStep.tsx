@@ -99,7 +99,7 @@ export default function ShapeStep({
                 role="radio"
                 aria-checked={selected}
                 onClick={() => onConfigChange(configForFootprint(option.footprint, config))}
-                className={`flex min-h-24 items-center gap-3 rounded-control border px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink focus-visible:ring-offset-2 ${
+                className={`flex min-h-24 items-center gap-3 rounded-control border px-4 py-3 text-left motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink focus-visible:ring-offset-2 focus-visible:ring-offset-lot-chalk ${
                   selected ? "border-lot-ink bg-lot-ink text-lot-chalk" : "border-lot-stone bg-lot-chalk text-lot-ink hover:border-lot-ink"
                 }`}
               >
@@ -155,19 +155,25 @@ export default function ShapeStep({
           })}
         </div>
 
-        <div className="mt-5 flex items-center justify-between gap-3 border-t border-lot-line pt-4">
+        <div
+          aria-live="polite"
+          aria-atomic="true"
+          className="mt-5 flex items-center justify-between gap-3 border-t border-lot-line pt-4"
+        >
           <p className="text-xs text-lot-stone">Projected rent / mo</p>
-          {disclosure.unlocked ? <MoneyFigure value={disclosure.result.monthlyRent} animate size="inline" tone="onLight" /> : <p className="font-display text-lg font-semibold tabular-nums text-lot-ink">{disclosure.rentLabel}</p>}
+          {disclosure.unlocked ? <MoneyFigure value={disclosure.result.monthlyRent} animate size="inline" tone="onLight" /> : <p className="whitespace-nowrap font-display text-lg font-semibold tabular-nums text-lot-ink">{disclosure.rentLabel}</p>}
         </div>
 
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={onFineTune}
-          className="mt-5 inline-flex min-h-11 items-center gap-2 self-start rounded-control px-3 text-sm font-semibold text-lot-orange-ink hover:bg-lot-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink focus-visible:ring-offset-2"
+          leftIcon={<SlidersHorizontal size={15} />}
+          className="mt-4 -ml-3 self-start text-lot-orange-ink"
         >
-          <SlidersHorizontal size={15} aria-hidden="true" />
           Fine-tune dimensions &amp; assumptions
-        </button>
+        </Button>
 
         <div className="mt-auto pt-6">
           <Button

@@ -30,7 +30,7 @@ export default function JourneyRail({ steps, onBack, onStepSelect }: JourneyRail
         aria-label="Back to previous step"
         onClick={onBack}
         disabled={!onBack}
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-lot-stone motion-safe:transition hover:text-lot-ink ${
+        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-lot-stone motion-safe:transition hover:bg-lot-surface hover:text-lot-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink focus-visible:ring-offset-2 focus-visible:ring-offset-lot-chalk ${
           onBack ? "" : "invisible"
         }`}
       >
@@ -53,7 +53,7 @@ export default function JourneyRail({ steps, onBack, onStepSelect }: JourneyRail
                 disabled={!reachable && !isCurrent}
                 aria-current={isCurrent ? "step" : undefined}
                 aria-label={`${step.label}${isDone ? " (completed)" : isCurrent ? " (current)" : isViewed ? " (visited)" : ""}`}
-                className={`flex min-h-12 min-w-12 flex-1 flex-col items-center justify-center gap-1 rounded-control font-sans text-xs font-semibold motion-safe:transition ${
+                className={`flex min-h-12 min-w-12 flex-1 flex-col items-center justify-center gap-1 rounded-control font-sans text-xs font-semibold motion-safe:transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lot-orange-ink focus-visible:ring-offset-2 focus-visible:ring-offset-lot-chalk ${
                   isCurrent
                     ? "text-lot-orange-ink"
                     : isDone
