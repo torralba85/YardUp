@@ -637,15 +637,20 @@ const styles = StyleSheet.create({
     color: surface.muted,
     lineHeight: 18,
   },
+  // Capped so a long value ("44% / 40% (assumed max)") wraps instead of squeezing the
+  // label and detail into a one-word column.
   constraintTrailing: {
     alignItems: "flex-end",
     justifyContent: "center",
+    flexShrink: 1,
+    maxWidth: "45%",
   },
   constraintValue: {
     ...THEME.typography.body,
     fontWeight: "600",
     color: surface.money,
     fontVariant: ["tabular-nums"],
+    textAlign: "right",
   },
   constraintValueBlocked: {
     color: surface.status.blocked,

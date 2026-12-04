@@ -43,6 +43,12 @@ describe("sanitizeUserCopy", () => {
     expect(cleaned).not.toMatch(/ATTOM|Regrid|ArcGIS|CAL FIRE|HUD|Realie|Nominatim/i);
     expect(cleaned).toContain("Public property records matched the searched property address");
   });
+
+  test("reads naturally for the shared rent basis label", () => {
+    expect(sanitizeUserCopy("HUD fair market rent · Santa Clara County, CA · 1-bed")).toBe(
+      "Fair market rent benchmark · Santa Clara County, CA · 1-bed",
+    );
+  });
 });
 
 describe("describeFireHazard", () => {

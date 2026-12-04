@@ -76,6 +76,8 @@ const VENDOR_REPLACEMENTS: [RegExp, string][] = [
   [/\bNominatim\b/gi, "Address lookup"],
   [/\bOpenStreetMap\b/gi, "Public map records"],
   [/\bHUD\s+FY\d{4}\s+FMR\b/gi, "Local fair-market rent benchmark"],
+  // The shared rent basis reads "HUD fair market rent · <area> · <beds>".
+  [/\bHUD\s+fair\s+market\s+rent\b/gi, "Fair market rent benchmark"],
   [/\bHUD\b/gi, "Published housing benchmark"],
   [/\bCensus\s+Bureau\b/gi, "Municipal boundary records"],
   [/\bFEMA\/ORNL\s+USA\s+Structures\b/gi, "Public building footprints"],
