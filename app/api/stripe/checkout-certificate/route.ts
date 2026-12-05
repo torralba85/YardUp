@@ -401,7 +401,22 @@ export async function POST(request: NextRequest) {
           submit_type: "pay",
           adaptive_pricing: { enabled: false },
           integration_identifier: "lotfoundry_certificate_wndqkplz",
-          payment_intent_data: { statement_descriptor_suffix: "LOTFOUNDRY" },
+          // The lot rides on the line item name, the text above the Pay
+          // button, and the payment description, which Stripe prints as the
+          // receipt's summary line, so the buyer sees which lot they paid for.
+          payment_intent_data: {
+            statement_descriptor_suffix: "LOTFOUNDRY",
+            ...(reservedParcelName
+              ? { description: `Certificate of Feasibility — ${reservedParcelName.slice(0, 100)}` }
+              : {}),
+          },
+          ...(reservedParcelName
+            ? {
+                custom_text: {
+                  submit: { message: `Certificate for ${reservedParcelName.slice(0, 100)}` },
+                },
+              }
+            : {}),
           ...(reservedEmail ? { customer_email: reservedEmail } : {}),
           line_items: [
             {

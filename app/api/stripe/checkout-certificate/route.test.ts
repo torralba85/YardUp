@@ -301,7 +301,10 @@ describe("POST /api/stripe/checkout-certificate", () => {
           certKey: "parcel-1",
           parcelName: "123 Main Street",
         },
-        payment_intent_data: { statement_descriptor_suffix: "LOTFOUNDRY" },
+        payment_intent_data: {
+          statement_descriptor_suffix: "LOTFOUNDRY",
+          description: "Certificate of Feasibility — 123 Main Street",
+        },
         line_items: [
           expect.objectContaining({
             price_data: expect.objectContaining({
@@ -674,6 +677,37 @@ describe("POST /api/stripe/checkout-certificate", () => {
       const { args } = await createSession({ customer_email: "attacker@example.com" });
 
       expect(args).not.toHaveProperty("customer_email");
+    });
+
+    it("names the lot above the Pay button and on the receipt summary", async () => {
+      const { args } = await createSession({ parcelName: "100 Test Lane, San Diego, CA 92101" });
+
+      expect(args.line_items[0].price_data.product_data.name).toBe(
+        "LotFoundry Certificate of Feasibility — 100 Test Lane, San Diego, CA 92101",
+      );
+      expect(args.custom_text).toEqual({
+        submit: { message: "Certificate for 100 Test Lane, San Diego, CA 92101" },
+      });
+      expect(args.payment_intent_data).toEqual({
+        statement_descriptor_suffix: "LOTFOUNDRY",
+        description: "Certificate of Feasibility — 100 Test Lane, San Diego, CA 92101",
+      });
+    });
+
+    it("omits the lot text when no parcel name was sent", async () => {
+      const { args } = await createSession();
+
+      expect(args).not.toHaveProperty("custom_text");
+      expect(args.payment_intent_data).toEqual({ statement_descriptor_suffix: "LOTFOUNDRY" });
+    });
+
+    it("caps the lot text so a long name cannot exceed Stripe's field limits", async () => {
+      const { args } = await createSession({ parcelName: "x".repeat(500) });
+
+      expect(args.custom_text.submit.message).toBe(`Certificate for ${"x".repeat(100)}`);
+      expect(args.payment_intent_data.description).toBe(
+        `Certificate of Feasibility — ${"x".repeat(100)}`,
+      );
     });
 
     it("describes what the certificate includes without changing price or fulfilment", async () => {
