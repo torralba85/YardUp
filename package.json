@@ -82,7 +82,7 @@
     "@types/react-dom": "^19",
     "@types/three": "0.187.0",
     "@vitejs/plugin-react": "^6.3.0",
-    "eslint": "^9.39.4",
+    "eslint": "^10.15.0",
     "eslint-config-next": "^16.4.6",
     "firebase-functions": "^7.2.5",
     "jsdom": "^29.1.1",
