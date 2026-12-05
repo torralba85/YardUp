@@ -32,7 +32,7 @@ export const elCajon: JurisdictionContent = {
   introAnswer: [
     "Yes. El Cajon lets single-family lots combine a converted ADU, a detached ADU, and a JADU (Gov. Code §66323(a)). Detached backyard homes reach up to 1,200 sq ft for family or long-term rental housing.",
     "El Cajon uses a tiered setback-to-height scale under Municipal Code §17.140.180. A single-story unit up to 12 feet needs a 3-foot side and rear setback, units up to 16 feet need 4 feet, and units up to 20 feet need 5 feet. Near transit or beside a two-story home, a detached ADU can still reach 18 feet at a 4-foot setback (§17.140.180(E)(2)(b)).",
-    "Parcels within a half-mile walk of the San Diego Trolley's Orange and Green Lines—including El Cajon Transit Center and Arnele Avenue Station—or high-frequency bus routes need zero ADU parking. Garage conversions never require replacement spaces.",
+    "Parcels within a half-mile walk of the San Diego Trolley's Orange and Green Lines (including El Cajon Transit Center and Arnele Avenue Station) or high-frequency bus routes need zero ADU parking. Garage conversions never require replacement spaces.",
   ],
   metaSizeNote: "up to 1,200 sq ft attached or detached",
   metaSetbackNote: "tiered: 3 ft (12 ft high), 4 ft (16 ft high), 5 ft (20 ft high)",
@@ -95,14 +95,14 @@ export const elCajon: JurisdictionContent = {
       paragraphs: [
         "El Cajon's zoning ordinance for accessory dwelling units is codified in Municipal Code §17.140.180. Unlike many California jurisdictions that strictly default to the state minimum 4-foot setback with a 16-foot ceiling, El Cajon introduced a graduated tier structure that connects boundary setbacks directly to building massing. This allows homeowners with tight yards to build closer to lot lines if they maintain a low roof profile.",
         "Under this tier structure, a single-story detached ADU with a maximum roof height of 12 feet can be positioned with a side and rear setback of just 3 feet. If you require standard 8-to-9-foot interior ceilings with a traditional 16-foot exterior roofline, standard 4-foot setbacks apply. Homeowners seeking a two-story or pitched-roof ADU up to 20 feet in height can achieve approval by providing 5-foot setbacks from property lines. Two exceptions skip the 5-foot tier: within half a mile of a major transit stop or high-quality transit corridor a detached ADU may reach 18 feet (plus 2 feet to match the primary home's roof pitch), and on a lot whose primary dwelling has two or more stories it may reach 18 feet (§17.140.180(E)(2)(b)).",
-        "Existing accessory buildings—such as detached carports, storage workshops, or garages—can be converted into conditioned living space along their existing building footprint. The City allows these conversions to maintain their nonconforming setbacks, even if built directly on a property line, provided current California fire and building safety separation codes are fulfilled.",
+        "Existing accessory buildings, such as detached carports, storage workshops, or garages, can be converted into conditioned living space along their existing building footprint. The City allows these conversions to maintain their nonconforming setbacks, even if built directly on a property line, provided current California fire and building safety separation codes are fulfilled.",
       ],
     },
     {
       heading: "Trolley transit corridors, utility connections, and multi-family rules",
       paragraphs: [
         "El Cajon serves as a major regional transit center in East San Diego County, hosting two lines of the San Diego Metropolitan Transit System (MTS) Trolley. Under California Government Code §66322(a)(1) and local code, no off-street parking may be required for an ADU within a half-mile walking distance of a public transit station or bus stop (this waiver applies to ADUs; JADUs follow separate state rules). Properties near Main Street, Broadway, and Fletcher Parkway frequently qualify for this waiver.",
-        "Multifamily residential lots in El Cajon can add multiple infill ADUs under state-law formulas. Owners of duplexes, triplexes, or apartments may convert non-livable spaces—such as storage rooms, laundry areas, or carports—into ADUs up to 25% of existing units. Proposed multifamily sites may include up to two detached ADUs, while existing multifamily sites may add up to eight detached ADUs without exceeding existing primary units (§17.140.180(B)(2)), subject to 4-foot setbacks and 16-foot height limits.",
+        "Multifamily residential lots in El Cajon can add multiple infill ADUs under state-law formulas. Owners of duplexes, triplexes, or apartments may convert non-livable spaces (such as storage rooms, laundry areas, or carports) into ADUs up to 25% of existing units. Proposed multifamily sites may include up to two detached ADUs, while existing multifamily sites may add up to eight detached ADUs without exceeding existing primary units (§17.140.180(B)(2)), subject to 4-foot setbacks and 16-foot height limits.",
         "Utility connections depend on the scope of construction. While JADUs and garage conversions within the main house require no new capacity charges, new detached ADUs typically require coordinated connections with Padre Dam Municipal Water District or Helix Water District, as well as the City of El Cajon wastewater system. Fire sprinklers are required only if sprinklers are already installed in the primary dwelling, and solar panels are mandated for new detached units under California Title 24.",
       ],
     },
@@ -112,12 +112,12 @@ export const elCajon: JurisdictionContent = {
     paragraphs: [
       "Permitting an ADU in El Cajon incurs plan check, building permit, and inspection fees collected by the Community Development Department. Total municipal building permit fees generally range between $2,200 and $4,200 depending on total square footage and structural valuation.",
       "In compliance with California Government Code, El Cajon levies zero Development Impact Fees (DIF) for any ADU of 750 square feet or less. For units larger than 750 square feet, impact fees (including transportation, parks, and regional drainage) are assessed proportionately to the size of the main house.",
-      "School district impact fees apply once a project exceeds 500 square feet, and then on the whole assessable area, not just the area above 500 (a 700-square-foot ADU is assessed on 700 square feet). They are assessed by the Cajon Valley Union School District (elementary/middle) and the Grossmont Union High School District (high school). Water and sewer agency fees are determined by either Padre Dam Municipal Water District or Helix Water District.",
+      "State law exempts an ADU under 500 square feet from school district impact fees. Above that, they apply to the whole assessable area, not just the area above 500 (a 700-square-foot ADU is assessed on 700 square feet). They are assessed by the Cajon Valley Union School District (elementary/middle) and the Grossmont Union High School District (high school). Water and sewer agency fees are determined by either Padre Dam Municipal Water District or Helix Water District.",
     ],
     bullets: [
       "City permit fees: $2,200–$4,200 covering building, plumbing, electrical, and mechanical plan review",
       "Impact fees: 100% exempt for units of 750 sq ft or less; scaled proportionately for larger units",
-      "School district fees: projects of 500 sq ft or less are exempt; larger projects pay on their full square footage to Cajon Valley and Grossmont districts",
+      "School district fees: none for ADUs under 500 sq ft (state law); larger units pay on their full square footage to Cajon Valley and Grossmont districts",
       "Water & sewer fees: determined by Padre Dam or Helix Water District depending on parcel service area",
       "Fire review fees: assessed by Heartland Fire & Rescue for access and hydrants",
     ],
@@ -128,7 +128,7 @@ export const elCajon: JurisdictionContent = {
     {
       title: "Confirm zoning and setback tiers",
       detail:
-        "Locate your property lines and determine whether your proposed unit will utilize the 3-foot (12 ft height), 4-foot (16 ft height), or 5-foot (20 ft height) setback tier under §17.140.180, or qualifies for an 18-foot exception near transit or beside a two-story primary home.",
+        "Locate your property lines and determine whether your proposed unit will use the 3-foot (12 ft height), 4-foot (16 ft height), or 5-foot (20 ft height) setback tier under §17.140.180, or qualifies for an 18-foot exception near transit or beside a two-story primary home.",
     },
     {
       title: "Draft architectural blueprints and engineering",

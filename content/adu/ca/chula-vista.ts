@@ -23,8 +23,8 @@ export const chulaVista: JurisdictionContent = {
   metaDescription:
     "Chula Vista ADU rules follow state law (Ord. 3592): up to 1,200 sq ft detached, 4 ft setbacks, preapproved plans & flat review fee. Check your lot.",
   introAnswer: [
-    "Yes — Chula Vista allows at least one detached ADU plus one junior ADU on virtually every single-family lot. In April 2025, Ordinance No. 3592 repealed Chula Vista's standalone ADU/JADU municipal code sections (former CVMC §§ 19.58.022–19.58.023) so the city defers directly to California state ADU law (Gov. Code §§ 66314–66323), allowing detached units up to 1,200 square feet with 4-foot side and rear setbacks under ministerial review.",
-    "Chula Vista's standout feature is its homeowner toolkit: the city used a regional housing-acceleration grant to develop preapproved ADU standard plans, and council authorized a flat building-permit review fee for those standard plans — making Chula Vista one of the cheapest and most predictable permitting paths in the county.",
+    "Yes. Chula Vista allows at least one detached ADU plus one junior ADU on virtually every single-family lot. In April 2025, Ordinance No. 3592 repealed Chula Vista's standalone ADU/JADU municipal code sections (former CVMC §§ 19.58.022–19.58.023) so the city defers directly to California state ADU law (Gov. Code §§ 66314–66323), allowing detached units up to 1,200 square feet with 4-foot side and rear setbacks under ministerial review.",
+    "Chula Vista's standout feature is its homeowner toolkit: the city used a regional housing-acceleration grant to develop preapproved ADU standard plans, and council authorized a flat building-permit review fee for those standard plans, making Chula Vista one of the cheapest and most predictable permitting paths in the county.",
     "Two practical rules to know up front: under state law (Gov. Code §§ 66315, 66333(g)), ADUs and JADUs created under state ADU rules cannot be rented for terms under 30 days, and eastern hillside lots can trigger geotechnical review that adds meaningful cost before design even starts.",
   ],
   metaSizeNote: "up to 1,200 sq ft under state law, with preapproved plans",
@@ -47,23 +47,23 @@ export const chulaVista: JurisdictionContent = {
       heading: "The rulebook: Ordinance 3592 deferral to state law and standard plans",
       paragraphs: [
         "In April 2025 the Chula Vista City Council adopted Ordinance No. 3592, repealing former Municipal Code sections 19.58.022 and 19.58.023 so the city regulates ADUs and JADUs directly under California Government Code sections 66314–66323 rather than maintaining a separate local ADU text. That eliminates local-versus-state drift: detached units up to 1,200 square feet, four-foot side and rear setbacks, no minimum lot size, 16- to 18-foot detached heights, and 60-day ministerial review apply directly from state statute.",
-        "The program worth understanding is the preapproved standard-plan set. In 2023 the council directed staff to use a San Diego Association of Governments housing-acceleration grant to build homeowner tools for ADU construction, and the resulting standard plans are the centerpiece: pick a city-reviewed design and the building-permit review collapses toward a flat-fee verification instead of a full custom plan check. Council separately authorized amending the Master Fee Schedule to establish that flat review fee for standard-plan ADUs. The exact dollar figure moves with the fee schedule, so confirm it with Development Services — but the structure itself, flat and predictable, is the point.",
+        "The program worth understanding is the preapproved standard-plan set. In 2023 the council directed staff to use a San Diego Association of Governments housing-acceleration grant to build homeowner tools for ADU construction, and the resulting standard plans are the centerpiece: pick a city-reviewed design and the building-permit review collapses toward a flat-fee verification instead of a full custom plan check. Council separately authorized amending the Master Fee Schedule to establish that flat review fee for standard-plan ADUs. The exact dollar figure moves with the fee schedule, so confirm it with Development Services, though the flat, predictable structure itself is the point.",
         "One income limit stays firm under the state-law framework: ADUs permitted under Gov. Code § 66315 and JADUs under § 66333(g) must be leased for terms longer than 30 days. Chula Vista does not allow new ADUs permitted under these rules to operate as short-term vacation rentals, so underwrite the unit as a long-term rental or family housing.",
       ],
     },
     {
       heading: "Hillsides, the bayfront, and demolition timing",
       paragraphs: [
-        "Chula Vista's topography is the practical complication. The city's eastern growth areas sit on hillsides where lots can require geotechnical engineering reports and specialized foundations — commonly a five-figure addition to project cost that arrives before design is even finished. If your lot is east of the 805 or visibly sloped, get the soils question answered during feasibility, not during plan check.",
-        "Near the bay, a different overlay logic applies: bayfront and tidelands-adjacent areas can involve port and coastal review beyond the city's own permit. Most established residential neighborhoods in western Chula Vista — Castle Park, Hilltop, Bonita-adjacent areas — sit outside those complications and follow the standard ministerial path.",
-        "A small but useful code detail: a demolition permit for a detached garage being replaced by an ADU must be reviewed with the ADU application and issued at the same time. Garage conversions are among the cheapest ADUs to build, and the code anticipates exactly that project — file both together rather than sequencing them.",
+        "Chula Vista's topography is the practical complication. The city's eastern growth areas sit on hillsides where lots can require geotechnical engineering reports and specialized foundations, commonly a five-figure addition to project cost that arrives before design is even finished. If your lot is east of the 805 or visibly sloped, get the soils question answered during feasibility, not during plan check.",
+        "Near the bay, a different overlay logic applies: bayfront and tidelands-adjacent areas can involve port and coastal review beyond the city's own permit. Most established residential neighborhoods in western Chula Vista (Castle Park, Hilltop, and Bonita-adjacent areas) sit outside those complications and follow the standard ministerial path.",
+        "A small but useful code detail: a demolition permit for a detached garage being replaced by an ADU must be reviewed with the ADU application and issued at the same time. Garage conversions are among the cheapest ADUs to build, and the code anticipates exactly that project, so file both together rather than sequencing them.",
       ],
     },
   ],
   fees: {
     heading: "Cost and fees in Chula Vista",
     paragraphs: [
-      "Chula Vista follows the state fee caps — no development impact fees at 750 square feet or less of interior livable space, proportional fees above, no school fees under 500 square feet (school and utility fees remain separate) — and adds its most homeowner-friendly feature on top: a flat building-permit review fee for preapproved standard plans. A standard-plan unit of 750 square feet or less is close to the minimum fee exposure California law allows anywhere.",
+      "Chula Vista follows the state fee caps (no development impact fees at 750 square feet or less of interior livable space, proportional fees above, and no school fees under 500 square feet, with school and utility fees remaining separate) and adds its most homeowner-friendly feature on top: a flat building-permit review fee for preapproved standard plans. A standard-plan unit of 750 square feet or less is close to the minimum fee exposure California law allows anywhere.",
       "Custom designs pay standard hourly or valuation-based plan-check rates instead of the flat fee, which is one more reason to at least price the standard plans before commissioning custom drawings. Hillside lots should separately budget for geotechnical work, which is a consultant cost, not a city fee, and often exceeds the permit fees themselves.",
     ],
     bullets: [
@@ -90,7 +90,7 @@ export const chulaVista: JurisdictionContent = {
     {
       title: "Prepare the application",
       detail:
-        "Site plan, floor plans, elevations, structural and energy compliance — plus soils reports for hillside lots. If replacing a garage, include the demolition permit in the same application package.",
+        "Site plan, floor plans, elevations, structural and energy compliance, plus soils reports for hillside lots. If replacing a garage, include the demolition permit in the same application package.",
     },
     {
       title: "File with Development Services",
@@ -100,7 +100,7 @@ export const chulaVista: JurisdictionContent = {
     {
       title: "Permit, build, inspect",
       detail:
-        "Build under permit with scheduled inspections. Remember the 30-day minimum rental term when planning the unit's use — nightly rental was never an option for new Chula Vista ADUs.",
+        "Build under permit with scheduled inspections. Remember the 30-day minimum rental term when planning the unit's use, since nightly rental is not an option for new Chula Vista ADUs.",
     },
   ],
   permitPortal: {

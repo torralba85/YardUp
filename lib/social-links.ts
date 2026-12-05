@@ -7,7 +7,7 @@
  */
 
 export const SOCIAL_LINKS = {
-  facebook: "https://www.facebook.com/LotFoundry/",
+  facebook: "https://www.facebook.com/L0tF0undry/",
   instagram: "https://www.instagram.com/lot_foundry",
   youtube: "https://www.youtube.com/@lotfoundry",
   x: "https://x.com/lot_foundry",

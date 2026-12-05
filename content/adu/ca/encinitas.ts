@@ -111,14 +111,14 @@ export const encinitas: JurisdictionContent = {
     heading: "Permit costs and fee exemptions in Encinitas",
     paragraphs: [
       "Encinitas waives its own plan-review and inspection fees for ADUs, whether you use a pre-approved PRADU plan set or a custom design. The waiver does not cover fees the City must collect for the State, postage, or the recording of the ADU covenant, so expect a small balance for those items.",
-      "Development Impact Fees (DIF)—including parkland, traffic, and general municipal facilities charges—are completely exempt for all ADUs of 750 square feet of interior livable space or less, as well as all junior ADUs. For units larger than 750 square feet, impact fees are levied proportionally relative to the square footage of the primary dwelling.",
-      "School district impact fees are assessed independently by the San Dieguito Union High School District and the Encinitas Union School District for units exceeding 500 square feet. Water and sewer connection charges vary depending on whether an independent meter is requested; conversions within existing building envelopes require no new utility capacity meters.",
+      "Development Impact Fees (DIF), including parkland, traffic, and general municipal facilities charges, are completely exempt for all ADUs of 750 square feet of interior livable space or less, as well as all junior ADUs. For units larger than 750 square feet, impact fees are levied proportionally relative to the square footage of the primary dwelling.",
+      "State law exempts ADUs under 500 square feet from school district impact fees; larger units are assessed independently by the San Dieguito Union High School District and the Encinitas Union School District. Water and sewer connection charges vary depending on whether an independent meter is requested; conversions within existing building envelopes require no new utility capacity meters.",
     ],
     bullets: [
       "City plan-review and inspection fees: waived for ADUs; state-mandated fees, postage and covenant recording still apply",
       "Coastal Development Permit: local application processing fee waived for qualifying ADUs",
       "Impact fees: $0 for units of 750 sq ft or less and JADUs; proportional assessment above 750 sq ft",
-      "School impact fees: assessed by local school districts on residential additions over 500 sq ft",
+      "School impact fees: none for ADUs under 500 sq ft (state law); assessed by local school districts on larger units",
       "Utility capacity fees: San Dieguito Water District charges apply only if a new dedicated meter is installed",
     ],
   },

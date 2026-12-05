@@ -715,13 +715,13 @@ export function LotMoreLanding({
                     <source
                       type="image/avif"
                       srcSet={PARCEL_AFTER.avifSrcSet}
-                      sizes="(max-width: 800px) 100vw, 60vw"
+                      sizes="(max-width: 800px) 100vw, min(48vw, 672px)"
                     />
                     <img
                       className={styles.parcelImage}
                       src={PARCEL_AFTER.src}
                       srcSet={PARCEL_AFTER.srcSet}
-                      sizes="(max-width: 800px) 100vw, 60vw"
+                      sizes="(max-width: 800px) 100vw, min(48vw, 672px)"
                       width={1536}
                       height={1024}
                       fetchPriority="low"
@@ -736,13 +736,13 @@ export function LotMoreLanding({
                     <source
                       type="image/avif"
                       srcSet={PARCEL_BEFORE.avifSrcSet}
-                      sizes="(max-width: 800px) 100vw, 60vw"
+                      sizes="(max-width: 800px) 100vw, min(48vw, 672px)"
                     />
                     <img
                       className={`${styles.parcelImage} ${styles.beforeImage}`}
                       src={PARCEL_BEFORE.src}
                       srcSet={PARCEL_BEFORE.srcSet}
-                      sizes="(max-width: 800px) 100vw, 60vw"
+                      sizes="(max-width: 800px) 100vw, min(48vw, 672px)"
                       width={1536}
                       height={1024}
                       loading="lazy"

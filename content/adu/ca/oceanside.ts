@@ -21,9 +21,9 @@ export const oceanside: JurisdictionContent = {
   metaDescription:
     "Oceanside ADU rules: ordinance impact-fee relief, 850–1,000 sq ft at 4 ft setbacks, coastal review near the beach. See what fits your lot, free.",
   introAnswer: [
-    "Yes — Oceanside allows at least one detached ADU plus one junior ADU on virtually every single-family lot, and state law requires the city to allow at least 850 square feet for a studio or one-bedroom and 1,000 square feet for two or more bedrooms, approved ministerially with no hearing.",
+    "Yes. Oceanside allows at least one detached ADU plus one junior ADU on virtually every single-family lot, and state law requires the city to allow at least 850 square feet for a studio or one-bedroom and 1,000 square feet for two or more bedrooms, approved ministerially with no hearing.",
     "Oceanside’s fee rules have an important dual layer: the city's zoning ordinance states that the city shall not impose impact fees on ADU development, while state law independently guarantees an impact-fee exemption at 750 square feet or less of interior livable space and authorizes proportional impact fees for larger units. Confirm with Planning how larger units are currently assessed before budgeting.",
-    "The defining local question is the coast. A large share of Oceanside sits in the coastal zone, the city's coastal ADU rules have awaited Coastal Commission certification, and coastal parcels can need a coastal development permit on top of the standard approval — confirm your parcel's status before designing.",
+    "The defining local question is the coast. A large share of Oceanside sits in the coastal zone, the city's coastal ADU rules have awaited Coastal Commission certification, and coastal parcels can need a coastal development permit on top of the standard approval, so confirm your parcel's status before designing.",
   ],
   metaSizeNote: "850–1,000+ sq ft by bedroom count; larger detached units allowed",
   metaSetbackNote: "4 ft side and rear under state law; confirm Coastal Zone requirements",
@@ -45,16 +45,16 @@ export const oceanside: JurisdictionContent = {
       heading: "The rulebook: zoning ordinance Part IV and the coastal question",
       paragraphs: [
         "Oceanside regulates ADUs through its Comprehensive Zoning Ordinance, in the part covering regulations that apply across districts, rather than through a standalone ADU chapter. In practice that means your ADU answers come from two places: the ADU-specific provisions (sizes, setbacks, ministerial review) and the underlying district rules for your street (front setbacks, height context, design expectations). Read both before settling on placement.",
-        "The coastal zone dominates Oceanside ADU planning more than in any other North County city. The city's own zoning text notes that Coastal Commission certification of a local coastal program amendment for coastal-zone properties has been pending — meaning the exact interface between state ADU rights and coastal review on coastal parcels has been a moving target. The practical consequence is stable even while the paperwork moves: if your parcel is in the coastal zone, budget for a possible coastal development permit and an extended timeline, and get a written read from Planning on which rules apply to your address before spending on drawings.",
-        "The fee picture in Oceanside sits at the intersection between local code language and state statute. Oceanside’s zoning ordinance states that the city shall not impose impact fees on ADU development. At the state level, California independently exempts ADUs of 750 square feet of interior livable space or less from local development impact fees and exempts units under 500 square feet from school fees, while authorizing proportional impact fees for larger units. How the city harmonizes its ordinance text with state proportional fee rules in practice is a question for Planning before you budget a larger unit — do not assume zero impact fees for units over 750 square feet without written confirmation from the city, and remember school district and utility connection fees remain separate.",
+        "The coastal zone dominates Oceanside ADU planning more than in any other North County city. The city's own zoning text notes that Coastal Commission certification of a local coastal program amendment for coastal-zone properties has been pending, meaning the exact interface between state ADU rights and coastal review on coastal parcels has been a moving target. The practical consequence is stable even while the paperwork moves: if your parcel is in the coastal zone, budget for a possible coastal development permit and an extended timeline, and get a written read from Planning on which rules apply to your address before spending on drawings.",
+        "The fee picture in Oceanside sits at the intersection between local code language and state statute. Oceanside’s zoning ordinance states that the city shall not impose impact fees on ADU development. At the state level, California independently exempts ADUs of 750 square feet of interior livable space or less from local development impact fees and exempts units under 500 square feet from school fees, while authorizing proportional impact fees for larger units. How the city harmonizes its ordinance text with state proportional fee rules in practice is a question for Planning before you budget a larger unit: do not assume zero impact fees for units over 750 square feet without written confirmation from the city, and remember school district and utility connection fees remain separate.",
       ],
     },
     {
       heading: "Size bands, setbacks, and where the big units go",
       paragraphs: [
-        "Oceanside's older ordinance text draws a line at 1,000 square feet — stating four-foot side and rear setbacks up to that size and underlying district setbacks above it — whereas California state law (Gov. Code § 66314(d)(7)) caps side and rear setbacks at four feet for any qualifying ADU outside certified Local Coastal Program conflicts. Even so, 1,000 square feet remains a natural design target on many lots because it pairs the two-bedroom statutory size allowance with straightforward site fit.",
+        "Oceanside's older ordinance text draws a line at 1,000 square feet (stating four-foot side and rear setbacks up to that size and underlying district setbacks above it), whereas California state law (Gov. Code § 66314(d)(7)) caps side and rear setbacks at four feet for any qualifying ADU outside certified Local Coastal Program conflicts. Even so, 1,000 square feet remains a natural design target on many lots because it pairs the two-bedroom statutory size allowance with straightforward site fit.",
         "Front-yard treatment follows whatever the primary residence already requires, which keeps streetscapes consistent but means corner lots and shallow front yards deserve an early site-plan sketch. For larger detached units, confirm the permitted size and any applicable coastal-program restrictions with Planning; crossing 1,000 square feet does not by itself remove the state side and rear setback cap.",
-        "As with every California city, conversions of existing garages and accessory structures keep their existing setbacks with no new side or rear requirement. Oceanside's older beach-area housing stock — small lots near the coast with existing garages — is well suited to this path, with the caveat that those same parcels are the likeliest to sit in the coastal zone and need the extra permit layer.",
+        "As with every California city, conversions of existing garages and accessory structures keep their existing setbacks with no new side or rear requirement. Oceanside's older beach-area housing stock (small lots near the coast with existing garages) is well suited to this path, with the caveat that those same parcels are the likeliest to sit in the coastal zone and need the extra permit layer.",
       ],
     },
   ],
@@ -62,7 +62,7 @@ export const oceanside: JurisdictionContent = {
     heading: "Cost and fees in Oceanside",
     paragraphs: [
       "Oceanside's zoning ordinance states that the city shall not impose impact fees on ADU development, while state law independently guarantees that ADUs of 750 square feet or less of interior livable space are exempt from local development impact fees (and under 500 square feet from school fees). For units larger than 750 square feet, state law authorizes proportional impact fees; confirm with Planning how the city currently assesses impact fees on larger ADUs rather than assuming zero fees. Small units face primarily building-permit, plan-check, and utility-connection costs.",
-      "This page does not print permit totals because the city's fee schedule is revised regularly and totals swing with unit size. Confirm current figures with Planning before budgeting, and treat builder-published cost ranges as what they are — construction estimates, not the city's fee table.",
+      "This page does not print permit totals because the city's fee schedule is revised regularly and totals swing with unit size. Confirm current figures with Planning before budgeting, and treat builder-published cost ranges as what they are: construction estimates, not the city's fee table.",
     ],
     bullets: [
       "Development impact fees: exempt at 750 sq ft or less under state law; local ordinance contains broad no-impact-fee language (confirm current application for larger units with Planning)",
@@ -73,7 +73,7 @@ export const oceanside: JurisdictionContent = {
     ],
   },
   processIntro:
-    "Oceanside reviews complete ADU applications ministerially with a 60-day clock. Coastal-zone parcels add a parallel coastal track — start there, not with the building plans.",
+    "Oceanside reviews complete ADU applications ministerially with a 60-day clock. Coastal-zone parcels add a parallel coastal track; start there, not with the building plans.",
   processSteps: [
     {
       title: "Confirm coastal-zone status",
@@ -93,7 +93,7 @@ export const oceanside: JurisdictionContent = {
     {
       title: "File with Planning and Building",
       detail:
-        "Submit the complete application package. The 60-day ministerial review clock runs on completeness — respond fast to any correction list so the clock keeps running in your favor.",
+        "Submit the complete application package. The 60-day ministerial review clock runs on completeness, so respond fast to any correction list to keep the clock running in your favor.",
     },
     {
       title: "Permit, build, inspect",

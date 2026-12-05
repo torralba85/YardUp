@@ -6,6 +6,7 @@ vi.mock("next/font/google", () => ({
   Manrope: () => ({ variable: "mock-manrope" }),
 }));
 import LandingPage, { metadata as homeMetadata } from "./page";
+import { metadata as notFoundMetadata } from "./not-found";
 import RootLayout, { metadata as rootMetadata } from "./layout";
 import StudioLayout, { metadata as studioMetadata } from "./(firebase)/studio/layout";
 import { metadata as aboutMetadata } from "./about/page";
@@ -104,6 +105,11 @@ describe("canonical metadata", () => {
       (child) => isValidElement<{ property?: string }>(child) && child.type === "meta" && child.props.property === "og:url",
     );
     expect(ogUrl).toMatchObject({ props: { content: "https://lotfoundry.net/" } });
+  });
+
+  it("gives the 404 page its own title and suppresses the root canonical fallback", () => {
+    expect(notFoundMetadata.title).toBe("Page Not Found | LotFoundry");
+    expect(notFoundMetadata.alternates?.canonical).toBeNull();
   });
 });
 
